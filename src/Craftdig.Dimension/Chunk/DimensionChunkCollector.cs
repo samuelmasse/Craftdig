@@ -10,6 +10,9 @@ public class DimensionChunkCollector(
     private readonly Stopwatch watch = new();
     private long index;
 
+    public const int ArrivalRadius = 2;
+    public Vec2i? ArrivalChunk { get; set; }
+
     public void Frame()
     {
         var iters = Math.Min(chunkBag.Ents.Length, 200);
@@ -30,6 +33,13 @@ public class DimensionChunkCollector(
 
     private bool ShouldCollect(Ent chunk)
     {
+        if (ArrivalChunk is { } center)
+        {
+            var delta = Vec2i.Abs(chunk.Cloc - center);
+            if (delta.X + delta.Y <= ArrivalRadius)
+                return false;
+        }
+
         var far = renderDistance.Far;
 
         foreach (var seer in seerBag.Ents)

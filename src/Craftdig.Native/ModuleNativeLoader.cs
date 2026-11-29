@@ -8,6 +8,7 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
         m.OverworldDimension.Mutate()
             .IsDimension(true)
             .Name("Overworld")
+            .Arrival((15, 0, 120))
             .HasSkyLight(true)
             .Air(m.AirBlock);
 

@@ -2,6 +2,8 @@ namespace Craftdig;
 
 [DimensionLoader]
 public class DimensionBackendLoader(
+    DimensionChunkCollector collector,
+    DimensionEnt dimension,
     DimensionIndexedComponentsMut indexedComponents,
     DimensionEntIdxContext context,
     DimensionPlayerSync playerSync,
@@ -25,6 +27,7 @@ public class DimensionBackendLoader(
         context.OnWrite<EntMutIdx, DimensionComponents.WorldPlayer>(playerSync.Update);
         indexedComponents.AddSaved<DimensionComponents>();
 
+        collector.ArrivalChunk = dimension.Arrival.ToLoc().Xy.ToCloc();
         chunkThreads.Start();
         regionThread.Start();
         entRegionThread.Start();

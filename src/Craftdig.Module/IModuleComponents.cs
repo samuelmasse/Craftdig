@@ -18,6 +18,7 @@ public interface IModuleComponents
 
     // Dimension
     [ComponentToString] bool IsDimension { get; set; }
+    Vec3d Arrival { get; set; }
     Ent Air { get; set; }
     bool HasSkyLight { get; set; }
     Type TerrainGeneratorType { get; set; }
