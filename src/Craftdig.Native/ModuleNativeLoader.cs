@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleCraftingRecipes recipes) : IModLoader
+public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleCraftingRecipes recipes) : IModLoader
 {
     public void Load()
     {
@@ -35,6 +35,7 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleCraftin
         Wood("Oak", m.OverworldDimension, 27);
         Wood("Birch", m.OverworldDimension, 13);
         Wood("Silverwood", m.AetherDimension, 1, "Silverwood", "Sun Leaves");
+        LoadMining();
     }
 
     private void LoadGameModes()
@@ -89,7 +90,10 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleCraftin
         Solid(m.GrassBlock, "Grass", 12);
         m.GrassBlock.Mutate().BreakDrop(m.DirtBlock);
         Solid(m.DirtBlock, "Dirt", 12);
-        Solid(m.StoneBlock, "Stone", 54);
+        Solid(m.StoneBlock, "Stone", 45);
+        Solid(m.CobblestoneBlock, "Cobblestone", 60);
+        m.StoneBlock.Mutate().RequiredPickaxe(PickaxeTier.Wood).BreakDrop(m.CobblestoneBlock);
+        m.CobblestoneBlock.Mutate().RequiredPickaxe(PickaxeTier.Wood);
         Solid(m.GlowstoneBlock, "Glowstone", 18);
         m.GlowstoneBlock.Mutate().LightEmission(LightLevel.Max);
 
@@ -114,10 +118,45 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleCraftin
         Solid(wood.CraftingTable, name + " Crafting Table", 30);
         wood.Planks.Mutate().IngredientGroup(m.PlankGroup);
         wood.CraftingTable.Mutate().IsCraftingTable(true);
-        wood.Stick.Mutate().Name(name + " Stick").MaxStack(64);
+        wood.Stick.Mutate().Name(name + " Stick").MaxStack(64).IngredientGroup(m.StickGroup);
         recipes.AddShapeless([wood.Log], wood.Planks, 4);
         recipes.AddShaped((1, 2), [wood.Planks, m.PlankGroup], wood.Stick, 4);
         recipes.AddShaped((2, 2), [wood.Planks, m.PlankGroup, m.PlankGroup, m.PlankGroup], wood.CraftingTable, 1);
+    }
+
+    private void LoadMining()
+    {
+        var coal = Ore("Coal", "Coal", "Coal", PickaxeTier.Wood, 128, 12, 1.32f);
+        var iron = Ore("Iron", "IronIngot", "Iron Ingot", PickaxeTier.Stone, 64, 7, 1.0f);
+        var gold = Ore("Gold", "GoldIngot", "Gold Ingot", PickaxeTier.Iron, 32, 1, 0.94f);
+        var redstone = Ore("Redstone", "RedstoneDust", "Redstone Dust", PickaxeTier.Iron, 16, 3, 0.97f);
+        var diamond = Ore("Diamond", "Diamond", "Diamond", PickaxeTier.Iron, 16, 1, 0.71f);
+        coal.Block.Mutate().BreakDrop(coal.Resource);
+        redstone.Block.Mutate().BreakDrop(redstone.Resource).MinDropCount(4).MaxDropCount(5);
+        diamond.Block.Mutate().BreakDrop(diamond.Resource);
+
+        Pick("Wooden", m.PlankGroup, PickaxeTier.Wood, 2);
+        Pick("Stone", m.CobblestoneBlock, PickaxeTier.Stone, 4);
+        Pick("Iron", iron.Resource, PickaxeTier.Iron, 6);
+        Pick("Golden", gold.Resource, PickaxeTier.Wood, 12);
+        Pick("Diamond", diamond.Resource, PickaxeTier.Diamond, 8);
+    }
+
+    private OreDeposit Ore(string name, string resource, string label, PickaxeTier tier, int ceiling, int attempts, float radius)
+    {
+        var ore = mining.Ore(name, resource, ceiling, attempts, radius);
+        Solid(ore.Block, name + " Ore", 90);
+        ore.Block.Mutate().RequiredPickaxe(tier);
+        ore.Resource.Mutate().Name(label).MaxStack(64);
+        return ore;
+    }
+
+    private void Pick(string name, Ent head, PickaxeTier tier, int speed)
+    {
+        var pick = mining.Pickaxe(name);
+        pick.Mutate().Name(name + " Pickaxe").PickaxeTier(tier).PickaxeSpeed(speed).MaxStack(1);
+        Ent stick = m.StickGroup;
+        recipes.AddShaped((3, 3), [head, head, head, default, stick, default, default, stick, default], pick, 1);
     }
 
     private void Solid(EntMut block, string name, int breakTicks) => Solid(block, name, breakTicks, LightLevel.Max);
@@ -126,6 +165,8 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleCraftin
         .Name(name)
         .BreakTicks(breakTicks)
         .BreakDrop(block)
+        .MinDropCount(1)
+        .MaxDropCount(1)
         .MaxStack(64)
         .IsBlock(true)
         .IsSolid(true)

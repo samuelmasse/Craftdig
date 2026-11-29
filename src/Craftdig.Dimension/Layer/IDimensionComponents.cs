@@ -60,6 +60,7 @@ public interface IDimensionComponents
     [Synced] Vec3i MiningLocation { get; set; }
     [Synced] int CrackStage { get; set; }
     Ent MiningBlock { get; set; }
+    Ent MiningTool { get; set; }
     int MiningTicks { get; set; }
 
     // Player selection state

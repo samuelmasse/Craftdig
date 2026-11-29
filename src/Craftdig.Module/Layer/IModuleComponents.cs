@@ -38,4 +38,9 @@ public interface IModuleComponents
     int MaxStack { get; set; }
     int BreakTicks { get; set; }
     Ent BreakDrop { get; set; }
+    int MinDropCount { get; set; }
+    int MaxDropCount { get; set; }
+    PickaxeTier RequiredPickaxe { get; set; }
+    PickaxeTier PickaxeTier { get; set; }
+    int PickaxeSpeed { get; set; }
 }

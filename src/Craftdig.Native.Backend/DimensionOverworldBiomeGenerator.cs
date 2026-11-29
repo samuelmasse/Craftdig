@@ -1,7 +1,8 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTreeGenerator trees) : IBiomeGenerator
+public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTreeGenerator trees, DimensionOreGenerator ores)
+    : IBiomeGenerator
 {
     public void Generate(ChunkBlocks chunk, Vec2i cloc)
     {
@@ -42,6 +43,7 @@ public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTree
             }
         }
 
+        ores.Generate(chunk, cloc);
         trees.Generate(chunk, cloc, surface);
     }
 }

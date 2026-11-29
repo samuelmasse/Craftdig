@@ -1,13 +1,14 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleFaceAtlas atlas) : IModLoader
+public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleFaceAtlas atlas) : IModLoader
 {
     public void Load()
     {
         Faces(m.DirtBlock, "Dirt");
         Faces(m.GrassBlock, "GrassSide", "Grass", "Dirt");
         Faces(m.StoneBlock, "Stone");
+        Faces(m.CobblestoneBlock, "Mining/Cobblestone");
         Faces(m.GlowstoneBlock, "Glowstone");
         Faces(m.ScoriaBlock, "Scoria");
         Faces(m.BasaltBlock, "Basalt");
@@ -17,6 +18,26 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
 
         foreach (var wood in woods.All)
             Wood(wood);
+
+        foreach (var ore in mining.Ores)
+        {
+            string palette = $"Mining/{ore.Name}Palette";
+            string depositPalette = ore.Name == "Iron" ? "Mining/IronOrePalette" : palette;
+            Faces(ore.Block, new FaceImage("Mining/Ore", depositPalette, "Stone"));
+            FaceImage item = ore.Block.BreakDrop == ore.Block ? new FaceImage("Mining/Ingot", palette) : $"Mining/{ore.Name}";
+            Faces(ore.Resource, item);
+        }
+
+        foreach (var (material, item) in mining.Picks)
+        {
+            string palette = material switch
+            {
+                "Golden" => "Gold",
+                "Wooden" => "Wood",
+                _ => material,
+            };
+            Faces(item, new FaceImage("Mining/PickHead", $"Mining/{palette}Palette", "Mining/PickHandle"));
+        }
     }
 
     private void Wood(WoodFamily wood)

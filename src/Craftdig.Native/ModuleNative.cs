@@ -19,6 +19,7 @@ public record class ModuleNative(
     EntMut GrassBlock,
     EntMut DirtBlock,
     EntMut StoneBlock,
+    EntMut CobblestoneBlock,
     EntMut GlowstoneBlock,
 
     EntMut ScoriaBlock,
@@ -26,4 +27,5 @@ public record class ModuleNative(
     EntMut EmberstoneBlock,
     EntMut CloudLimestoneBlock,
     EntMut CloudgrassBlock,
-    EntMut PlankGroup) : EntMutList;
+    EntMut PlankGroup,
+    EntMut StickGroup) : EntMutList;

@@ -15,7 +15,11 @@ public class DimensionItemDrops(
     private readonly Dictionary<EntMutIdx, (Guid PlayerId, double DistanceSquared)> nearest = [];
     private readonly List<EntPtrIdx> flying = [];
 
-    public void Spawn(Ent item, Vec3i loc) => Spawn(item, (Vec3d)loc + new Vec3d(0.5), (0, 0, 0.1));
+    public void Spawn(Ent item, Vec3i loc, int count)
+    {
+        var drop = Spawn(item, (Vec3d)loc + new Vec3d(0.5), (0, 0, 0.1));
+        drop.ExtraDropCount = count - 1;
+    }
 
     public void Toss(EntMutIdx player, Ent item, int count = 1)
     {

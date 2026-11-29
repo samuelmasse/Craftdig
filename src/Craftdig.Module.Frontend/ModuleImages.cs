@@ -12,6 +12,10 @@ public class ModuleImages(RootPngs pngs, ModuleFiles files)
             if (!images.TryGetValue(source, out var image))
             {
                 image = source.Palette is { } palette ? Recolor(this[source.File], this[palette]) : Read(source.File);
+
+                if (source.Background is { } background)
+                    image = Overlay(this[background], image);
+
                 images.Add(source, image);
             }
 
@@ -43,5 +47,21 @@ public class ModuleImages(RootPngs pngs, ModuleFiles files)
         }
 
         return new(template.Size, pixels);
+    }
+
+    private static ImageData Overlay(ImageData background, ImageData foreground)
+    {
+        if (background.Size != foreground.Size)
+            throw new InvalidDataException("Layered textures must have matching dimensions.");
+
+        var pixels = foreground.Pixels.ToArray();
+
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            if (pixels[i].W == 0)
+                pixels[i] = background.Pixels.Span[i];
+        }
+
+        return new(foreground.Size, pixels);
     }
 }

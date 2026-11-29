@@ -45,22 +45,37 @@ public class DimensionConstruction(
 
     private void Mine(EntMutIdx ent, Vec3i loc, Ent block)
     {
-        if (ent.MiningLocation != loc || ent.MiningBlock != block)
+        var tool = ent.HotBarSlots[ent.HotBarIndex].Item;
+
+        if (ent.MiningLocation != loc || ent.MiningBlock != block || ent.MiningTool != tool)
             ResetMining(ent);
         if (block.BreakTicks <= 0)
             return;
 
         ent.MiningLocation = loc;
         ent.MiningBlock = block;
+        ent.MiningTool = tool;
+        bool harvest = block.RequiredPickaxe == PickaxeTier.None || tool != default && tool.PickaxeTier >= block.RequiredPickaxe;
+        int duration = block.BreakTicks;
+
+        if (!harvest)
+            duration = (duration * 10 + 2) / 3;
+        else if (block.RequiredPickaxe != PickaxeTier.None)
+            duration = (duration + tool.PickaxeSpeed - 1) / tool.PickaxeSpeed;
+
         int ticks = ++ent.MiningTicks;
-        if (ticks < block.BreakTicks)
+
+        if (ticks < duration)
         {
-            ent.CrackStage = 1 + (ticks - 1) * MiningStages.Count / block.BreakTicks;
+            ent.CrackStage = 1 + (ticks - 1) * MiningStages.Count / duration;
             return;
         }
 
-        if (blocks.TrySet(loc, dimension.Air))
-            drops.Spawn(block.BreakDrop, loc);
+        if (blocks.TrySet(loc, dimension.Air) && harvest && block.BreakDrop != default)
+        {
+            int count = Random.Shared.Next(block.MinDropCount, block.MaxDropCount + 1);
+            drops.Spawn(block.BreakDrop, loc, count);
+        }
         ResetMining(ent);
     }
 
@@ -70,6 +85,7 @@ public class DimensionConstruction(
             return;
         ent.MiningTicks = 0;
         ent.MiningBlock = default;
+        ent.MiningTool = default;
         ent.CrackStage = 0;
     }
 
