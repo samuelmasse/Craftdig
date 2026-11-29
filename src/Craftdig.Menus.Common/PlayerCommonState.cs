@@ -11,7 +11,6 @@ public class PlayerCommonState(
     DimensionContext dimension,
     DimensionFrontend dimensionFrontend,
     DimensionSharedVertexBufferMenu dimensionSharedVertexBufferMenu,
-    PlayerEnt ent,
     PlayerRenderer playerRenderer,
     PlayerViewModelRenderer playerViewModelRenderer,
     PlayerConstruction construction,
@@ -54,23 +53,6 @@ public class PlayerCommonState(
 
     public override void Load()
     {
-        if (!ent.IsPlayer)
-        {
-            ent.IsPlayer = true;
-            ent.IsRigid = true;
-            ent.IsFlying = true;
-            ent.HitBox = new Box3d((-0.3, -0.3, -1.62), (0.3, 0.3, 0.18));
-            ent.Position = (15, 0, 120);
-            ent.IsLoaded = true;
-        }
-
-        ent.IsSeer = true;
-        ent.CanMove = true;
-        ent.CanFly = true;
-        ent.CanJump = true;
-        ent.CanSprint = true;
-        ent.PrevPosition = ent.Position;
-
         menus.Mutate().StackRootV(menus);
         Node(overlay).Mutate(debugMenu.Create);
         Node(overlay).Mutate(dimensionSharedVertexBufferMenu.Create);

@@ -5,10 +5,19 @@ public class DimensionSingleplayerFindPlayerAction(
     WorldEntArena worldEntArena,
     WorldEntRegionStates worldEntRegionStates,
     DimensionEntRegionStates dimensionEntRegionStates,
+    DimensionPlayerSpawn spawn,
     DimensionPlayerIndex playerIndex,
     DimensionEntArena dimensionEntArena)
 {
     public EntMutIdx Run()
+    {
+        var player = FindOrCreate();
+        spawn.Prepare(player);
+        player.IsLoaded = true;
+        return player;
+    }
+
+    private EntMutIdx FindOrCreate()
     {
         var worldEntRegion = worldEntRegionStates[default];
         var existingPlayer = worldEntRegion.Ents.FirstOrDefault(x => x.IsWorldPlayer);
@@ -23,8 +32,10 @@ public class DimensionSingleplayerFindPlayerAction(
         var worldPlayer = worldEntArena.Alloc().Mutate()
             .IsWorldPlayer(true)
             .Ent;
-        return dimensionEntArena.Alloc(worldPlayer.Id).Mutate()
+        var player = dimensionEntArena.Alloc(worldPlayer.Id).Mutate()
             .WorldPlayer(worldPlayer)
             .Ent;
+        spawn.Initialize(player);
+        return player;
     }
 }

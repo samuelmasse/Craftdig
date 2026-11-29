@@ -17,8 +17,6 @@ public class DimensionSingleplayerWorldLoadingMenu(
         root.IsModalFV = true;
 
         var playerEnt = findPlayerAction.Run();
-        playerEnt.IsSeer = true;
-        playerEnt.IsLoaded = true;
 
         int radius = Math.Min(10, renderDistance.Far / 2);
         var centerCloc = playerEnt.Position.ToLoc().Xy.ToCloc();

@@ -8,6 +8,7 @@ public class DimensionPlayerSpawner(
     WorldPlayerSockets playerSockets,
     WorldPlayerSlots playerSlots,
     DimensionScope scope,
+    DimensionPlayerSpawn spawn,
     DimensionEntArena entArena,
     DimensionEntIndex entIndex,
     DimensionPlayerIndex playerIndex,
@@ -118,12 +119,7 @@ public class DimensionPlayerSpawner(
             return $"player ID {worldPlayer.Id} is already used by a dimension Ent";
 
         player = entArena.Alloc(worldPlayer.Id);
-        player.HitBox = new Box3d((-0.3, -0.3, -1.62), (0.3, 0.3, 0.18));
-        player.Position = (15, 0, 120);
-        player.LookAt = (0, -1, 0);
-        player.IsRigid = true;
-        player.IsFlying = true;
-        player.IsPlayer = true;
+        spawn.Initialize(player);
         return null;
     }
 
@@ -138,11 +134,7 @@ public class DimensionPlayerSpawner(
 
         worldPlayer.Tag = ns.Tag;
         player.Tag = ns.Tag;
-        player.CanFly = true;
-        player.CanMove = true;
-        player.CanSprint = true;
-        player.CanJump = true;
-        player.PrevPosition = player.Position;
+        spawn.Prepare(player);
         player.CollisionNormal = default;
         player.Movement = default;
         player.Construction = default;
@@ -165,7 +157,6 @@ public class DimensionPlayerSpawner(
 
         sockets.Add(ns);
         playerSockets.Add(ns);
-        player.IsSeer = true;
         player.IsLoaded = false;
         ns.Send<WorldIndicesUpdateCommand, byte>(indicesWrapper.Wrap());
         ns.Send(new BeginTerrainLoadCommand

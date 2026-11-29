@@ -6,9 +6,9 @@ public class PlayerBodyMesher(
     ModuleFaceAtlas faceAtlas,
     DimensionLights lights)
 {
-    private readonly int bodyTexture = faceAtlas["Stone"];
-    private readonly int headTexture = faceAtlas["Dirt"];
-    private readonly int faceTexture = faceAtlas["Glowstone"];
+    private readonly int bodyTexture = faceAtlas["PlayerBody"];
+    private readonly int headTexture = faceAtlas["PlayerHead"];
+    private readonly int faceTexture = faceAtlas["PlayerFace"];
 
     public void Mesh(
         List<BlockVertex> vertices,

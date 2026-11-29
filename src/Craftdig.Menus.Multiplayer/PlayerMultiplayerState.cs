@@ -31,6 +31,7 @@ public class PlayerMultiplayerState(
         var movement = ent.Movement;
         movement.LookAt = ent.LookAt;
         ent.Movement = movement;
+        ent.IsSeer = true;
         ent.IsLoaded = true;
         Node(commonState.Overlay).Mutate(multiplayerDebugMenu.Create);
         Node(commonState.Overlay).Mutate(multiplayerRosterMenu.Create);

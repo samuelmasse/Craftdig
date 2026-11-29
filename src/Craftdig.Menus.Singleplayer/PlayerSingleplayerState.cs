@@ -18,8 +18,7 @@ public class PlayerSingleplayerState(
 
     public override void Load()
     {
-        if (ent.IsPlayer)
-            camera.SetLookAt(ent.LookAt.Swizzle());
+        camera.SetLookAt(ent.LookAt.Swizzle());
 
         commonState.Load();
     }

@@ -29,6 +29,7 @@ public class PlayerPosition(
 
         var server = positionUpdateReceiver.Latest;
         ApplyServerPosition(server);
+        ent.PrevPosition = server.Position;
         ent.LookAt = server.LookAt;
         return true;
     }
