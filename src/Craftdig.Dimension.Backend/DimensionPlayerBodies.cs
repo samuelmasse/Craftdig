@@ -31,6 +31,7 @@ public class DimensionPlayerBodies(
         else
         {
             records.Restore(player, record);
+            player.NeedsCraftRecovery = true;
             player.IsPlayer = true;
             player.WorldPlayer = profile;
         }

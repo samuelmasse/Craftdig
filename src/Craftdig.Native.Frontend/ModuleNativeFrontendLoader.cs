@@ -29,12 +29,26 @@ public class ModuleNativeFrontendLoader(ModuleNative m) : IModLoader
         Log(m.BirchLogBlock, m.BirchLogFace, m.BirchEndFace, "Birch");
         m.OakLeavesBlock.Mutate().Faces(new(Face(m.OakLeavesFace, "OakLeaves")));
         m.BirchLeavesBlock.Mutate().Faces(new(Face(m.BirchLeavesFace, "BirchLeaves")));
+        m.OakStickItem.Mutate().Faces(new(Face(m.OakStickFace, "OakStick")));
+        m.BirchStickItem.Mutate().Faces(new(Face(m.BirchStickFace, "BirchStick")));
+        m.SilverwoodStickItem.Mutate().Faces(new(Face(m.SilverwoodStickFace, "SilverwoodStick")));
+        Wood("Oak", m.OakPlanksBlock, m.OakPlanksFace, m.OakCraftingTableBlock, m.OakTableFace, m.OakTableTopFace);
+        Wood("Birch", m.BirchPlanksBlock, m.BirchPlanksFace, m.BirchCraftingTableBlock, m.BirchTableFace, m.BirchTableTopFace);
+        Wood("Silverwood", m.SilverwoodPlanksBlock, m.SilverwoodPlanksFace,
+            m.SilverwoodCraftingTableBlock, m.SilverwoodTableFace, m.SilverwoodTableTopFace);
     }
 
     private void Log(EntMut log, EntMut bark, EntMut end, string name)
     {
         var cap = Face(end, name + "End");
         log.Mutate().Faces(new(Face(bark, name + "Log")) { Top = cap, Bottom = cap });
+    }
+
+    private void Wood(string name, EntMut planks, EntMut plankFace, EntMut table, EntMut side, EntMut top)
+    {
+        var board = Face(plankFace, name + "Planks");
+        planks.Mutate().Faces(new(board));
+        table.Mutate().Faces(new(Face(side, name + "Table")) { Top = Face(top, name + "TableTop"), Bottom = board });
     }
 
     private Ent Face(EntMut face, string file)

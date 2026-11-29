@@ -14,6 +14,27 @@ from the selected hotbar slot, or hover over a carried item in the inventory and
 up your toss before you can reclaim it. In Creative, blocks break instantly and players can fly.
 
 Oak and birch trees grow in newly generated Overworld terrain. Silverwood grows in the Aether.
+Press E to open the personal 2×2 crafting grid. One log makes four matching planks. Two planks in a
+vertical line make four sticks. Four planks in a square make one crafting table. Each wood has its
+own planks, sticks, and table. If you mix planks, the upper-left plank in the recipe determines the wood.
+
+Place a table and right-click it to use its 3×3 grid. Recipes work anywhere they fit. Click the
+result to craft one batch. Each player has private crafting slots, even when using the same table.
+Closing the grid returns ingredients and the item on the cursor to your inventory. Overflow drops nearby.
+
+### Inventory controls
+
+| Input                                          | Action                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Left-click / right-click a stack               | Pick up the whole stack / half, rounded up.                                          |
+| Hold right and drag a carried stack            | Place one item in each compatible slot you cross.                                    |
+| Hold left and drag a carried stack             | Divide items evenly across the selected slots. The remainder stays on the cursor.    |
+| Shift-click a stack                            | Move it between the hotbar and inventory, or return crafting ingredients to storage. |
+| Shift-click a crafting result                  | Craft as many complete batches as the ingredients and inventory space allow.         |
+| Double-click a stack                           | Gather matching items into the cursor stack up to its limit.                         |
+| Hover and press 1–9                            | Swap with that hotbar slot, or craft one batch from the result into it if it fits.   |
+| Q / Ctrl+Q                                     | Drop one item / the whole stack from the hovered slot or selected hotbar slot.       |
+| Left-click / right-click outside the inventory | Drop the whole cursor stack / one item.                                              |
 
 In a Creative world in the development client, press F6 to travel Overworld → Nether → Aether → Overworld.
 The development server also supports this action in Creative. F3 shows the current dimension.

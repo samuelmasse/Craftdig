@@ -19,6 +19,11 @@ public interface IDimensionComponents
     [Saved][Synced(EntSyncAudience.Owner, Slots.InventoryCount)] int[]? InventorySlotCounts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.HotBarCount)] Ent[]? HotBarSlotEnts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.HotBarCount)] int[]? HotBarSlotCounts { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner, Slots.CraftCount)] Ent[]? CraftSlotEnts { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner, Slots.CraftCount)] int[]? CraftSlotCounts { get; set; }
+    bool NeedsCraftRecovery { get; set; }
+    [Synced(EntSyncAudience.Owner)] int CraftGridSize { get; set; }
+    [Synced(EntSyncAudience.Owner)] Vec3i CraftTableLocation { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] Ent OffhandEnt { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int OffhandCount { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int HotBarIndex { get; set; }
@@ -34,6 +39,8 @@ public interface IDimensionComponents
     [Saved] bool IsProjectile { get; set; }
 
     [Saved][Synced] Ent DroppedItem { get; set; }
+    // Each loose item represents one unit plus any extras stacked with it.
+    [Saved] int ExtraDropCount { get; set; }
     [Synced] ItemPickup Pickup { get; set; }
 
     // Chunk

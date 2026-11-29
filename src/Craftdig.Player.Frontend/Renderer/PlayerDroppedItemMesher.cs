@@ -32,6 +32,6 @@ public class PlayerDroppedItemMesher(
             }
         }
 
-        cubes.Mesh(vertices, position, origin, drop.DroppedItem.Faces, size, yaw: yaw);
+        cubes.Mesh(vertices, position, origin, drop.DroppedItem.Faces, size, yaw: yaw, sprite: !drop.DroppedItem.IsBlock);
     }
 }

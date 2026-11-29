@@ -1,11 +1,35 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
+public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, DimensionCrafting crafting, DimensionInventoryTransfers transfers)
 {
-    public InventoryApplyResult Apply(IEntMut ent, in InventoryOperation operation, out Ent dropped)
+    public InventoryApplyResult Apply(IEntMut ent, in InventoryOperation operation, out ItemSlot dropped)
     {
         dropped = default;
+
+        switch (operation.Kind)
+        {
+            case InventoryActionKind.DropCursor:
+                return DropCursor(ent, operation.Click, out dropped);
+            case InventoryActionKind.CraftToHotBar:
+                return crafting.Take(ent, operation.HotBarSlot);
+            case InventoryActionKind.Distribute:
+                return transfers.Distribute(ent, operation);
+            case InventoryActionKind.Gather:
+                return transfers.Gather(ent, operation.ModuleIndex);
+            case InventoryActionKind.SwapHotBar:
+                return transfers.SwapHotBar(ent, new(operation.Container, operation.Slot), operation.HotBarSlot);
+            case InventoryActionKind.QuickCraft:
+                return crafting.QuickCraft(ent);
+            case InventoryActionKind.OpenInventory:
+                return crafting.Open(ent, 2, default);
+            case InventoryActionKind.OpenTable:
+                return crafting.Open(ent, 3, operation.Location);
+            case InventoryActionKind.TakeResult:
+                return crafting.Take(ent);
+            case InventoryActionKind.CloseCrafting:
+                return crafting.Close(ent);
+        }
 
         if (operation.Kind == InventoryActionKind.SelectHotBar)
             return SelectHotBar(ent, operation.Slot);
@@ -13,16 +37,29 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
         if (operation.Kind == InventoryActionKind.CreativeClick)
             return CreativeClick(ent, operation.ModuleIndex, operation.Click);
 
-        if (operation.Kind != InventoryActionKind.Click || !TryGetSlot(ent, operation.Container, operation.Slot, out var slot))
+        var source = new InventorySlot(operation.Container, operation.Slot);
+
+        if (operation.Kind != InventoryActionKind.Click || source.Resolve(ent) is not { } slots)
             return InventoryApplyResult.Rejected;
 
-        if (operation.Click == InventoryClick.DropOne)
+        return Click(ent, source, slots, operation.Click, out dropped);
+    }
+
+    private InventoryApplyResult Click(IEntMut ent, InventorySlot source, SlotArray slots, InventoryClick click, out ItemSlot dropped)
+    {
+        dropped = default;
+        var slot = slots[source.Index];
+
+        if (click == InventoryClick.QuickMove)
+            return transfers.QuickMove(ent, source, slots);
+
+        if (click is InventoryClick.DropOne or InventoryClick.DropStack)
         {
             if (slot == default || !IsValid(slot))
                 return InventoryApplyResult.Rejected;
 
-            dropped = slot.Item;
-            SetSlot(ent, operation.Container, operation.Slot, slot.Count == 1 ? default : new(slot.Item, slot.Count - 1));
+            dropped = click == InventoryClick.DropStack ? slot : new(slot.Item, 1);
+            slots[source.Index] = slot.Count == dropped.Count ? default : new(slot.Item, slot.Count - dropped.Count);
             return InventoryApplyResult.Changed;
         }
 
@@ -32,9 +69,9 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
 
         var previousSlot = slot;
         var previousCursor = cursor;
-        if (operation.Click == InventoryClick.Primary)
+        if (click == InventoryClick.Primary)
             PrimaryClick(ref slot, ref cursor);
-        else if (operation.Click == InventoryClick.Secondary)
+        else if (click == InventoryClick.Secondary)
             SecondaryClick(ref slot, ref cursor);
         else return InventoryApplyResult.Rejected;
 
@@ -43,8 +80,21 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
         if (slot == previousSlot && cursor == previousCursor)
             return InventoryApplyResult.Accepted;
 
-        SetSlot(ent, operation.Container, operation.Slot, slot);
+        slots[source.Index] = slot;
         ent.Offhand = cursor;
+        return InventoryApplyResult.Changed;
+    }
+
+    private InventoryApplyResult DropCursor(IEntMut ent, InventoryClick click, out ItemSlot dropped)
+    {
+        var cursor = ent.Offhand;
+        dropped = default;
+
+        if (cursor == default || !IsValid(cursor) || click is not (InventoryClick.DropOne or InventoryClick.DropStack))
+            return InventoryApplyResult.Rejected;
+
+        dropped = click == InventoryClick.DropOne ? new(cursor.Item, 1) : cursor;
+        ent.Offhand = cursor.Count == dropped.Count ? default : new(cursor.Item, cursor.Count - dropped.Count);
         return InventoryApplyResult.Changed;
     }
 
@@ -100,40 +150,6 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
         return InventoryApplyResult.Changed;
     }
 
-    private bool TryGetSlot(IEntMut ent, InventoryContainer container, int index, out ItemSlot slot)
-    {
-        int count = container switch
-        {
-            InventoryContainer.Armor => Slots.ArmorCount,
-            InventoryContainer.Inventory => Slots.InventoryCount,
-            InventoryContainer.HotBar => Slots.HotBarCount,
-            _ => 0,
-        };
-        if (index >= count)
-        {
-            slot = default;
-            return false;
-        }
-
-        slot = container switch
-        {
-            InventoryContainer.Armor => ent.ArmorSlots[index],
-            InventoryContainer.Inventory => ent.InventorySlots[index],
-            InventoryContainer.HotBar => ent.HotBarSlots[index],
-            _ => default,
-        };
-        return true;
-    }
-
-    private void SetSlot(IEntMut ent, InventoryContainer container, int index, in ItemSlot slot)
-    {
-        if (container == InventoryContainer.Armor)
-            ent.ArmorSlots[index] = slot;
-        else if (container == InventoryContainer.Inventory)
-            ent.InventorySlots[index] = slot;
-        else ent.HotBarSlots[index] = slot;
-    }
-
     private void PrimaryClick(ref ItemSlot slot, ref ItemSlot cursor)
     {
         if (cursor == default)
@@ -178,6 +194,6 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
     private bool IsValid(ItemSlot slot) => slot == default ||
         IsItem(slot.Item) && slot.Count > 0 && slot.Count <= slot.Item.MaxStack;
 
-    private bool IsItem(Ent item) => item != default && item.IsBlock && item.IsBuildable && item.MaxStack > 0;
+    private bool IsItem(Ent item) => item != default && item.MaxStack > 0;
 
 }

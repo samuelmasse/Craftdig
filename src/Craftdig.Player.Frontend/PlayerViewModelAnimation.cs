@@ -115,7 +115,7 @@ public class PlayerViewModelAnimation(WorldTick tick, PlayerEnt ent)
         offset.Z -= equipAmount * EquipDropDistance;
         offset.Z -= crouchAmount * 0.025f;
 
-        if (displayedItem != default && displayedItem.IsBuildable)
+        if (displayedItem != default)
         {
             ApplyBlockSwing(ref offset, ref rotation, primaryTime, PrimaryDuration);
             ApplyBlockSwing(ref offset, ref rotation, secondaryTime, SecondaryDuration);

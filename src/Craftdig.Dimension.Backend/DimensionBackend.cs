@@ -9,11 +9,13 @@ public class DimensionBackend(
     DimensionRegionInvalidation regionInvalidation,
     DimensionConstruction construction,
     DimensionLighting lighting,
+    DimensionInventoryBackend inventory,
     DimensionItemDrops itemDrops)
 {
     public void Tick()
     {
         construction.Tick();
+        inventory.Tick();
         lighting.Tick();
         itemDrops.Collect();
     }

@@ -17,8 +17,6 @@ public interface IAppUiComponents
     UiProp<EntMutIdx> PlayerFV { get; set; }
     /// <summary>Callback that returns the item slot value.</summary>
     UiCallback<Func<ItemSlot>?> GetSlotValueFV { get; set; }
-    /// <summary>Callback that sets the item slot value.</summary>
-    UiCallback<Action<ItemSlot>?> SetSlotValueFV { get; set; }
     /// <summary>Callback that reports a completed inventory click.</summary>
     UiCallback<Action<InventoryClick>?> InventoryClickFV { get; set; }
     /// <summary>Slot Ent this node is associated with.</summary>

@@ -15,7 +15,7 @@ public class PlayerInventoryActions(
     private bool enabled;
     private bool initialized;
 
-    public Action<InventoryOperation>? LocalDrop { private get; set; }
+    public Action<InventoryOperation>? LocalApply { private get; set; }
 
     public void Enable()
     {
@@ -28,12 +28,9 @@ public class PlayerInventoryActions(
 
     public void Submit(InventoryOperation operation)
     {
-        bool drop = operation.Kind == InventoryActionKind.Click && operation.Click == InventoryClick.DropOne;
-
         if (!enabled)
         {
-            if (drop)
-                LocalDrop?.Invoke(operation);
+            LocalApply?.Invoke(operation);
             return;
         }
 
@@ -41,16 +38,11 @@ public class PlayerInventoryActions(
             return;
 
         if (count == Capacity)
-        {
-            Reconcile();
             return;
-        }
 
         pending[(start + count) % Capacity] = new(nextSequence++, operation);
         count++;
-
-        if (drop)
-            Reconcile();
+        operations.Apply(player, operation, out _);
     }
 
     public bool TryTakeUnsent(out uint sequence, out InventoryOperation operation)

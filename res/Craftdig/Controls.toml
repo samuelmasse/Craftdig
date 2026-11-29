@@ -33,3 +33,5 @@ Shift = "Down"
 Control = "Any"
 [DropItem]
 KeyPressRepeat = "Q"
+Control = "Any"
+Shift = "Any"

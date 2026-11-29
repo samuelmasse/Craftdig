@@ -18,9 +18,15 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
 
     public bool TryMovePlayer(Guid id, Ent from, Ent to, out EntMutIdx body)
     {
-        var source = Get(from).Get<DimensionPlayerIndex>();
+        var origin = Get(from);
+        var source = origin.Get<DimensionPlayerIndex>();
+        var player = source[id];
         var destination = Get(to).Get<DimensionPlayerTravel>();
-        if (!destination.TryCreateBody(source[id], out body))
+
+        if (player.CraftGridSize != 0)
+            origin.Get<DimensionInventoryBackend>().Close(player);
+
+        if (!destination.TryCreateBody(player, out body))
             return false;
 
         source.Release(id);

@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeLoader(ModuleNative m) : IModLoader
+public class ModuleNativeLoader(ModuleNative m, ModuleCraftingRecipes recipes) : IModLoader
 {
     public void Load()
     {
@@ -36,6 +36,9 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
         Solid(m.BirchLogBlock, "Birch Log", 40);
         Leaves(m.OakLeavesBlock, "Oak Leaves");
         Leaves(m.BirchLeavesBlock, "Birch Leaves");
+        Wood("Oak", m.OakLogBlock, m.OakPlanksBlock, m.OakStickItem, m.OakCraftingTableBlock);
+        Wood("Birch", m.BirchLogBlock, m.BirchPlanksBlock, m.BirchStickItem, m.BirchCraftingTableBlock);
+        Wood("Silverwood", m.SilverwoodBlock, m.SilverwoodPlanksBlock, m.SilverwoodStickItem, m.SilverwoodCraftingTableBlock);
     }
 
     private void LoadGameModes()
@@ -103,6 +106,18 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
         Solid(m.CloudgrassBlock, "Cloudgrass", 12);
         Solid(m.SilverwoodBlock, "Silverwood", 40);
         Leaves(m.SunLeavesBlock, "Sun Leaves");
+    }
+
+    private void Wood(string name, Ent log, EntMut planks, EntMut stick, EntMut table)
+    {
+        Solid(planks, $"{name} Planks", 24);
+        Solid(table, $"{name} Crafting Table", 30);
+        planks.IngredientGroup = m.PlankGroup;
+        table.IsCraftingTable = true;
+        stick.Mutate().Name($"{name} Stick").MaxStack(64);
+        recipes.AddShapeless([log], planks, 4);
+        recipes.AddShaped((1, 2), [planks, m.PlankGroup], stick, 4);
+        recipes.AddShaped((2, 2), [planks, m.PlankGroup, m.PlankGroup, m.PlankGroup], table, 1);
     }
 
     private void Leaves(EntMut block, string name) => Solid(block, name, 6, lightOpacity: 1);

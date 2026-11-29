@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerHandMenu(RootUi ui, AppStyle s, PlayerEnt player)
+public class PlayerHandMenu(RootUi ui, AppStyle s, PlayerInventoryGestures gestures)
 {
     public void Create(EntMut root)
     {
@@ -9,13 +9,13 @@ public class PlayerHandMenu(RootUi ui, AppStyle s, PlayerEnt player)
             .Mutate(s.Slot)
             .ColorV(default)
             .TextureV(null)
-            .GetSlotValueF(() => player.Offhand)
+            .GetSlotValueF(() => gestures.Cursor)
             .OffsetF(() =>
             {
                 var pos = ui.Mouse.Position - (s.SlotSize / 2, s.SlotSize / 2);
                 return (Snap.Round(pos.X, s.ItemSpacingXS), Snap.Round(pos.Y, s.ItemSpacingXS));
             })
-            .SizeF(() => player.Offhand == default ? (0, 0) : (s.SlotSize, s.SlotSize))
-            .TextColorF(() => player.Offhand == default ? (0, 0, 0, 0) : s.TextColor);
+            .SizeF(() => gestures.Cursor == default ? (0, 0) : (s.SlotSize, s.SlotSize))
+            .TextColorF(() => gestures.Cursor == default ? (0, 0, 0, 0) : s.TextColor);
     }
 }

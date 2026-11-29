@@ -1,0 +1,58 @@
+namespace Craftdig;
+
+public partial class AppStyle
+{
+    public void Slot(EntMut ent) => ent.Mutate()
+        .Tag(nameof(Slot))
+        .SizeV((SlotSize, SlotSize))
+        .SizeRelativeV((0, 0))
+        .ColorV(SlotColor)
+        .TextureV(SlotTexture)
+        .TextureColorV(null)
+        .TextureSubSizeRelativeV(null)
+        .TextureMarginV(default)
+        .Mutate((ent) =>
+        {
+            NodesClear(ent);
+
+            Node(ent)
+                .OffsetV((ItemSpacingXS, ItemSpacingXS))
+                .SizeV((-ItemSpacingXS * 2, -ItemSpacingXS * 2))
+                .TextureF(() =>
+                {
+                    var c = ent.GetSlotValueFV.Resolve()?.Invoke() ?? default;
+
+                    if (c.Item != default)
+                        return c.Item.Faces.Front.FaceTexture;
+
+                    return null;
+                });
+
+            Node(ent)
+                .Mutate(Text)
+                .SizeRelativeV((1, 1))
+                .OffsetV((0, 0))
+                .TextF(() =>
+                {
+                    var c = ent.GetSlotValueFV.Resolve()?.Invoke() ?? default;
+
+                    if (c == default || c.Count == 1)
+                        return string.Empty;
+
+                    return text.Format("{0}", c.Count);
+                })
+                .TextOffsetV((-ItemSpacingXS, ItemSpacingXS))
+                .TextAlignmentV(Alignment.Bottom | Alignment.Right);
+        });
+
+    public void SlotTooltip(EntMut ent) => ent.Mutate()
+        .TooltipF(() => ent.SlotFV.Resolve().PlayerFV.Resolve().Offhand == default ?
+            ent.SlotFV.Resolve().GetSlotValueFV.Resolve()?.Invoke().Item.Name : null);
+
+    public void SlotButton(EntMut ent) => ent.Mutate()
+        .Tag(nameof(SlotButton))
+        .IsSelectableV(true)
+        .ColorF(() => ent.IsHoveredR ? (1, 1, 1, 0.5f) : default)
+        .OnPressF(() => ent.SlotFV.Resolve().InventoryClickFV.Resolve()?.Invoke(InventoryClick.Primary))
+        .OnSecondaryPressF(() => ent.SlotFV.Resolve().InventoryClickFV.Resolve()?.Invoke(InventoryClick.Secondary));
+}

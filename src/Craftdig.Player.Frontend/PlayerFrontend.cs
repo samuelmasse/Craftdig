@@ -37,7 +37,6 @@ public class PlayerFrontend(
     public void Input()
     {
         movement.Input();
-        construction.Input();
         if (mouse.Delta != default)
         {
             viewModelAnimation.Look(mouse.Delta);
@@ -50,6 +49,7 @@ public class PlayerFrontend(
                 ent.LookAt = lookAt;
         }
 
+        construction.Input();
         var index = ent.HotBarIndex;
 
         for (int i = 0; i < 9; i++)
@@ -70,10 +70,8 @@ public class PlayerFrontend(
             index = 0;
 
         if (ent.HotBarIndex != index)
-        {
-            ent.HotBarIndex = index;
             inventoryActions.Submit(InventoryOperation.SelectHotBar(index));
-        }
+
         if (ent.IsCreativePlayer)
             teleporter.Update();
     }

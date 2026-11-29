@@ -11,6 +11,7 @@ public class PlayerCommonState(
     PlayerEnt player,
     PlayerControls controls,
     PlayerInventoryActions inventoryActions,
+    PlayerInventoryGestures gestures,
     RootSprites sprites,
     DimensionContext dimension,
     DimensionFrontend dimensionFrontend,
@@ -26,11 +27,6 @@ public class PlayerCommonState(
     PlayerSurvivalInventoryMenu survivalInventoryMenu,
     AppStyle s) : State
 {
-    private readonly Dictionary<Keys, Action<EntMut>> keyMenus = new()
-    {
-        [Keys.G] = creativeInventoryMenu.Create,
-        [Keys.E] = survivalInventoryMenu.Create,
-    };
     private readonly EntMut menus = Node(visibility.Root)
         .OrderValueV(1)
         .InnerAlignmentSnapV(s.ItemSpacingXS);
@@ -46,7 +42,7 @@ public class PlayerCommonState(
         .ColorV((0.3f, 0.3f, 0.3f, 0.3f))
         .IsDisabledV(true);
 
-    private Action<EntMut>? currentKeyMenu;
+    private int craftSize;
     private bool paused;
     private bool inv;
 
@@ -59,12 +55,17 @@ public class PlayerCommonState(
     public override void Load()
     {
         menus.Mutate().StackRootV(menus);
+        dark.Mutate()
+            .IsSelectableF(() => inv)
+            .OnPressF(() => DropCursor(InventoryClick.DropStack))
+            .OnSecondaryPressF(() => DropCursor(InventoryClick.DropOne));
         Node(overlay).Mutate(debugMenu.Create);
         Node(overlay).Mutate(dimensionSharedVertexBufferMenu.Create);
     }
 
     public override void Unload()
     {
+        gestures.Clear();
         SetMouseTracking(false);
         NodesRemove(visibility.Root, hand);
         NodesRemove(visibility.Root, menus);
@@ -78,9 +79,15 @@ public class PlayerCommonState(
         {
             UpdateMenus();
 
+            if (inv)
+                gestures.Update();
+
             if (!paused && controls.DropItem.Run())
                 DropItem();
         }
+
+        if (!inv || visibility.Hidden)
+            gestures.Cancel();
 
         SetMouseTracking(Playing);
         if (Playing)
@@ -88,18 +95,30 @@ public class PlayerCommonState(
         else construction.Reject();
     }
 
+    private void DropCursor(InventoryClick click)
+    {
+        if (!inv || player.Offhand == default)
+            return;
+
+        gestures.Cancel();
+        inventoryActions.Submit(InventoryOperation.DropCursor(click));
+    }
+
     private void DropItem()
     {
+        var control = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
+        var click = control ? InventoryClick.DropStack : InventoryClick.DropOne;
+
         if (!inv)
         {
-            inventoryActions.Submit(InventoryOperation.ClickSlot(InventoryContainer.HotBar, player.HotBarIndex, InventoryClick.DropOne));
+            inventoryActions.Submit(InventoryOperation.ClickSlot(InventoryContainer.HotBar, player.HotBarIndex, click));
             return;
         }
 
         var slot = ui.Mouse.Hovered.SlotFV.Resolve();
 
-        if (slot != default && slot.SetSlotValueFV.Resolve() != null)
-            slot.InventoryClickFV.Resolve()?.Invoke(InventoryClick.DropOne);
+        if (slot != default)
+            slot.InventoryClickFV.Resolve()?.Invoke(click);
     }
 
     private void SetMouseTracking(bool tracking)
@@ -112,42 +131,53 @@ public class PlayerCommonState(
 
     private void UpdateMenus()
     {
+        if (craftSize != 0 && craftSize != player.CraftGridSize)
+        {
+            PopMenu(menus);
+            craftSize = 0;
+            inv = false;
+        }
+
         if (keyboard.IsKeyPressed(Keys.Escape))
         {
             if (NodeStackCount(menus) > 0)
+            {
+                if (inv)
+                    inventoryActions.Submit(InventoryOperation.CloseCrafting());
+
                 PopMenu(menus);
+            }
             else
             {
                 paused = true;
                 PushMenu(menus, escapeMenu.Create);
             }
         }
-
-        foreach (var key in keyMenus.Keys)
+        else if (keyboard.IsKeyPressed(Keys.E))
         {
-            if (key == Keys.G && !player.IsCreativePlayer)
-                continue;
-            if (keyboard.IsKeyPressed(key))
+            if (craftSize != 0)
             {
-                if (NodeStackCount(menus) > 0)
-                {
-                    if (inv && currentKeyMenu == keyMenus[key])
-                    {
-                        while (NodeStackCount(menus) > 0)
-                            PopMenu(menus);
-
-                        inv = false;
-                        hand.Mutate().IsDisabledV(true);
-                    }
-                }
-                else
-                {
-                    inv = true;
-                    hand.Mutate().IsDisabledV(false);
-                    currentKeyMenu = keyMenus[key];
-                    PushMenu(menus, keyMenus[key]);
-                }
+                inventoryActions.Submit(InventoryOperation.CloseCrafting());
+                PopMenu(menus);
             }
+            else if (NodeStackCount(menus) == 0)
+                inventoryActions.Submit(InventoryOperation.OpenInventory());
+        }
+        else if (keyboard.IsKeyPressed(Keys.G) && player.IsCreativePlayer)
+        {
+            if (NodeStackCount(menus) == 0 && player.CraftGridSize == 0)
+                OpenInventory(creativeInventoryMenu.Create);
+            else if (inv && craftSize == 0)
+            {
+                inventoryActions.Submit(InventoryOperation.CloseCrafting());
+                PopMenu(menus);
+            }
+        }
+
+        if (NodeStackCount(menus) == 0 && player.CraftGridSize != 0)
+        {
+            craftSize = player.CraftGridSize;
+            OpenInventory(survivalInventoryMenu.Create);
         }
 
         if (NodeStackCount(menus) > 0 && dark.IsDisabledFV.Resolve())
@@ -158,9 +188,16 @@ public class PlayerCommonState(
             paused = false;
             inv = false;
             hand.Mutate().IsDisabledV(true);
-            currentKeyMenu = null;
+            craftSize = 0;
             dark.Mutate().IsDisabledV(true);
         }
+    }
+
+    private void OpenInventory(Action<EntMut> create)
+    {
+        inv = true;
+        hand.Mutate().IsDisabledV(false);
+        PushMenu(menus, create);
     }
 
     public override void Render()

@@ -22,14 +22,17 @@ public class PlayerSingleplayerState(
     public override void Load()
     {
         camera.SetLookAt(ent.LookAt.Swizzle());
-        inventoryActions.LocalDrop = operation => inventory.Apply(ent, operation);
+        inventoryActions.LocalApply = operation => inventory.Apply(ent, operation);
 
         commonState.Load();
     }
 
     public override void Unload()
     {
-        inventoryActions.LocalDrop = null;
+        if (!traveling)
+            inventory.Close(ent);
+
+        inventoryActions.LocalApply = null;
 
         if (!traveling)
             screenshot.Run();

@@ -5,6 +5,7 @@ public class DimensionPlayerSocketsCleaner(
     Log log,
     WorldPlayerSockets worldSockets,
     WorldPlayerSlots playerSlots,
+    DimensionInventoryBackend inventory,
     DimensionSockets sockets)
 {
     private readonly List<NetSocket> remove = [];
@@ -22,6 +23,7 @@ public class DimensionPlayerSocketsCleaner(
             var tag = ns.SocketWorldPlayer.Tag;
             var player = ns.SocketPlayer;
 
+            inventory.Close(player);
             player.IsSeer = false;
             player.IsLoaded = false;
             player.IsSpawnReserved = false;

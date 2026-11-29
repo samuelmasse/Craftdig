@@ -29,6 +29,8 @@ public interface IModuleComponents
 
     // Block
     [ComponentToString] bool IsBlock { get; set; }
+    Ent IngredientGroup { get; set; }
+    bool IsCraftingTable { get; set; }
     bool IsBuildable { get; set; }
     bool IsSolid { get; set; }
     byte LightEmission { get; set; }

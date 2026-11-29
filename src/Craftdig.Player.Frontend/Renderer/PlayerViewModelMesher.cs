@@ -39,8 +39,8 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         float block)
     {
         int count = 0;
-        if (item != default && item.IsBuildable)
-            MeshBlock(vertices, ref count, pose, item.Faces, sky, block);
+        if (item != default)
+            MeshBlock(vertices, ref count, pose, item, sky, block);
         else
             MeshArm(vertices, ref count, pose, sky, block);
         return count;
@@ -102,13 +102,14 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         Span<BlockVertex> vertices,
         ref int count,
         PlayerViewModelPose pose,
-        BlockFaces faces,
+        Ent item,
         float sky,
         float block)
     {
         var origin = BlockCenterRest + pose.Offset.Swizzle();
         var rotation = BlockRotation(pose.Rotation);
-        var size = new Vec3(BlockScale);
+        var faces = item.Faces;
+        var size = item.IsBlock ? new Vec3(BlockScale) : new Vec3(BlockScale, BlockScale, 0.025f);
         var uv = new Vec4(0, 0, 1, 1);
 
         AddQuad(vertices, ref count, cube.Top, size, BlockCenterPivot, origin, rotation, faces.Top.FaceIndex, uv, sky, block);

@@ -6,17 +6,19 @@ public class PlayerCreativeInventoryMenu(
     ModuleEnts ents,
     WorldModuleIndices moduleIndices,
     PlayerEnt player,
+    PlayerInventoryGestures gestures,
     PlayerInventoryActions inventoryActions)
 {
     public void Create(EntMut root)
     {
+        gestures.Clear();
         int rows = 5;
         var blocks = new ItemSlot[(rows + 1) * Slots.HotBarCount];
         int count = 0;
 
         foreach (var ent in ents.Span)
         {
-            if (ent.IsBlock && ent.IsBuildable)
+            if (ent.MaxStack > 0)
                 blocks[count++] = new(ent, 1);
         }
 
@@ -31,7 +33,7 @@ public class PlayerCreativeInventoryMenu(
 
         Node(vert, out var title)
             .Mutate(s.LabelDark)
-            .TextV("Building Blocks");
+            .TextV("Items");
 
         Node(vert, out var blocksVert)
             .Mutate(s.VerticalList)
@@ -55,12 +57,12 @@ public class PlayerCreativeInventoryMenu(
                     .InventoryClickF(click =>
                     {
                         var item = blocks[index].Item;
-                        if (item != default)
+                        if (item != default && click is InventoryClick.Primary or InventoryClick.Secondary)
                             inventoryActions.Submit(InventoryOperation.ClickCreative(moduleIndices[item], click));
                     });
                 {
                     Node(square)
-                        .Mutate(s.SlotButtonInfinity)
+                        .Mutate(s.SlotButton)
                         .Mutate(s.SlotTooltip)
                         .SlotV(square);
                 }
@@ -77,11 +79,8 @@ public class PlayerCreativeInventoryMenu(
             Node(hotbar, out var square)
                 .Mutate(s.Button)
                 .Mutate(s.Slot)
-                .GetSlotValueF(() => player.HotBarSlots[i])
-                .SetSlotValueF((v) => player.HotBarSlots[i] = v)
-                .InventoryClickF(click => inventoryActions.Submit(
-                    InventoryOperation.ClickSlot(InventoryContainer.HotBar, i, click)))
                 .PlayerV(player);
+            gestures.Bind(square, new(InventoryContainer.HotBar, i));
             {
                 Node(square)
                     .Mutate(s.SlotButton)

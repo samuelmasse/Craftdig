@@ -17,10 +17,11 @@ public class DimensionItemDrops(
 
     public void Spawn(Ent item, Vec3i loc) => Spawn(item, (Vec3d)loc + new Vec3d(0.5), (0, 0, 0.1));
 
-    public void Toss(EntMutIdx player, Ent item)
+    public void Toss(EntMutIdx player, Ent item, int count = 1)
     {
         var velocity = player.Velocity + player.LookAt.Normalized * 0.38 + new Vec3d(0, 0, 0.14);
         var drop = Spawn(item, player.Position - new Vec3d(0, 0, 0.15), velocity);
+        drop.ExtraDropCount = count - 1;
         drop.ThrownBy = player.Id;
         drop.ThrowerPickupAfter = clock.Time + 40;
     }
@@ -82,7 +83,7 @@ public class DimensionItemDrops(
 
             if (distance > PickupRadius * PickupRadius || nearest.TryGetValue(drop, out var closer) && closer.DistanceSquared <= distance)
                 continue;
-            if (FindSlot(player, drop.DroppedItem) == null)
+            if (Slots.FindRoom(player, drop.DroppedItem) == null)
                 continue;
 
             nearest[drop] = (player.Id, distance);
@@ -102,33 +103,28 @@ public class DimensionItemDrops(
 
             flying.RemoveAt(i);
 
-            if (active && FindSlot(player, drop.DroppedItem) is { } destination)
+            if (!active)
             {
-                var (slots, index) = destination;
-                slots[index] = new(drop.DroppedItem, slots[index].Count + 1);
+                drop.Pickup = default;
+                continue;
+            }
+
+            int count = 1 + drop.ExtraDropCount;
+            int left = Slots.Store(player, new(drop.DroppedItem, count));
+
+            if (left < count)
                 player.InventoryRevision++;
+
+            if (left == 0)
+            {
                 allocations.Remove(drop);
                 drop.Dispose();
             }
-            else drop.Pickup = default;
+            else
+            {
+                drop.ExtraDropCount = left - 1;
+                drop.Pickup = default;
+            }
         }
-    }
-
-    private (SlotArray, int)? FindSlot(EntMutIdx player, Ent item) =>
-        FindSlot(player.HotBarSlots, Slots.HotBarCount, item, false) ??
-        FindSlot(player.InventorySlots, Slots.InventoryCount, item, false) ??
-        FindSlot(player.HotBarSlots, Slots.HotBarCount, item, true) ??
-        FindSlot(player.InventorySlots, Slots.InventoryCount, item, true);
-
-    private (SlotArray, int)? FindSlot(SlotArray slots, int count, Ent item, bool empty)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            var slot = slots[i];
-
-            if (empty ? slot == default : slot.Item == item && slot.Count < item.MaxStack)
-                return (slots, i);
-        }
-        return null;
     }
 }
