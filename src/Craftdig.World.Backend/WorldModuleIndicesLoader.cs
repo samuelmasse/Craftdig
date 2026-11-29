@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [WorldLoader]
-public class WorldModuleIndicesLoader(ModuleEnts ents, WorldPaths paths, WorldModuleIndicesMut moduleIndices)
+public class WorldModuleIndicesLoader(ModuleEnts ents, WorldPaths paths, ModuleSaveFiles files, WorldModuleIndicesMut moduleIndices)
 {
     public void Run()
     {
@@ -10,16 +10,13 @@ public class WorldModuleIndicesLoader(ModuleEnts ents, WorldPaths paths, WorldMo
         var file = Path.Join(paths.Root, "Indices.txt");
         bool changed = false;
 
-        if (File.Exists(file))
+        using var reader = new StringReader(files.ReadText(file));
+
+        while (reader.ReadLine() is { } line)
         {
-            var lines = File.ReadAllLines(file);
-            foreach (var line in lines)
-            {
-                set.Add(line);
-                names.Add(line);
-            }
+            set.Add(line);
+            names.Add(line);
         }
-        else names.Add(string.Empty);
 
         foreach (var ent in ents.Span)
         {
@@ -31,7 +28,7 @@ public class WorldModuleIndicesLoader(ModuleEnts ents, WorldPaths paths, WorldMo
         }
 
         if (changed)
-            File.WriteAllLines(file, [.. names]);
+            files.WriteText(file, string.Join('\n', names) + "\n");
 
         moduleIndices.Apply([.. names]);
     }

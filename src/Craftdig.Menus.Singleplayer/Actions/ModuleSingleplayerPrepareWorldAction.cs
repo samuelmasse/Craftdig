@@ -13,8 +13,9 @@ public class ModuleSingleplayerPrepareWorldAction(
         var worldScope = graph.Scope<WorldScope>(
                 scope,
                 Path.GetFileName(paths.Root))
-            .With(paths)
-            .With(readWorldMetaAction.Read(paths));
+            .With(paths);
+        worldScope.Get<WorldSaveSession>().Open();
+        worldScope.Add(readWorldMetaAction.Read(paths));
         graph.Run<WorldLoaderScope>(
             worldScope,
             "World load",

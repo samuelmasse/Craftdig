@@ -38,6 +38,7 @@ public class ModuleSingleplayerEditWorldMenu(
                         if (string.IsNullOrEmpty(worldName))
                             worldName = world.Meta.Name;
 
+                        using var handle = world.Paths.OpenWriterLock();
                         writeWorldMetaAction.Write(world.Meta with { Name = worldName }, world.Paths);
 
                         PopMenu(root);

@@ -10,7 +10,7 @@ public class ModuleSingleplayerCreateWorldAction(AppPaths paths, ModuleWriteWorl
         string folder = Path.Join(paths.SavePath, unusedName);
 
         var worldPaths = new WorldPaths(folder);
-        writeWorldMetaAction.Write(args, worldPaths);
+        writeWorldMetaAction.Create(args, worldPaths);
         return worldPaths;
     }
 

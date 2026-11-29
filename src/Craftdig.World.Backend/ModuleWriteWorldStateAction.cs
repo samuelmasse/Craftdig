@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleWriteWorldStateAction
+public class ModuleWriteWorldStateAction(ModuleSaveFiles files)
 {
     public void Write(WorldState args, WorldPaths paths)
     {
@@ -11,6 +11,6 @@ public class ModuleWriteWorldStateAction
         }, new() { ConvertPropertyName = (s) => s });
 
         Directory.CreateDirectory(paths.Root);
-        File.WriteAllText(Path.Join(paths.Root, "State.toml"), state);
+        files.Replace(Path.Join(paths.Root, "State.toml"), Encoding.UTF8.GetBytes(state));
     }
 }

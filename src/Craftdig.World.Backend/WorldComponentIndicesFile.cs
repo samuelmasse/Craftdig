@@ -3,22 +3,24 @@ namespace Craftdig;
 [World]
 public class WorldComponentIndicesFile
 {
+    private readonly ModuleSaveFiles files;
     private readonly string file;
     private readonly Dictionary<string, int> names;
     private readonly List<string> lines;
+    private bool changed;
 
-    public WorldComponentIndicesFile(WorldPaths paths)
+    public WorldComponentIndicesFile(WorldPaths paths, ModuleSaveFiles files)
     {
+        this.files = files;
         file = Path.Join(paths.Root, "Components.txt");
         names = [];
 
-        if (!File.Exists(file))
-        {
-            lines = [string.Empty];
-            return;
-        }
+        lines = [];
+        using var reader = new StringReader(files.ReadText(file));
 
-        lines = [.. File.ReadAllLines(file)];
+        while (reader.ReadLine() is { } entry)
+            lines.Add(entry);
+
         for (int i = 0; i < lines.Count; i++)
         {
             string line = lines[i];
@@ -38,10 +40,16 @@ public class WorldComponentIndicesFile
         lines.Add(name);
         names.Add(name, val);
 
-        if (File.Exists(file))
-            File.AppendAllLines(file, [name]);
-        else File.WriteAllLines(file, lines);
-
+        changed = true;
         return val;
+    }
+
+    public void Flush()
+    {
+        if (!changed)
+            return;
+
+        files.WriteText(file, string.Join('\n', lines) + "\n");
+        changed = false;
     }
 }

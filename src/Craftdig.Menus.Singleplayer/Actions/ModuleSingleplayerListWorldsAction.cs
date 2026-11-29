@@ -3,6 +3,7 @@ namespace Craftdig;
 [Module]
 public class ModuleSingleplayerListWorldsAction(
     AppPaths paths,
+    Log log,
     ModuleReadWorldMetaAction readWorldMetaAction,
     ModuleReadWorldStateAction readWorldStateAction)
 {
@@ -13,14 +14,18 @@ public class ModuleSingleplayerListWorldsAction(
 
         foreach (var dir in Directory.GetDirectories(paths.SavePath))
         {
-            try
+            if (Path.GetFileName(dir).EndsWith(".creating", StringComparison.Ordinal))
+                continue;
+
+            var worldPaths = new WorldPaths(dir);
+            if (readWorldMetaAction.Preview(worldPaths) is not { } meta)
             {
-                var worldPaths = new WorldPaths(dir);
-                var meta = readWorldMetaAction.Read(worldPaths);
-                var state = readWorldStateAction.Read(worldPaths);
-                worlds.Add(new(dir, worldPaths, meta, state));
+                log.Warn("Skipping {0}: metadata or its save format is unreadable", dir);
+                continue;
             }
-            catch { }
+
+            var state = readWorldStateAction.Read(worldPaths);
+            worlds.Add(new(dir, worldPaths, meta, state));
         }
 
         worlds.Sort((a, b) => b.State.LastPlayed.CompareTo(a.State.LastPlayed));

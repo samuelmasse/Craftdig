@@ -1,22 +1,21 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleReadWorldStateAction
+public class ModuleReadWorldStateAction(Log log)
 {
     public WorldState Read(WorldPaths paths)
     {
-        var lastPlayed = DateTimeOffset.UtcNow;
-        var stateFile = Path.Join(paths.Root, "State.toml");
+        var file = Path.Join(paths.Root, "State.toml");
+        if (!File.Exists(file))
+            return new(DateTimeOffset.UtcNow);
 
-        if (File.Exists(stateFile))
-        {
-            var text = File.ReadAllText(stateFile);
-            var model = Toml.ToModel<WorldStateFile>(text, null, new() { ConvertPropertyName = (s) => s });
+        string text = File.ReadAllText(file);
+        if (Toml.TryToModel<WorldStateFile>(text, out var model, out _, null, new() { ConvertPropertyName = s => s }) &&
+            model.LastPlayed is long timestamp && timestamp >= DateTimeOffset.MinValue.ToUnixTimeMilliseconds() &&
+            timestamp <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
+            return new(DateTimeOffset.FromUnixTimeMilliseconds(timestamp));
 
-            if (model.LastPlayed is long ts)
-                lastPlayed = DateTimeOffset.FromUnixTimeMilliseconds(ts);
-        }
-
-        return new(lastPlayed);
+        log.Warn("Ignoring invalid last-played timestamp in {0}", file);
+        return new(File.GetLastWriteTimeUtc(file));
     }
 }

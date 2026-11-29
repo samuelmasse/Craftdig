@@ -10,7 +10,7 @@ public class WorldIndexedComponentsMut(WorldComponentIndicesFile componentIndice
     public ReadOnlySpan<EntComponent> Components => CollectionsMarshal.AsSpan(list);
     public ReadOnlySpan<int> Indices => CollectionsMarshal.AsSpan(indices);
 
-    public void Add(EntComponent component)
+    private void Add(EntComponent component)
     {
         if (set.Add(component))
         {
@@ -41,6 +41,7 @@ public class WorldIndexedComponentsMut(WorldComponentIndicesFile componentIndice
             .ToList();
 
         savedComponents.ForEach(Add);
+        componentIndicesFile.Flush();
     }
 }
 
