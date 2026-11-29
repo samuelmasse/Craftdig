@@ -3,7 +3,7 @@ namespace Craftdig;
 [Player]
 public class PlayerMiningCracks(ModuleFaceAtlas atlas, DimensionBlocks blocks, PlayerBlockCubeMesher cubes)
 {
-    private readonly int[] textures = Enumerable.Range(1, MiningStages.Count).Select(i => atlas[$"MiningCrack{i}"]).ToArray();
+    private readonly int[] textures = [.. Enumerable.Range(1, MiningStages.Count).Select(i => atlas[$"MiningCrack{i}"])];
 
     public void Mesh(List<BlockVertex> vertices, EntMutIdx miner, Vec3d origin)
     {
