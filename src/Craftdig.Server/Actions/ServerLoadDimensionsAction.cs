@@ -4,12 +4,10 @@ namespace Craftdig;
 public class ServerLoadDimensionsAction(
     InjectorScopeGraph graph,
     WorldScope worldScope,
-    WorldDimensions dimensions,
-    ServerLoadOrCreateMetaAction loadOrCreateMeta)
+    WorldDimensions dimensions)
 {
     public void Run()
     {
-        loadOrCreateMeta.Run();
         graph.Run<WorldLoaderScope>(worldScope, "World load", loader =>
         {
             loader.Get<WorldLoader>().Run();
