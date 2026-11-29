@@ -23,7 +23,7 @@ public partial class AppStyle
                     var c = ent.GetSlotValueFV.Resolve()?.Invoke() ?? default;
 
                     if (c.Item != default)
-                        return c.Item.Faces.Front.FaceTexture;
+                        return c.Item.ItemTexture;
 
                     return null;
                 });

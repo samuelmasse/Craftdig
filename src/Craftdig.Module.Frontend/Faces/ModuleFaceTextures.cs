@@ -3,15 +3,15 @@ namespace Craftdig;
 [Module]
 public class ModuleFaceTextures(ModuleGl gl, ModuleImages images)
 {
-    private readonly Dictionary<string, Texture2D> textures = [];
+    private readonly Dictionary<FaceImage, Texture2D> textures = [];
 
-    public Texture2D this[string file]
+    public Texture2D this[FaceImage source]
     {
         get
         {
-            if (!textures.TryGetValue(file, out var value))
+            if (!textures.TryGetValue(source, out var value))
             {
-                var data = images[file];
+                var data = images[source];
 
                 value = new Texture2D(gl, (Vec2u)data.Size)
                 {
@@ -22,7 +22,7 @@ public class ModuleFaceTextures(ModuleGl gl, ModuleImages images)
                     WrapT = GlTextureWrapMode.Repeat,
                 };
 
-                textures.Add(file, value);
+                textures.Add(source, value);
             }
 
             return value;

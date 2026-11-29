@@ -33,7 +33,7 @@ public class PlayerBlockParticleMesher(
             var uvMin = particle.BlockParticleUvMin;
             var uvMax = particle.BlockParticleUvMax;
             var texture =
-                particle.BlockParticleMaterial.Faces.Front.FaceIndex;
+                particle.BlockParticleMaterial.Faces.Front;
 
             vertices.Add(new(
                 center - halfRight + halfUp,

@@ -49,6 +49,14 @@ it from the seed. Edits in that section can be lost. Healthy sections in the sam
 
 This development save format requires a new world. Earlier saves lack the protected ID tables and player records.
 
+## Adding a wood family
+
+Add a `Wood(...)` entry in `ModuleNativeLoader` with the species name, dimension, and relative tree weight.
+The entry registers its logs, leaves, planks, sticks, crafting tables, and recipes on both client and server.
+Put `Log.png`, `End.png`, `Leaves.png`, and a single-row `Palette.png` in `Textures/Wood/<species>/` in the native
+frontend resources. The four shared grayscale templates map black to the leftmost swatch and white to the rightmost,
+preserving each pixel’s alpha.
+
 ## Scope lifetimes
 
 The game scope chain is App → Module → World → Dimension. A local player view belongs to its dimension.

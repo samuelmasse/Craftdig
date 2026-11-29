@@ -17,15 +17,15 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
         var scale = sprite ? new Vec3(size, size, 0.015f) : new Vec3(size);
         var rotation = Quat.CreateFromAxisAngle(Vec3.UnitY, yaw);
 
-        AddQuad(cube.Front, 0.8f, faces.Front.FaceIndex);
-        AddQuad(cube.Back, 0.8f, faces.Back.FaceIndex);
+        AddQuad(cube.Front, 0.8f, faces.Front);
+        AddQuad(cube.Back, 0.8f, faces.Back);
         if (sprite)
             return;
 
-        AddQuad(cube.Left, 0.6f, faces.Left.FaceIndex);
-        AddQuad(cube.Right, 0.6f, faces.Right.FaceIndex);
-        AddQuad(cube.Top, 1f, faces.Top.FaceIndex);
-        AddQuad(cube.Bottom, 0.5f, faces.Bottom.FaceIndex);
+        AddQuad(cube.Left, 0.6f, faces.Left);
+        AddQuad(cube.Right, 0.6f, faces.Right);
+        AddQuad(cube.Top, 1f, faces.Top);
+        AddQuad(cube.Bottom, 0.5f, faces.Bottom);
 
         void AddQuad(CubeFace face, float shadow, int texture)
         {

@@ -10,20 +10,20 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
         WrapS = GlTextureWrapMode.Repeat,
         WrapT = GlTextureWrapMode.Repeat
     };
-    private readonly Dictionary<string, int> indices = [];
+    private readonly Dictionary<FaceImage, int> indices = [];
     private readonly List<ImageData> images = [new((0x10, 0x10), new Vec4u8[0x100])];
     private int lastCount;
     private int textureDepth;
 
-    public int this[string file]
+    public int this[FaceImage source]
     {
         get
         {
-            if (indices.TryGetValue(file, out int val))
+            if (indices.TryGetValue(source, out int val))
                 return val;
 
-            images.Add(imgs[file]);
-            indices.Add(file, images.Count - 1);
+            images.Add(imgs[source]);
+            indices.Add(source, images.Count - 1);
 
             return images.Count - 1;
         }

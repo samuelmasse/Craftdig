@@ -42,6 +42,6 @@ public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTree
             }
         }
 
-        trees.Generate(chunk, cloc, surface, overworld: true);
+        trees.Generate(chunk, cloc, surface);
     }
 }

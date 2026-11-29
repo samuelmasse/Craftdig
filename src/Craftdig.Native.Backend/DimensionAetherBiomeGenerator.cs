@@ -20,7 +20,7 @@ public class DimensionAetherBiomeGenerator(ModuleNative blocks, DimensionTreeGen
             }
         }
 
-        trees.Generate(chunk, cloc, surface, overworld: false);
+        trees.Generate(chunk, cloc, surface);
     }
 
     private int FindSurface(ChunkBlocks chunk, int x, int y)

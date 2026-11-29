@@ -1,12 +1,14 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionTreeGenerator(FnGraph graph, WorldMeta world, ModuleNative blocks, DimensionTerrainLanding landing)
+public class DimensionTreeGenerator(FnGraph graph, ModuleNative blocks, ModuleWoods woods, WorldMeta world,
+    DimensionEnt dimension, DimensionTerrainLanding landing)
 {
     private const int TreeCellSize = 8;
     private readonly FnGraphNode scatter = graph.Create(FnNodeType.White);
+    private readonly (WoodFamily[] Species, int TotalWeight) forest = woods.ForDimension(dimension);
 
-    public void Generate(ChunkBlocks chunk, Vec2i cloc, ReadOnlySpan<int> surface, bool overworld)
+    public void Generate(ChunkBlocks chunk, Vec2i cloc, ReadOnlySpan<int> surface)
     {
         var origin = cloc * SectionSize;
 
@@ -26,17 +28,34 @@ public class DimensionTreeGenerator(FnGraph graph, WorldMeta world, ModuleNative
                 if (ground < 0 || landing.DistanceTo(origin + trunk) <= 3)
                     continue;
 
-                bool birch = overworld && scatter.GenSingle2D(cell + (2, 1), world.Seed) > 0.35f;
-                Ent log = overworld ? (birch ? blocks.BirchLogBlock : blocks.OakLogBlock) : blocks.SilverwoodBlock;
-                Ent leaves = overworld ? (birch ? blocks.BirchLeavesBlock : blocks.OakLeavesBlock) : blocks.SunLeavesBlock;
-                GrowTree(chunk, new(trunk, ground), 4 + Jitter(cell + (1, 1)), log, leaves);
+                GrowTree(chunk, new(trunk, ground), 4 + Jitter(cell + (1, 1)), Species(cell));
             }
         }
     }
 
     private int Jitter(Vec2i cell) => Math.Clamp((int)((scatter.GenSingle2D(cell, world.Seed) + 1) * 2), 0, 3);
 
-    private void GrowTree(ChunkBlocks chunk, Vec3i ground, int height, Ent log, Ent leaves)
+    private WoodFamily Species(Vec2i cell)
+    {
+        var species = forest.Species;
+
+        if (species.Length == 1)
+            return species[0];
+
+        float sample = (scatter.GenSingle2D(cell + (2, 1), world.Seed) + 1) * 0.5f * forest.TotalWeight;
+
+        for (int i = 0; i < species.Length - 1; i++)
+        {
+            sample -= species[i].TreeWeight;
+
+            if (sample <= 0)
+                return species[i];
+        }
+
+        return species[^1];
+    }
+
+    private void GrowTree(ChunkBlocks chunk, Vec3i ground, int height, WoodFamily wood)
     {
         int crown = ground.Z + height;
 
@@ -44,7 +63,7 @@ public class DimensionTreeGenerator(FnGraph graph, WorldMeta world, ModuleNative
             return;
 
         for (int z = ground.Z + 1; z <= crown; z++)
-            chunk[new(ground.Xy, z)] = log;
+            chunk[new(ground.Xy, z)] = wood.Log;
 
         for (int z = crown - 2; z <= crown + 1; z++)
         {
@@ -60,7 +79,7 @@ public class DimensionTreeGenerator(FnGraph graph, WorldMeta world, ModuleNative
                     var loc = new Vec3i(ground.X + dx, ground.Y + dy, z);
 
                     if (chunk[loc] == blocks.AirBlock)
-                        chunk[loc] = leaves;
+                        chunk[loc] = wood.Leaves;
                 }
             }
         }

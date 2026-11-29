@@ -112,12 +112,12 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         var size = item.IsBlock ? new Vec3(BlockScale) : new Vec3(BlockScale, BlockScale, 0.025f);
         var uv = new Vec4(0, 0, 1, 1);
 
-        AddQuad(vertices, ref count, cube.Top, size, BlockCenterPivot, origin, rotation, faces.Top.FaceIndex, uv, sky, block);
-        AddQuad(vertices, ref count, cube.Bottom, size, BlockCenterPivot, origin, rotation, faces.Bottom.FaceIndex, uv, sky, block);
-        AddQuad(vertices, ref count, cube.Front, size, BlockCenterPivot, origin, rotation, faces.Front.FaceIndex, uv, sky, block);
-        AddQuad(vertices, ref count, cube.Back, size, BlockCenterPivot, origin, rotation, faces.Back.FaceIndex, uv, sky, block);
-        AddQuad(vertices, ref count, cube.Left, size, BlockCenterPivot, origin, rotation, faces.Left.FaceIndex, uv, sky, block);
-        AddQuad(vertices, ref count, cube.Right, size, BlockCenterPivot, origin, rotation, faces.Right.FaceIndex, uv, sky, block);
+        AddQuad(vertices, ref count, cube.Top, size, BlockCenterPivot, origin, rotation, faces.Top, uv, sky, block);
+        AddQuad(vertices, ref count, cube.Bottom, size, BlockCenterPivot, origin, rotation, faces.Bottom, uv, sky, block);
+        AddQuad(vertices, ref count, cube.Front, size, BlockCenterPivot, origin, rotation, faces.Front, uv, sky, block);
+        AddQuad(vertices, ref count, cube.Back, size, BlockCenterPivot, origin, rotation, faces.Back, uv, sky, block);
+        AddQuad(vertices, ref count, cube.Left, size, BlockCenterPivot, origin, rotation, faces.Left, uv, sky, block);
+        AddQuad(vertices, ref count, cube.Right, size, BlockCenterPivot, origin, rotation, faces.Right, uv, sky, block);
     }
 
     private void AddQuad(

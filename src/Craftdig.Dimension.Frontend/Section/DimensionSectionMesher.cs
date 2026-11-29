@@ -53,17 +53,17 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
         var faces = block.Faces;
 
         if (!Occludes(new(x, y + 1, z)))
-            AddQuad(cube.Front.Quad, 0.8f, faces.Front.FaceIndex, (0, 1, 0), (0, 0, 1), (1, 0, 0));
+            AddQuad(cube.Front.Quad, 0.8f, faces.Front, (0, 1, 0), (0, 0, 1), (1, 0, 0));
         if (!Occludes(new(x, y - 1, z)))
-            AddQuad(cube.Back.Quad, 0.8f, faces.Back.FaceIndex, (0, -1, 0), (0, 0, 1), (-1, 0, 0));
+            AddQuad(cube.Back.Quad, 0.8f, faces.Back, (0, -1, 0), (0, 0, 1), (-1, 0, 0));
         if (!Occludes(new(x - 1, y, z)))
-            AddQuad(cube.Left.Quad, 0.6f, faces.Left.FaceIndex, (-1, 0, 0), (0, 0, 1), (0, 1, 0));
+            AddQuad(cube.Left.Quad, 0.6f, faces.Left, (-1, 0, 0), (0, 0, 1), (0, 1, 0));
         if (!Occludes(new(x + 1, y, z)))
-            AddQuad(cube.Right.Quad, 0.6f, faces.Right.FaceIndex, (1, 0, 0), (0, 0, 1), (0, -1, 0));
+            AddQuad(cube.Right.Quad, 0.6f, faces.Right, (1, 0, 0), (0, 0, 1), (0, -1, 0));
         if (!Occludes(new(x, y, z + 1)))
-            AddQuad(cube.Top.Quad, 1f, faces.Top.FaceIndex, (0, 0, 1), (0, -1, 0), (1, 0, 0));
+            AddQuad(cube.Top.Quad, 1f, faces.Top, (0, 0, 1), (0, -1, 0), (1, 0, 0));
         if (!Occludes(new(x, y, z - 1)))
-            AddQuad(cube.Bottom.Quad, 0.5f, faces.Bottom.FaceIndex, (0, 0, -1), (0, 1, 0), (1, 0, 0));
+            AddQuad(cube.Bottom.Quad, 0.5f, faces.Bottom, (0, 0, -1), (0, 1, 0), (1, 0, 0));
 
         void AddQuad(Quad3 quad, float shadow, int texture, Vec3i normal, Vec3i up, Vec3i right)
         {
