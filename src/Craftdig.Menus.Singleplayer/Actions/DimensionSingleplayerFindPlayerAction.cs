@@ -6,8 +6,7 @@ public class DimensionSingleplayerFindPlayerAction(
     WorldEntRegionStates worldEntRegionStates,
     DimensionEntRegionStates dimensionEntRegionStates,
     DimensionPlayerSpawn spawn,
-    DimensionPlayerIndex playerIndex,
-    DimensionEntArena dimensionEntArena)
+    DimensionPlayerIndex playerIndex)
 {
     public EntMutIdx Run()
     {
@@ -32,7 +31,7 @@ public class DimensionSingleplayerFindPlayerAction(
         var worldPlayer = worldEntArena.Alloc().Mutate()
             .IsWorldPlayer(true)
             .Ent;
-        var player = dimensionEntArena.Alloc(worldPlayer.Id).Mutate()
+        var player = playerIndex.Create(worldPlayer.Id).Mutate()
             .WorldPlayer(worldPlayer)
             .Ent;
         spawn.Initialize(player);

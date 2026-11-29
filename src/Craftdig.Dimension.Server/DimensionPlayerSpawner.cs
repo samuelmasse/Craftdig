@@ -11,7 +11,6 @@ public class DimensionPlayerSpawner(
     DimensionScope scope,
     DimensionEnt dimension,
     DimensionPlayerSpawn spawn,
-    DimensionEntArena entArena,
     DimensionEntIndex entIndex,
     DimensionPlayerIndex playerIndex,
     DimensionEntRegionStates entRegionStates,
@@ -120,7 +119,7 @@ public class DimensionPlayerSpawner(
         if (entIndex.Contains(worldPlayer.Id))
             return $"player ID {worldPlayer.Id} is already used by a dimension Ent";
 
-        player = entArena.Alloc(worldPlayer.Id);
+        player = playerIndex.Create(worldPlayer.Id);
         spawn.Initialize(player);
         return null;
     }

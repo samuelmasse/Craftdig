@@ -60,7 +60,7 @@ public class WorldEntRegionReader(
         }
     }
 
-    private bool TryReadEnt(ReadOnlySpan<byte> span, out EntMutIdx ent, out int size)
+    private bool TryReadEnt(ReadOnlySpan<byte> span, out EntPtrIdx ent, out int size)
     {
         var id = MemoryMarshal.Read<Guid>(span);
         if (id == default)
@@ -70,15 +70,16 @@ public class WorldEntRegionReader(
             return false;
         }
 
-        ent = entArena.Alloc().Mutate()
-            .Id(id)
-            .IsLoading(true)
-            .Ent;
+        ent = entArena.Alloc(id);
+        ent.IsLoading = true;
 
         size = Unsafe.SizeOf<Guid>();
         ReadComponents(ent, span, ref size);
+        Loaded(ent);
         return true;
     }
+
+    protected virtual void Loaded(EntPtrIdx allocation) { }
 
     private void ReadComponents(EntMutIdx ent, ReadOnlySpan<byte> span, ref int size)
     {
