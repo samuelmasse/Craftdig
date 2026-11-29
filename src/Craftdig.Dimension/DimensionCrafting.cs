@@ -90,7 +90,7 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
 
     public InventoryApplyResult Open(IEntMut player, int size, Vec3i loc)
     {
-        if (player.CraftGridSize != 0)
+        if (player.OpenSlotCount != 0)
             return InventoryApplyResult.Rejected;
 
         player.CraftGridSize = size;
@@ -100,7 +100,7 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
 
     public InventoryApplyResult Close(IEntMut player, Action<ItemSlot>? overflow = null)
     {
-        bool changed = player.CraftGridSize != 0;
+        bool changed = player.OpenSlotCount != 0;
         var slots = player.CraftSlots;
 
         for (int i = 0; i < Slots.CraftCount; i++)
@@ -123,6 +123,10 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
         }
 
         player.CraftGridSize = 0;
+        player.OpenStation = StationKind.None;
+        player.StationSlotCount = 0;
+        player.FirstStationId = default;
+        player.SecondStationId = default;
         player.CraftTableLocation = default;
         return changed ? InventoryApplyResult.Changed : InventoryApplyResult.Accepted;
     }

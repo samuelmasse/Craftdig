@@ -10,11 +10,13 @@ public class DimensionBackend(
     DimensionConstruction construction,
     DimensionLighting lighting,
     DimensionInventoryBackend inventory,
+    DimensionFurnaces furnaces,
     DimensionItemDrops itemDrops)
 {
     public void Tick()
     {
         construction.Tick();
+        furnaces.Tick();
         inventory.Tick();
         lighting.Tick();
         itemDrops.Collect();

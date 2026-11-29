@@ -36,7 +36,20 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         Wood("Birch", m.OverworldDimension, 13);
         Wood("Silverwood", m.AetherDimension, 1, "Silverwood", "Sun Leaves");
         LoadMining();
+        Solid(m.ChestBlock, "Chest", 50);
+        m.ChestBlock.Mutate().StationKind(StationKind.Chest).FuelTicks(300);
+        Solid(m.FurnaceBlock, "Furnace", 105);
+        Solid(m.BurningFurnaceBlock, "Burning Furnace", 105);
+        m.FurnaceBlock.Mutate().StationKind(StationKind.Furnace).RequiredPickaxe(PickaxeTier.Wood).BurningVariant(m.BurningFurnaceBlock);
+        m.BurningFurnaceBlock.Mutate().StationKind(StationKind.Furnace).ColdVariant(m.FurnaceBlock).LightEmission(13)
+            .MaxStack(0).IsBuildable(false).RequiredPickaxe(PickaxeTier.Wood).BreakDrop(m.FurnaceBlock);
+        m.CobblestoneBlock.Mutate().SmeltsInto(m.StoneBlock);
+        Ring(m.PlankGroup, m.ChestBlock);
+        Ring(m.CobblestoneBlock, m.FurnaceBlock);
     }
+
+    private void Ring(Ent material, Ent result) =>
+        recipes.AddShaped((3, 3), [material, material, material, material, default, material, material, material, material], result, 1);
 
     private void LoadGameModes()
     {
@@ -116,9 +129,10 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         Solid(wood.Leaves, leafName, 6, lightOpacity: 1);
         Solid(wood.Planks, name + " Planks", 24);
         Solid(wood.CraftingTable, name + " Crafting Table", 30);
-        wood.Planks.Mutate().IngredientGroup(m.PlankGroup);
-        wood.CraftingTable.Mutate().IsCraftingTable(true);
-        wood.Stick.Mutate().Name(name + " Stick").MaxStack(64).IngredientGroup(m.StickGroup);
+        wood.Log.Mutate().FuelTicks(300);
+        wood.Planks.Mutate().IngredientGroup(m.PlankGroup).FuelTicks(300);
+        wood.CraftingTable.Mutate().IsCraftingTable(true).FuelTicks(300);
+        wood.Stick.Mutate().Name(name + " Stick").MaxStack(64).IngredientGroup(m.StickGroup).FuelTicks(100);
         recipes.AddShapeless([wood.Log], wood.Planks, 4);
         recipes.AddShaped((1, 2), [wood.Planks, m.PlankGroup], wood.Stick, 4);
         recipes.AddShaped((2, 2), [wood.Planks, m.PlankGroup, m.PlankGroup, m.PlankGroup], wood.CraftingTable, 1);
@@ -132,6 +146,9 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         var redstone = Ore("Redstone", "RedstoneDust", "Redstone Dust", PickaxeTier.Iron, 16, 3, 0.97f);
         var diamond = Ore("Diamond", "Diamond", "Diamond", PickaxeTier.Iron, 16, 1, 0.71f);
         coal.Block.Mutate().BreakDrop(coal.Resource);
+        coal.Resource.Mutate().FuelTicks(1600);
+        iron.Block.Mutate().SmeltsInto(iron.Resource);
+        gold.Block.Mutate().SmeltsInto(gold.Resource);
         redstone.Block.Mutate().BreakDrop(redstone.Resource).MinDropCount(4).MaxDropCount(5);
         diamond.Block.Mutate().BreakDrop(diamond.Resource);
 

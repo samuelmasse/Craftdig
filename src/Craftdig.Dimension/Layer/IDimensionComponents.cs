@@ -24,6 +24,24 @@ public interface IDimensionComponents
     bool NeedsCraftRecovery { get; set; }
     [Synced(EntSyncAudience.Owner)] int CraftGridSize { get; set; }
     [Synced(EntSyncAudience.Owner)] Vec3i CraftTableLocation { get; set; }
+    [Synced(EntSyncAudience.Owner)] StationKind OpenStation { get; set; }
+    [Synced(EntSyncAudience.Owner)] int StationSlotCount { get; set; }
+    [Synced(EntSyncAudience.Owner, Slots.DoubleChestCount)] Ent[]? StationViewItems { get; set; }
+    [Synced(EntSyncAudience.Owner, Slots.DoubleChestCount)] int[]? StationViewCounts { get; set; }
+    Guid FirstStationId { get; set; }
+    Guid SecondStationId { get; set; }
+    Vec3i FirstStationLocation { get; set; }
+    Vec3i SecondStationLocation { get; set; }
+    [Synced(EntSyncAudience.Owner)] int CookPercent { get; set; }
+    [Synced(EntSyncAudience.Owner)] int FuelPercent { get; set; }
+
+    // Placed chests and furnaces
+    [Saved] StationKind StoredStation { get; set; }
+    [Saved] Ent[]? StoredItems { get; set; }
+    [Saved] int[]? StoredCounts { get; set; }
+    [Saved] int BurnRemaining { get; set; }
+    [Saved] int BurnDuration { get; set; }
+    [Saved] int CookTicks { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] Ent OffhandEnt { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int OffhandCount { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int HotBarIndex { get; set; }

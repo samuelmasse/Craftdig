@@ -7,6 +7,7 @@ public class DimensionConstruction(
     DimensionPlayerBag playerBag,
     DimensionRigidBag rigidBag,
     DimensionSelected selected,
+    DimensionStations stations,
     DimensionItemDrops drops)
 {
     public void Tick()
@@ -32,7 +33,10 @@ public class DimensionConstruction(
             blocks.TryGet(target.Loc, out var block) && block.IsSolid)
         {
             if (ent.IsCreativePlayer)
-                blocks.TrySet(target.Loc, dimension.Air);
+            {
+                if (blocks.TrySet(target.Loc, dimension.Air))
+                    stations.Break(target.Loc, block);
+            }
             else
                 Mine(ent, target.Loc, block);
             return;
@@ -71,10 +75,15 @@ public class DimensionConstruction(
             return;
         }
 
-        if (blocks.TrySet(loc, dimension.Air) && harvest && block.BreakDrop != default)
+        if (blocks.TrySet(loc, dimension.Air))
         {
-            int count = Random.Shared.Next(block.MinDropCount, block.MaxDropCount + 1);
-            drops.Spawn(block.BreakDrop, loc, count);
+            stations.Break(loc, block);
+
+            if (harvest && block.BreakDrop != default)
+            {
+                int count = Random.Shared.Next(block.MinDropCount, block.MaxDropCount + 1);
+                drops.Spawn(block.BreakDrop, loc, count);
+            }
         }
         ResetMining(ent);
     }
@@ -95,6 +104,8 @@ public class DimensionConstruction(
         if (!slot.Item.IsBuildable || slot.Count <= 0 || !blocks.TryGet(loc, out var previous) || previous != dimension.Air)
             return;
         if (slot.Item.IsSolid && CollidesWithRigid(loc))
+            return;
+        if (slot.Item.StationKind == StationKind.Chest && !stations.CanPlaceChest(loc))
             return;
         if (blocks.TrySet(loc, slot.Item) && !ent.IsCreativePlayer)
         {

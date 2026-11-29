@@ -6,6 +6,9 @@ public sealed class PlayerInventorySnapshot
     private readonly ItemSlot[] inventory = new ItemSlot[Slots.InventoryCount];
     private readonly ItemSlot[] hotBar = new ItemSlot[Slots.HotBarCount];
     private readonly ItemSlot[] craft = new ItemSlot[Slots.CraftCount];
+    private readonly ItemSlot[] station = new ItemSlot[Slots.DoubleChestCount];
+    private StationKind stationKind;
+    private int stationCount;
     private int gridSize;
     private Vec3i table;
     private ItemSlot cursor;
@@ -32,6 +35,11 @@ public sealed class PlayerInventorySnapshot
             player.Get<int[]?, DimensionComponents.CraftSlotCounts>(),
             craft);
         gridSize = player.CraftGridSize;
+        stationKind = player.OpenStation;
+        stationCount = player.StationSlotCount;
+
+        if (stationCount > 0)
+            Capture(player.StationViewItems, player.StationViewCounts, station);
         table = player.CraftTableLocation;
         cursor = player.Offhand;
         hotBarIndex = player.HotBarIndex;
@@ -45,6 +53,12 @@ public sealed class PlayerInventorySnapshot
         Restore<DimensionComponents.HotBarSlotEnts, DimensionComponents.HotBarSlotCounts>(player, hotBar);
         Restore<DimensionComponents.CraftSlotEnts, DimensionComponents.CraftSlotCounts>(player, craft);
         player.CraftGridSize = gridSize;
+        player.OpenStation = stationKind;
+        player.StationSlotCount = stationCount;
+
+        if (stationCount > 0)
+            Restore<DimensionComponents.StationViewItems, DimensionComponents.StationViewCounts>(player, station);
+
         player.CraftTableLocation = table;
         player.Offhand = cursor;
         player.HotBarIndex = hotBarIndex;

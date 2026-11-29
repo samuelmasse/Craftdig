@@ -9,6 +9,9 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
         Faces(m.GrassBlock, "GrassSide", "Grass", "Dirt");
         Faces(m.StoneBlock, "Stone");
         Faces(m.CobblestoneBlock, "Mining/Cobblestone");
+        Station(m.ChestBlock, "ChestFront", "ChestSide", "ChestLid");
+        Station(m.FurnaceBlock, "FurnaceFront", "Cobblestone", "Cobblestone");
+        Station(m.BurningFurnaceBlock, "FurnaceLit", "Cobblestone", "Cobblestone");
         Faces(m.GlowstoneBlock, "Glowstone");
         Faces(m.ScoriaBlock, "Scoria");
         Faces(m.BasaltBlock, "Basalt");
@@ -38,6 +41,13 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
             };
             Faces(item, new FaceImage("Mining/PickHead", $"Mining/{palette}Palette", "Mining/PickHandle"));
         }
+    }
+
+    private void Station(EntMut block, string front, string side, string top)
+    {
+        Faces(block, "Mining/" + side, "Mining/" + top, "Mining/" + top);
+        FaceImage face = "Mining/" + front;
+        block.Faces = block.Faces with { Front = atlas[face] };
     }
 
     private void Wood(WoodFamily wood)

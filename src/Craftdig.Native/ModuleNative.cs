@@ -20,6 +20,9 @@ public record class ModuleNative(
     EntMut DirtBlock,
     EntMut StoneBlock,
     EntMut CobblestoneBlock,
+    EntMut ChestBlock,
+    EntMut FurnaceBlock,
+    EntMut BurningFurnaceBlock,
     EntMut GlowstoneBlock,
 
     EntMut ScoriaBlock,

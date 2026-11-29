@@ -21,7 +21,7 @@ public class PlayerInventoryGestures(
         public InventoryClick Click => click;
         public Ent Item => item;
         public Vec2 Position = position;
-        public ulong Mask;
+        public UInt128 Mask;
         public bool Moved;
         public InventoryDistribution Spread => new(Mask, Click);
     }
@@ -53,14 +53,14 @@ public class PlayerInventoryGestures(
         {
             var cursor = player.Offhand;
 
-            if (drag is not { Mask: not 0 } painting || cursor.Item != painting.Item)
+            if (drag is not { } painting || painting.Mask == 0 || cursor.Item != painting.Item)
                 return cursor;
 
             int remaining = cursor.Count;
 
-            for (ulong bits = painting.Mask; bits != 0; bits &= bits - 1)
+            for (var bits = painting.Mask; bits != 0; bits &= bits - 1)
             {
-                var address = InventorySlot.FromBit(BitOperations.TrailingZeroCount(bits));
+                var address = InventorySlot.FromBit((int)UInt128.TrailingZeroCount(bits));
                 remaining -= painting.Spread.Addition(cursor, Read(address));
             }
 
@@ -213,7 +213,7 @@ public class PlayerInventoryGestures(
         if ((painting.Mask & address.Bit) != 0 || painting.Spread.Count >= player.Offhand.Count)
             return;
 
-        if (Slots.Space(Read(address), painting.Item) > 0)
+        if (address.Allows(player, painting.Item) && Slots.Space(Read(address), painting.Item) > 0)
             painting.Mask |= address.Bit;
     }
 

@@ -5,22 +5,81 @@ public class PlayerSurvivalInventoryMenu(
     AppStyle s,
     PlayerEnt player,
     DimensionCrafting crafting,
-    PlayerInventoryGestures gestures)
+    PlayerInventoryGestures gestures,
+    PlayerStationMenu stationMenu,
+    AppMenuTextures textures)
 {
     public void Create(EntMut root)
     {
         gestures.Clear();
-        int size = player.CraftGridSize;
+        bool furnace = player.OpenStation == StationKind.Furnace;
+        float pixel = s.SlotSize / 18;
+        Vec4 padding = furnace ? new Vec4(7, 6, 7, 7) * pixel : new Vec4(s.ItemSpacing);
 
         Node(root, out var vert)
             .Mutate(s.VerticalList)
             .SizeInnerMaxRelativeV(s.Horizontal)
-            .PaddingV((s.ItemSpacing, s.ItemSpacing, s.ItemSpacing, s.ItemSpacing))
-            .InnerSpacingV(s.ItemSpacing)
-            .ColorV(s.BoardColor)
+            .PaddingV(padding)
+            .InnerSpacingV(furnace ? 4 * pixel : s.ItemSpacing)
+            .ColorV(furnace ? default : s.BoardColor)
+            .TextureV(furnace ? textures["FurnacePanel"] : null)
             .IsSelectableV(true)
             .AlignmentV(Alignment.Center);
 
+        if (player.OpenStation != StationKind.None)
+            stationMenu.Create(vert);
+        else CreateCrafting(vert, player.CraftGridSize);
+
+        Node(vert, out var inventoryVert)
+            .Mutate(s.VerticalList)
+            .SizeInnerMaxRelativeV(s.Horizontal);
+        for (int y = 0; y < Slots.InventoryRows; y++)
+        {
+            Node(inventoryVert, out var inventoryHor)
+                .Mutate(s.HorizontalList)
+                .SizeInnerMaxRelativeV(s.Vertical);
+
+            for (int x = 0; x < Slots.HotBarCount; x++)
+            {
+                Vec2i loc = (x, y);
+
+                Node(inventoryHor, out var square)
+                    .Mutate(s.Button)
+                    .Mutate(s.Slot)
+                    .PlayerV(player);
+                gestures.Bind(square, new(InventoryContainer.Inventory, loc.Y * Slots.HotBarCount + loc.X));
+                {
+                    Node(square)
+                        .Mutate(s.SlotButton)
+                        .Mutate(s.SlotTooltip)
+                        .SlotV(square);
+                }
+            }
+        }
+
+        Node(vert, out var hotbar)
+            .Mutate(s.HorizontalList)
+            .SizeInnerMaxRelativeV(s.Vertical);
+        for (int x = 0; x < Slots.HotBarCount; x++)
+        {
+            int i = x;
+
+            Node(hotbar, out var square)
+                .Mutate(s.Button)
+                .Mutate(s.Slot)
+                .PlayerV(player);
+            gestures.Bind(square, new(InventoryContainer.HotBar, i));
+            {
+                Node(square)
+                    .Mutate(s.SlotButton)
+                    .Mutate(s.SlotTooltip)
+                    .SlotV(square);
+            }
+        }
+    }
+
+    private void CreateCrafting(EntMut vert, int size)
+    {
         if (size == 3)
         {
             Node(vert)
@@ -145,53 +204,6 @@ public class PlayerSurvivalInventoryMenu(
                         .Mutate(s.SlotTooltip)
                         .SlotV(output);
                 }
-            }
-        }
-
-        Node(vert, out var inventoryVert)
-            .Mutate(s.VerticalList)
-            .SizeInnerMaxRelativeV(s.Horizontal);
-        for (int y = 0; y < Slots.InventoryRows; y++)
-        {
-            Node(inventoryVert, out var inventoryHor)
-                .Mutate(s.HorizontalList)
-                .SizeInnerMaxRelativeV(s.Vertical);
-
-            for (int x = 0; x < Slots.HotBarCount; x++)
-            {
-                Vec2i loc = (x, y);
-
-                Node(inventoryHor, out var square)
-                    .Mutate(s.Button)
-                    .Mutate(s.Slot)
-                    .PlayerV(player);
-                gestures.Bind(square, new(InventoryContainer.Inventory, loc.Y * Slots.HotBarCount + loc.X));
-                {
-                    Node(square)
-                        .Mutate(s.SlotButton)
-                        .Mutate(s.SlotTooltip)
-                        .SlotV(square);
-                }
-            }
-        }
-
-        Node(vert, out var hotbar)
-            .Mutate(s.HorizontalList)
-            .SizeInnerMaxRelativeV(s.Vertical);
-        for (int x = 0; x < Slots.HotBarCount; x++)
-        {
-            int i = x;
-
-            Node(hotbar, out var square)
-                .Mutate(s.Button)
-                .Mutate(s.Slot)
-                .PlayerV(player);
-            gestures.Bind(square, new(InventoryContainer.HotBar, i));
-            {
-                Node(square)
-                    .Mutate(s.SlotButton)
-                    .Mutate(s.SlotTooltip)
-                    .SlotV(square);
             }
         }
     }

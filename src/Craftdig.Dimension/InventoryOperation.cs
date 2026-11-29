@@ -9,12 +9,14 @@ public readonly record struct InventoryOperation(
     int ModuleIndex = 0,
     Vec3i Location = default,
     Vec3 Direction = default,
-    ulong SlotMask = 0,
+    UInt128 SlotMask = default,
     byte HotBarSlot = 0)
 {
     public static InventoryOperation OpenInventory() => new(InventoryActionKind.OpenInventory, default, 0, default);
     public static InventoryOperation OpenTable(Vec3i loc, Vec3 direction) =>
         new(InventoryActionKind.OpenTable, default, 0, default, Location: loc, Direction: direction);
+    public static InventoryOperation OpenStation(Vec3i loc, Vec3 direction) =>
+        new(InventoryActionKind.OpenStation, default, 0, default, Location: loc, Direction: direction);
     public static InventoryOperation CloseCrafting() => new(InventoryActionKind.CloseCrafting, default, 0, default);
     public static InventoryOperation TakeResult() => new(InventoryActionKind.TakeResult, default, 0, default);
 
@@ -23,7 +25,7 @@ public readonly record struct InventoryOperation(
     public static InventoryOperation CraftToHotBar(int index) =>
         new(InventoryActionKind.CraftToHotBar, default, 0, default, HotBarSlot: (byte)index);
 
-    public static InventoryOperation Distribute(ulong mask, InventoryClick click, int item) =>
+    public static InventoryOperation Distribute(UInt128 mask, InventoryClick click, int item) =>
         new(InventoryActionKind.Distribute, default, 0, click, item, SlotMask: mask);
 
     public static InventoryOperation Gather(int item) => new(InventoryActionKind.Gather, default, 0, default, item);

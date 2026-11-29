@@ -15,19 +15,22 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
             return InventoryApplyResult.Rejected;
 
         // Validate every destination before changing any counts.
-        for (ulong bits = spread.Mask; bits != 0; bits &= bits - 1)
+        for (var bits = spread.Mask; bits != 0; bits &= bits - 1)
         {
-            var address = InventorySlot.FromBit(BitOperations.TrailingZeroCount(bits));
+            var address = InventorySlot.FromBit((int)UInt128.TrailingZeroCount(bits));
 
-            if (address.Resolve(player) is not { } slots || Slots.Space(slots[address.Index], cursor.Item) <= 0)
+            if (address.Resolve(player) is not { } slots || !address.Allows(player, cursor.Item))
+                return InventoryApplyResult.Rejected;
+
+            if (Slots.Space(slots[address.Index], cursor.Item) <= 0)
                 return InventoryApplyResult.Rejected;
         }
 
         int remaining = cursor.Count;
 
-        for (ulong bits = spread.Mask; bits != 0; bits &= bits - 1)
+        for (var bits = spread.Mask; bits != 0; bits &= bits - 1)
         {
-            var address = InventorySlot.FromBit(BitOperations.TrailingZeroCount(bits));
+            var address = InventorySlot.FromBit((int)UInt128.TrailingZeroCount(bits));
             var slots = address.Resolve(player)!;
             var slot = slots[address.Index];
             int amount = spread.Addition(cursor, slot);
@@ -52,13 +55,43 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
             InventoryContainer.Inventory => InventoryContainer.HotBar,
             _ => null,
         };
-        int left = Slots.Store(player, stack, destination);
+        int left = player.StationSlotCount > 0 && source.Container is InventoryContainer.Inventory or InventoryContainer.HotBar
+            ? StoreInStation(player, stack)
+            : Slots.Store(player, stack, destination);
 
         if (left == stack.Count)
             return InventoryApplyResult.Accepted;
 
         slots[source.Index] = left == 0 ? default : new(stack.Item, left);
         return InventoryApplyResult.Changed;
+    }
+
+    private static int StoreInStation(IEntMut player, ItemSlot stack)
+    {
+        var slots = player.StationSlots;
+        int left = stack.Count;
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int i = 0; i < player.StationSlotCount && left > 0; i++)
+            {
+                var slot = slots[i];
+                var address = new InventorySlot(InventoryContainer.Station, i);
+
+                if ((slot == default) != (pass == 1) || !address.Allows(player, stack.Item))
+                    continue;
+
+                int add = Math.Min(left, Slots.Space(slot, stack.Item));
+
+                if (add > 0)
+                {
+                    slots[i] = new(stack.Item, slot.Count + add);
+                    left -= add;
+                }
+            }
+        }
+
+        return left;
     }
 
     public InventoryApplyResult SwapHotBar(IEntMut player, InventorySlot source, int index)
@@ -68,6 +101,9 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
 
         var from = slots[source.Index];
         var to = player.HotBarSlots[index];
+
+        if (!source.Allows(player, to.Item))
+            return InventoryApplyResult.Rejected;
 
         if (from == to)
             return InventoryApplyResult.Accepted;

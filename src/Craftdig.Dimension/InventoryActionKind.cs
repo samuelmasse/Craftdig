@@ -7,6 +7,7 @@ public enum InventoryActionKind : byte
     SelectHotBar,
     OpenInventory,
     OpenTable,
+    OpenStation,
     CloseCrafting,
     TakeResult,
     QuickCraft,

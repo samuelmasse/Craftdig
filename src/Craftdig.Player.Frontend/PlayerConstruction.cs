@@ -23,7 +23,7 @@ public class PlayerConstruction(
         if (secondaryCooldown > 0)
             secondaryCooldown--;
 
-        if (reject || ent.CraftGridSize != 0)
+        if (reject || ent.OpenSlotCount != 0)
             return;
 
         var hand = ent.HotBarSlots[ent.HotBarIndex].Item;
@@ -39,7 +39,7 @@ public class PlayerConstruction(
             }
         }
 
-        if (hand.IsBuildable && mouse.IsSecondaryDown() && secondaryCooldown <= 0 && TargetTable() == null)
+        if (hand.IsBuildable && mouse.IsSecondaryDown() && secondaryCooldown <= 0 && TargetMenu() == null)
         {
             ent.Construction = new() { Action = ConstructionAction.Place };
             viewModelAnimation.Secondary();
@@ -47,18 +47,24 @@ public class PlayerConstruction(
         }
     }
 
-    private Vec3i? TargetTable()
+    private InventoryOperation? TargetMenu()
     {
         var target = selected.Select(ent.Position, ent.LookAt, 5);
-        return target is { } hit && blocks.TryGet(hit.Loc, out var block) && block.IsCraftingTable ? hit.Loc : null;
+        if (target is not { } hit || !blocks.TryGet(hit.Loc, out var block))
+            return null;
+
+        if (block.IsCraftingTable)
+            return InventoryOperation.OpenTable(hit.Loc, ent.LookAt);
+
+        return block.StationKind != StationKind.None ? InventoryOperation.OpenStation(hit.Loc, ent.LookAt) : null;
     }
 
     public void Input()
     {
-        if (!reject && mouse.IsSecondaryPressed() && TargetTable() is { } loc)
+        if (!reject && mouse.IsSecondaryPressed() && TargetMenu() is { } operation)
         {
             viewModelAnimation.Secondary();
-            inventory.Submit(InventoryOperation.OpenTable(loc, ent.LookAt));
+            inventory.Submit(operation);
             Reject();
         }
 

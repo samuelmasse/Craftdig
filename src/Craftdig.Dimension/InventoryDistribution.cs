@@ -1,8 +1,8 @@
 namespace Craftdig;
 
-public readonly record struct InventoryDistribution(ulong Mask, InventoryClick Click)
+public readonly record struct InventoryDistribution(UInt128 Mask, InventoryClick Click)
 {
-    public int Count => BitOperations.PopCount(Mask);
+    public int Count => (int)UInt128.PopCount(Mask);
 
     public int Addition(ItemSlot cursor, ItemSlot target)
     {

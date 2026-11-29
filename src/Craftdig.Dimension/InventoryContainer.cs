@@ -6,4 +6,5 @@ public enum InventoryContainer : byte
     Inventory,
     HotBar,
     Craft,
+    Station,
 }

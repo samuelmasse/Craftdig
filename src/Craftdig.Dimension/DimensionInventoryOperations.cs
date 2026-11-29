@@ -64,6 +64,21 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
         }
 
         var cursor = ent.Offhand;
+        if (!source.Allows(ent, cursor.Item))
+        {
+            if (source.Index != Slots.FurnaceOutput || slot == default || slot.Item != cursor.Item)
+                return InventoryApplyResult.Rejected;
+
+            int take = Math.Min(slot.Count, Slots.Space(cursor, slot.Item));
+
+            if (take <= 0 || click is not (InventoryClick.Primary or InventoryClick.Secondary))
+                return InventoryApplyResult.Rejected;
+
+            ent.Offhand = new(slot.Item, cursor.Count + take);
+            slots[source.Index] = slot.Count == take ? default : new(slot.Item, slot.Count - take);
+            return InventoryApplyResult.Changed;
+        }
+
         if (!IsValid(slot) || !IsValid(cursor))
             return InventoryApplyResult.Rejected;
 

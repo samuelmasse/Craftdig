@@ -23,7 +23,7 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
         var player = source[id];
         var destination = Get(to).Get<DimensionPlayerTravel>();
 
-        if (player.CraftGridSize != 0)
+        if (player.OpenSlotCount != 0)
             origin.Get<DimensionInventoryBackend>().Close(player);
 
         if (!destination.TryCreateBody(player, out body))
@@ -44,7 +44,10 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
                 .With(x => new DimensionTerrainGenerator((ITerrainGenerator)x.Get(definition.TerrainGeneratorType)))
                 .With(x => new DimensionBiomeGenerator(definition.BiomeGeneratorType is { } biome ? (IBiomeGenerator)x.Get(biome) : null));
             scope.Get<DimensionChunkReceiverHandlers>().Add(scope.Get<DimensionEntChunkBackendReceiver>().Receive);
+            var stations = scope.Get<DimensionStationIndex>();
+            scope.Get<DimensionChunkReceiverHandlers>().Add(stations.LoadChunk);
             var unload = scope.Get<DimensionChunkUnloaderHandlers>();
+            unload.Add(stations.UnloadChunk);
             unload.Add(scope.Get<DimensionChunkBackendUnloader>().Unload);
             unload.Add(scope.Get<DimensionEntChunkBackendUnloader>().Unload);
             graph.Run<DimensionLoaderScope>(scope, "Dimension load", loader =>

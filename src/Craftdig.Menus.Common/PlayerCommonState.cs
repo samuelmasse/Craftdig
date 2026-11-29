@@ -42,7 +42,7 @@ public class PlayerCommonState(
         .ColorV((0.3f, 0.3f, 0.3f, 0.3f))
         .IsDisabledV(true);
 
-    private int craftSize;
+    private int openSlots;
     private bool paused;
     private bool inv;
 
@@ -131,10 +131,10 @@ public class PlayerCommonState(
 
     private void UpdateMenus()
     {
-        if (craftSize != 0 && craftSize != player.CraftGridSize)
+        if (openSlots != 0 && openSlots != player.OpenSlotCount)
         {
             PopMenu(menus);
-            craftSize = 0;
+            openSlots = 0;
             inv = false;
         }
 
@@ -155,7 +155,7 @@ public class PlayerCommonState(
         }
         else if (keyboard.IsKeyPressed(Keys.E))
         {
-            if (craftSize != 0)
+            if (openSlots != 0)
             {
                 inventoryActions.Submit(InventoryOperation.CloseCrafting());
                 PopMenu(menus);
@@ -165,18 +165,18 @@ public class PlayerCommonState(
         }
         else if (keyboard.IsKeyPressed(Keys.G) && player.IsCreativePlayer)
         {
-            if (NodeStackCount(menus) == 0 && player.CraftGridSize == 0)
+            if (NodeStackCount(menus) == 0 && player.OpenSlotCount == 0)
                 OpenInventory(creativeInventoryMenu.Create);
-            else if (inv && craftSize == 0)
+            else if (inv && openSlots == 0)
             {
                 inventoryActions.Submit(InventoryOperation.CloseCrafting());
                 PopMenu(menus);
             }
         }
 
-        if (NodeStackCount(menus) == 0 && player.CraftGridSize != 0)
+        if (NodeStackCount(menus) == 0 && player.OpenSlotCount != 0)
         {
-            craftSize = player.CraftGridSize;
+            openSlots = player.OpenSlotCount;
             OpenInventory(survivalInventoryMenu.Create);
         }
 
@@ -188,7 +188,7 @@ public class PlayerCommonState(
             paused = false;
             inv = false;
             hand.Mutate().IsDisabledV(true);
-            craftSize = 0;
+            openSlots = 0;
             dark.Mutate().IsDisabledV(true);
         }
     }

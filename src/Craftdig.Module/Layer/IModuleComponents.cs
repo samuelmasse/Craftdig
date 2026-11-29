@@ -31,6 +31,11 @@ public interface IModuleComponents
     [ComponentToString] bool IsBlock { get; set; }
     Ent IngredientGroup { get; set; }
     bool IsCraftingTable { get; set; }
+    StationKind StationKind { get; set; }
+    Ent BurningVariant { get; set; }
+    Ent ColdVariant { get; set; }
+    Ent SmeltsInto { get; set; }
+    int FuelTicks { get; set; }
     bool IsBuildable { get; set; }
     bool IsSolid { get; set; }
     byte LightEmission { get; set; }

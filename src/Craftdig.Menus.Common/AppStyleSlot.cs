@@ -2,7 +2,11 @@ namespace Craftdig;
 
 public partial class AppStyle
 {
-    public void Slot(EntMut ent) => ent.Mutate()
+    public void Slot(EntMut ent) => Slot(ent, ItemSpacingXS);
+
+    public void FurnaceOutputSlot(EntMut ent) => Slot(ent, SlotSize * 5 / 18);
+
+    private void Slot(EntMut ent, float inset) => ent.Mutate()
         .Tag(nameof(Slot))
         .SizeV((SlotSize, SlotSize))
         .SizeRelativeV((0, 0))
@@ -16,8 +20,8 @@ public partial class AppStyle
             NodesClear(ent);
 
             Node(ent, out var icon)
-                .OffsetV((ItemSpacingXS, ItemSpacingXS))
-                .SizeV((-ItemSpacingXS * 2, -ItemSpacingXS * 2))
+                .OffsetV((inset, inset))
+                .SizeV((-inset * 2, -inset * 2))
                 .OnDrawF(() =>
                 {
                     var c = ent.GetSlotValueFV.Resolve()?.Invoke() ?? default;
@@ -43,7 +47,7 @@ public partial class AppStyle
 
                     return text.Format("{0}", c.Count);
                 })
-                .TextOffsetV((-ItemSpacingXS, ItemSpacingXS))
+                .TextOffsetV((-inset, inset))
                 .TextAlignmentV(Alignment.Bottom | Alignment.Right);
         });
 

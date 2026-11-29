@@ -2,6 +2,12 @@ namespace Craftdig;
 
 public static class Slots
 {
+    public const int ChestCount = 27;
+    public const int DoubleChestCount = ChestCount * 2;
+    public const int FurnaceCount = 3;
+    public const int FurnaceInput = 0;
+    public const int FurnaceFuel = 1;
+    public const int FurnaceOutput = 2;
     public const int CraftCount = 9;
     public const int ArmorCount = 4;
     public const int HotBarCount = 9;
@@ -25,6 +31,14 @@ public static class Slots
             DimensionComponents.CraftSlotCounts,
             DimensionComponents.CraftSlotEnts,
             T>(ent, CraftCount);
+
+        public SlotArray StationSlots =>
+            From<DimensionComponents.StationViewCounts, DimensionComponents.StationViewItems, T>(ent, DoubleChestCount);
+
+        public SlotArray StoredSlots => From<DimensionComponents.StoredCounts, DimensionComponents.StoredItems, T>(ent,
+            ent.StoredStation == StationKind.Furnace ? FurnaceCount : ChestCount);
+
+        public int OpenSlotCount => ent.OpenStation != StationKind.None ? ent.StationSlotCount : ent.CraftGridSize;
 
         public SlotArray ArmorSlots => From<
             DimensionComponents.ArmorSlotCounts,
