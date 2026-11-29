@@ -2,25 +2,20 @@ namespace Craftdig;
 
 public class ValueChanges<T>
 {
-    private readonly Dictionary<Vec3i, int> indices = [];
+    private readonly HashSet<Vec3i> locations = [];
     private readonly List<ValueChange<T>> changes = [];
 
     public ReadOnlySpan<ValueChange<T>> Span => CollectionsMarshal.AsSpan(changes);
 
     public void Add(Vec3i loc, T prev)
     {
-        if (indices.TryGetValue(loc, out int index))
-            changes[index] = new(loc, prev);
-        else
-        {
-            indices.Add(loc, changes.Count);
+        if (locations.Add(loc))
             changes.Add(new(loc, prev));
-        }
     }
 
     public void Clear()
     {
-        indices.Clear();
+        locations.Clear();
         changes.Clear();
     }
 }

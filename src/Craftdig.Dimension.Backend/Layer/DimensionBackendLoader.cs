@@ -11,7 +11,9 @@ public class DimensionBackendLoader(
     DimensionRegionThread regionThread,
     DimensionEntRegionThread entRegionThread,
     DimensionEntTracker entTracker,
-    DimensionEntDisposeTracker entDisposeTracker)
+    DimensionEntDisposeTracker entDisposeTracker,
+    DimensionBlocks blocks,
+    DimensionLighting lighting)
 {
     public void Run()
     {
@@ -22,6 +24,7 @@ public class DimensionBackendLoader(
             .OnChange<bool, DimensionComponents.IsPlayer>(playerIndex.UpdatePlayer);
         indexedComponents.AddSaved<DimensionComponents>();
 
+        blocks.Changed += lighting.BlockChanged;
         collector.ArrivalChunk = dimension.Arrival.ToLoc().Xy.ToCloc();
         chunkThreads.Start();
         regionThread.Start();

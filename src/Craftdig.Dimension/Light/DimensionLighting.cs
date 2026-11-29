@@ -4,15 +4,15 @@ namespace Craftdig;
 public class DimensionLighting(
     DimensionEnt dimension,
     DimensionBlocksRaw blocks,
-    DimensionBlockChanges blockChanges,
     DimensionLightsRaw lights,
     DimensionLightChanges lightChanges,
     DimensionLightPropagation propagation,
     DimensionSkyLightHeight skyLightHeight)
 {
-    private readonly Queue<LightNode> skyIncrease = new(SectionVolume);
+    private readonly ValueChanges<Ent> pending = new();
+    private readonly Queue<Vec3i> skyIncrease = new(SectionVolume);
     private readonly Queue<LightNode> skyDecrease = new(SectionVolume);
-    private readonly Queue<LightNode> blockIncrease = new(SectionVolume);
+    private readonly Queue<Vec3i> blockIncrease = new(SectionVolume);
     private readonly Queue<LightNode> blockDecrease = new(SectionVolume);
 
     public void ConnectChunk(Vec2i cloc)
@@ -22,11 +22,18 @@ public class DimensionLighting(
         RunIncrease(LightChannel.Sky, cloc);
     }
 
+    public void BlockChanged(Vec3i loc, Ent previous, Ent current)
+    {
+        if (previous.LightEmission != current.LightEmission || previous.LightOpacity != current.LightOpacity)
+            pending.Add(loc, previous);
+    }
+
     public void Tick()
     {
-        foreach (var change in blockChanges.Span)
+        foreach (var change in pending.Span)
             ProcessBlockChange(change.Loc, change.Prev);
 
+        pending.Clear();
         RunDecrease(LightChannel.Block);
         RunDecrease(LightChannel.Sky);
         RunIncrease(LightChannel.Block);
@@ -207,30 +214,24 @@ public class DimensionLighting(
     private void RunIncrease(LightChannel channel, Vec2i? untrackedCloc)
     {
         var queue = IncreaseQueue(channel);
-        while (queue.TryDequeue(out var node))
+        while (queue.TryDequeue(out var loc))
         {
-            if (!TryGetLevel(channel, node.Loc, out byte current))
+            // A decrease elsewhere in the same batch may have extinguished this source.
+            if (!TryGetLevel(channel, loc, out byte level) || level == 0)
                 continue;
-
-            byte level = Math.Max(current, node.Level);
-            if (level == 0)
-                continue;
-
-            if (level > current)
-                SetLevel(channel, node.Loc, level, untrackedCloc);
 
             foreach (var direction in propagation.Directions)
             {
-                var neighbor = node.Loc + direction;
+                var neighbor = loc + direction;
                 if (!TryGetLevel(channel, neighbor, out byte neighborLevel))
                     continue;
 
-                byte contribution = Contribution(channel, level, node.Loc, neighbor);
+                byte contribution = Contribution(channel, level, loc, neighbor);
                 if (contribution <= neighborLevel)
                     continue;
 
                 if (SetLevel(channel, neighbor, contribution, untrackedCloc))
-                    queue.Enqueue(new(neighbor, contribution));
+                    queue.Enqueue(neighbor);
             }
         }
     }
@@ -274,7 +275,7 @@ public class DimensionLighting(
     private void QueueIncrease(LightChannel channel, Vec3i loc, byte level)
     {
         if (level != 0)
-            IncreaseQueue(channel).Enqueue(new(loc, level));
+            IncreaseQueue(channel).Enqueue(loc);
     }
 
     private bool TryGetLevel(LightChannel channel, Vec3i loc, out byte value)
@@ -326,7 +327,7 @@ public class DimensionLighting(
         return false;
     }
 
-    private Queue<LightNode> IncreaseQueue(LightChannel channel) =>
+    private Queue<Vec3i> IncreaseQueue(LightChannel channel) =>
         channel == LightChannel.Sky ? skyIncrease : blockIncrease;
 
     private Queue<LightNode> DecreaseQueue(LightChannel channel) =>
