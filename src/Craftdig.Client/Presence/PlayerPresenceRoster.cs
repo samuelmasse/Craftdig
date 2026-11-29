@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal sealed class PlayerPresenceRoster(PlayerIdentitySession identitySession, PlayerIdentityCache identityCache)
+internal sealed class PlayerPresenceRoster(WorldIdentitySession identitySession, WorldIdentityCache identityCache)
 {
     private static readonly long RetentionTicks = MonotonicTime.DurationTicks(TimeSpan.FromSeconds(30));
     private static readonly long PublishIntervalTicks = MonotonicTime.DurationTicks(TimeSpan.FromSeconds(1));

@@ -12,7 +12,7 @@ public class ModuleMultiplayerAuthenticator(
     private Thread? loopThread;
     private Thread? pushThread;
 
-    public void Authenticate(NetSocket socket, PlayerIdentitySession identitySession, CancellationToken cancellationToken)
+    public void Authenticate(NetSocket socket, WorldIdentitySession identitySession, CancellationToken cancellationToken)
     {
         var loop = new NetLoop(log);
         pushCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -102,7 +102,7 @@ public class ModuleMultiplayerAuthenticator(
 
     private ValidatedIdentityTicket? SendCredentials(
         NetSocket socket,
-        PlayerIdentitySession identitySession,
+        WorldIdentitySession identitySession,
         NonceListener nonceListener,
         Thread loopThread,
         Stopwatch stopwatch,

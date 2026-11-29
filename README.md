@@ -4,10 +4,12 @@ Craftdig is a C# Minecraft clone
 
 ## Worlds and dimensions
 
-Singleplayer simulates loaded chunks in every registered dimension, including each arrival area. The player's
-saved dimension and position determine where they resume.
+One save contains every registered dimension. Singleplayer and dedicated servers tick the world clock once and simulate
+loaded chunks in every dimension, including the area around each arrival point. Each player profile saves its own
+dimension and position. Multiplayer clients render the dimension assigned to them by the server.
 
-In the development client, press F6 to travel Overworld → Nether → Aether → Overworld. F3 shows the current dimension.
+In the development client, press F6 to travel Overworld → Nether → Aether → Overworld. The development server enables
+this action for multiplayer. F3 shows the current dimension.
 
 Inventory slots now save module indices. Player records containing inventory arrays from the previous runtime-handle
 format require conversion before loading.

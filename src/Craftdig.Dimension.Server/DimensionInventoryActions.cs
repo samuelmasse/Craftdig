@@ -1,21 +1,10 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionInventoryActions(
-    DimensionInventoryOperations operations,
-    DimensionInventoryActionQueue queue)
+public class DimensionInventoryActions(DimensionInventoryOperations operations)
 {
-    public void Tick()
+    public void Apply(NetSocket socket, InventoryActionCommand command)
     {
-        while (queue.TryDequeue(out var request))
-            Apply(request.Socket, request.Command);
-    }
-
-    private void Apply(NetSocket socket, InventoryActionCommand command)
-    {
-        if (!socket.Connected || socket.SocketPlayer == default)
-            return;
-
         if (command.Sequence == socket.LastInventoryActionSequence)
         {
             socket.Send(new InventoryActionResultCommand(

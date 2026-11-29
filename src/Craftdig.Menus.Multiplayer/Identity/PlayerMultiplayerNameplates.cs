@@ -7,7 +7,7 @@ public class PlayerMultiplayerNameplates(
     AppMonocraft monocraft,
     WorldTick tick,
     DimensionRemoteInterpolation interpolation,
-    PlayerIdentityCache identities,
+    WorldIdentityCache identities,
     PlayerIdentityPresentation presentation,
     PlayerEntReplicas replicas,
     PlayerEnt player,

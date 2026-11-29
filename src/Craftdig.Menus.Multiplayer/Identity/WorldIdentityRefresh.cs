@@ -1,12 +1,12 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerIdentityRefresh(
+[World]
+public class WorldIdentityRefresh(
     Log log,
     ModuleIdentityTicketClient identityTickets,
-    PlayerIdentitySession identitySession,
-    PlayerNetLoop loop,
-    PlayerSocket socket)
+    WorldIdentitySession identitySession,
+    WorldNetLoop loop,
+    WorldSocket socket)
 {
     private static readonly TimeSpan RefreshAge = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan RefreshRetryDelay = TimeSpan.FromSeconds(30);

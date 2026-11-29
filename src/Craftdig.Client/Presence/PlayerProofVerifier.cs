@@ -1,11 +1,11 @@
 namespace Craftdig;
 
 internal sealed class PlayerProofVerifier(
-    PlayerIdentitySession identitySession,
+    WorldIdentitySession identitySession,
     PlayerIdentityLedger ledger,
     PlayerPresenceRounds rounds,
     PlayerPresenceRoster roster,
-    PlayerSocket socket)
+    WorldSocket socket)
 {
     private const int MaxRecentSignedRounds = ProtocolLimits.MaxPresenceActiveRounds * 2;
 

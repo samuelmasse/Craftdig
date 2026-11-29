@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal sealed class PlayerPresenceRounds(PlayerIdentityCache identityCache)
+internal sealed class PlayerPresenceRounds(WorldIdentityCache identityCache)
 {
     private const int MaxPendingProofs = ProtocolLimits.MaxPresencePlayers * ProtocolLimits.MaxPresenceActiveRounds;
 

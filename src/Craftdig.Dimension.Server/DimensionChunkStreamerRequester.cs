@@ -12,6 +12,12 @@ public class DimensionChunkStreamerRequester(
     private readonly Stopwatch watch = new();
     private readonly List<bool> next = [];
 
+    public void Forget(NetSocket socket, Vec2i cloc)
+    {
+        if (socket.SocketStreamedChunks!.Remove(cloc))
+            entStreamer.LeaveChunk(socket, cloc);
+    }
+
     public void Tick()
     {
         if (sockets.Span.IsEmpty)

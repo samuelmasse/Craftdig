@@ -5,29 +5,21 @@ public class DimensionServer(
     Log log,
     DimensionContext context,
     DimensionBackend backend,
-    DimensionInventoryActions inventoryActions,
     DimensionPendingMovement pendingMovement,
     DimensionEntStreamer entStreamer,
     DimensionPositionStreamer positionStreamer,
     DimensionChunkStreamerRequester chunkStreamerRequester,
-    DimensionForgottenChunks forgottenChunks,
-    DimensionForgottenSections forgottenSections,
     DimensionSectionUpdateStreamer sectionUpdateStreamer,
     DimensionLightUpdateStreamer lightUpdateStreamer,
     DimensionSectionReminder sectionReminder,
     DimensionRigidBag rigidBag,
-    DimensionPlayerSpawner playerSpawner,
     DimensionPlayerSocketsCleaner playerSocketsCleaner)
 {
     public void Tick()
     {
         context.Frame();
 
-        playerSpawner.Tick();
-        forgottenSections.Tick();
-        forgottenChunks.Tick();
         playerSocketsCleaner.Tick();
-        inventoryActions.Tick();
         pendingMovement.Tick();
 
         context.Tick();
@@ -46,14 +38,5 @@ public class DimensionServer(
         lightUpdateStreamer.Tick();
         sectionReminder.Tick();
         positionStreamer.Tick();
-    }
-
-    public void DrainSockets()
-    {
-        playerSpawner.Tick();
-        forgottenSections.Tick();
-        forgottenChunks.Tick();
-        playerSocketsCleaner.Tick();
-        inventoryActions.Tick();
     }
 }

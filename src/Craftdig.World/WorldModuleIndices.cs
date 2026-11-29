@@ -11,6 +11,8 @@ public class WorldModuleIndicesMut(ModuleEnts ents)
     public int this[Ent block] => rtToIndex[block.RuntimeIndex];
     public Ent this[int index] => ents[indexToRt[index]];
 
+    public bool Contains(int index) => (uint)index < (uint)indexToRt.Length && indexToRt[index] != 0;
+
     public void Apply(string[] names)
     {
         this.names = names;
@@ -42,5 +44,5 @@ public class WorldModuleIndices(WorldModuleIndicesMut indices)
 {
     public int this[Ent block] => indices[block];
     public Ent this[int index] => indices[index];
-    public bool Contains(int index) => (uint)index < (uint)indices.Names.Length;
+    public bool Contains(int index) => indices.Contains(index);
 }

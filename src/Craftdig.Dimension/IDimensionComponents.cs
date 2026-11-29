@@ -67,7 +67,4 @@ public interface IDimensionComponents
 
     // Controls chunk loading
     bool IsSeer { get; set; }
-
-    // Dimension scope
-    DimensionScope DimensionScope { get; set; }
 }

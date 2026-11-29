@@ -1,7 +1,7 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerMultiplayerDisconnectedState(
+[Module]
+public class ModuleMultiplayerDisconnectedState(
     AppMenuVisibility visibility,
     RootBackbuffer backbuffer,
     ModuleMainBackgroundMenu mainBackgroundMenu,

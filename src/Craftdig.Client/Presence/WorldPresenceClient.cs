@@ -1,7 +1,7 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerPresenceClient
+[World]
+public class WorldPresenceClient
 {
     private const int MaxInboundMessages = ProtocolLimits.MaxPresencePlayers * 4;
     private const int MaxInboundBytes = 8 * 1024 * 1024;
@@ -9,9 +9,9 @@ public class PlayerPresenceClient
 
     private readonly Log log;
     private readonly ModuleIdentityTrust identityTrust;
-    private readonly PlayerIdentitySession identitySession;
-    private readonly PlayerNetLoop loop;
-    private readonly PlayerSocket socket;
+    private readonly WorldIdentitySession identitySession;
+    private readonly WorldNetLoop loop;
+    private readonly WorldSocket socket;
     private readonly PlayerPresenceInbox inbox = new(MaxInboundMessages, MaxInboundBytes);
     private readonly PlayerIdentityLedger ledger = new();
     private readonly PlayerPresenceRounds rounds;
@@ -23,13 +23,13 @@ public class PlayerPresenceClient
     private Thread? workerThread;
     private Thread? challengeThread;
 
-    public PlayerPresenceClient(
+    public WorldPresenceClient(
         Log log,
         ModuleIdentityTrust identityTrust,
-        PlayerIdentitySession identitySession,
-        PlayerIdentityCache identityCache,
-        PlayerNetLoop loop,
-        PlayerSocket socket)
+        WorldIdentitySession identitySession,
+        WorldIdentityCache identityCache,
+        WorldNetLoop loop,
+        WorldSocket socket)
     {
         this.log = log;
         this.identityTrust = identityTrust;

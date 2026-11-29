@@ -5,7 +5,7 @@ public class PlayerMultiplayerDebugMenu(
     RootText text,
     RootKeyboard keyboard,
     AppStyle s,
-    PlayerPongReceiver pongReceiver,
+    WorldPongReceiver pongReceiver,
     PlayerEnt playerEnt,
     PlayerPosition playerPosition,
     PlayerPositionUpdateReceiver playerPositionUpdateReceiver,

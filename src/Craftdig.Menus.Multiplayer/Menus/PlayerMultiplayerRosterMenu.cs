@@ -5,8 +5,8 @@ public class PlayerMultiplayerRosterMenu(
     AppStyle s,
     RootSprites sprites,
     RootUi ui,
-    PlayerIdentityCache identityCache,
-    PlayerPingReceiver pings,
+    WorldIdentityCache identityCache,
+    WorldPingReceiver pings,
     PlayerIdentityPresentation presentation)
 {
     public void Create(EntMut root)

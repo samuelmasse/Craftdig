@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerPosition(
-    PlayerSocket socket,
+    WorldSocket socket,
     PlayerEnt ent,
     PlayerPositionUpdateReceiver positionUpdateReceiver)
 {

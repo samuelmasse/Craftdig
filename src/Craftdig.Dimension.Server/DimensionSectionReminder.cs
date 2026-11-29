@@ -9,6 +9,13 @@ public class DimensionSectionReminder(
     private readonly Stopwatch watch = new();
     private readonly List<bool> next = [];
 
+    public void Forget(NetSocket socket, Vec3i sloc)
+    {
+        var sections = socket.SocketForgottenSections ??= [];
+        if (sections.Add(sloc))
+            (socket.SocketForgottenSectionQueue ??= []).Enqueue(sloc);
+    }
+
     public void Tick()
     {
         if (sockets.Span.IsEmpty)

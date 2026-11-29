@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerInventoryClient(
-    PlayerSocket socket,
+    WorldSocket socket,
     PlayerInventoryActions actions)
 {
     private readonly ConcurrentQueue<InventoryActionResultCommand> results = [];

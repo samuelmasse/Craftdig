@@ -4,20 +4,15 @@ namespace Craftdig;
 public class ServerUnloadDimensionsAction(
     Log log,
     WorldScope worldScope,
-    WorldDimensionBag dimensionBag,
-    ServerSockets sockets)
+    WorldDimensions dimensions,
+    ServerSockets sockets,
+    ServerPlayerRequests players)
 {
     public void Run()
     {
-        sockets.CollectCompleted();
+        players.Tick(sockets.BeginTick());
 
-        foreach (var dimension in dimensionBag.Ents)
-        {
-            var dimensionLoaderScope = dimension.DimensionScope.Scope<DimensionLoaderScope>();
-            dimension.DimensionScope.Get<DimensionServer>().DrainSockets();
-            dimensionLoaderScope.Get<DimensionBackendUnloader>().Run();
-            dimensionLoaderScope.Get<DimensionUnloader>().Run();
-        }
+        dimensions.Unload((scope, _) => scope.Get<DimensionPlayerSocketsCleaner>().Tick());
 
         var worldLoaderScope = worldScope.Scope<WorldLoaderScope>();
         worldLoaderScope.Get<WorldBackendUnloader>().Run();

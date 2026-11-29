@@ -7,7 +7,7 @@ public class PlayerEntUpdateApplier(
     WorldUniverse universe,
     DimensionEntSyncCatalog dimensionCatalog,
     DimensionRemoteInterpolation remoteInterpolation,
-    PlayerIdentityCache identityCache,
+    WorldIdentityCache identityCache,
     PlayerEntReplicas replicas,
     PlayerInventoryActions inventory) : IEntSyncReadResolver
 {

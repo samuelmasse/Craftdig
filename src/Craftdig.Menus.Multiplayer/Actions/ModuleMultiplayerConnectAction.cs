@@ -61,7 +61,7 @@ public class ModuleMultiplayerConnectAction
         try
         {
             EstablishConnection();
-            pending.Socket = new PlayerSocket(log, pending.Tcp!, pending.Stream!);
+            pending.Socket = new WorldSocket(log, pending.Tcp!, pending.Stream!);
             authenticator.Authenticate(pending.Socket, pending.Identity!, cancellation!.Token);
         }
         catch (Exception e)
@@ -81,8 +81,8 @@ public class ModuleMultiplayerConnectAction
     }
 
     public bool TryTakeConnection(
-        [NotNullWhen(true)] out PlayerSocket? connectedSocket,
-        [NotNullWhen(true)] out PlayerIdentitySession? connectedIdentity)
+        [NotNullWhen(true)] out WorldSocket? connectedSocket,
+        [NotNullWhen(true)] out WorldIdentitySession? connectedIdentity)
     {
         if (thread != null || exception != null || pending.Socket == null || pending.Identity == null)
         {
@@ -112,7 +112,7 @@ public class ModuleMultiplayerConnectAction
         {
             log.Warn("Using raw TCP development transport; server identity and player Identity are unverified");
             pending.Stream = pending.Tcp.GetStream();
-            pending.Identity = PlayerIdentitySession.CreateUnverified();
+            pending.Identity = WorldIdentitySession.CreateUnverified();
             if (clientOptions.NoAuthUser == null)
             {
                 log.Warn("Rejecting raw TCP connection because no development no-auth username is configured");
@@ -131,11 +131,11 @@ public class ModuleMultiplayerConnectAction
         if (clientOptions.NoAuthUser != null)
         {
             log.Warn("Using TLS development no-auth mode; player Identity is unverified");
-            pending.Identity = PlayerIdentitySession.CreateUnverified(serverContext);
+            pending.Identity = WorldIdentitySession.CreateUnverified(serverContext);
             return;
         }
 
-        pending.Identity = PlayerIdentitySession.CreateAuthenticated(serverContext);
+        pending.Identity = WorldIdentitySession.CreateAuthenticated(serverContext);
     }
 
     private void ClearUnclaimedConnection()
@@ -155,7 +155,7 @@ public class ModuleMultiplayerConnectAction
     {
         public TcpClient? Tcp;
         public Stream? Stream;
-        public PlayerSocket? Socket;
-        public PlayerIdentitySession? Identity;
+        public WorldSocket? Socket;
+        public WorldIdentitySession? Identity;
     }
 }

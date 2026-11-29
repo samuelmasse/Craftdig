@@ -5,7 +5,7 @@ public class PlayerEntUpdateReceiver(
     WorldEntSyncCatalog worldCatalog,
     DimensionEntSyncCatalog dimensionCatalog,
     PlayerEntUpdateQueue updates,
-    PlayerSocket socket)
+    WorldSocket socket)
 {
     public void Receive(EntSyncSchemaCommand command)
     {

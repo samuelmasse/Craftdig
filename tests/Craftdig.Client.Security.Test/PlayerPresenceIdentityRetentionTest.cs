@@ -7,9 +7,9 @@ public sealed class PlayerPresenceIdentityRetentionTest
     public void ExpiredOffChunkIdentitiesReleaseTheBoundedPlayerCapacity()
     {
         Assert.IsTrue(ServerContext.TryParseCanonical("play.example.com", 36676, out var context));
-        using var session = PlayerIdentitySession.CreateAuthenticated(context);
+        using var session = WorldIdentitySession.CreateAuthenticated(context);
         var log = new LogRuntime(TextWriter.Null).Log;
-        var client = new PlayerPresenceClient(log, null!, session, new PlayerIdentityCache(), null!, null!);
+        var client = new WorldPresenceClient(log, null!, session, new WorldIdentityCache(), null!, null!);
         DateTimeOffset issuedAt = DateTimeOffset.UtcNow;
         const long activityTimestamp = 100;
 

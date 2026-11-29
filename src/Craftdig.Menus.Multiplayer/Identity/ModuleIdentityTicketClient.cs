@@ -16,7 +16,7 @@ public class ModuleIdentityTicketClient(
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
     private readonly HttpClient http = new();
 
-    public ValidatedIdentityTicket Request(PlayerIdentitySession session, CancellationToken cancellationToken)
+    public ValidatedIdentityTicket Request(WorldIdentitySession session, CancellationToken cancellationToken)
     {
         if (!session.IdentityEnabled || session.ServerContext == null)
         {
@@ -34,7 +34,7 @@ public class ModuleIdentityTicketClient(
         return ValidateIssuedTicket(session, rawTicket, timeout.Token);
     }
 
-    private ValidatedIdentityTicket IssueDevTicket(PlayerIdentitySession session, CancellationToken cancellationToken)
+    private ValidatedIdentityTicket IssueDevTicket(WorldIdentitySession session, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(dev.Name))
             throw new InvalidOperationException("Dev identity is enabled but no dev identity name is configured.");
@@ -52,7 +52,7 @@ public class ModuleIdentityTicketClient(
         return ValidateIssuedTicket(session, rawTicket, cancellationToken);
     }
 
-    private byte[] FetchRawTicket(PlayerIdentitySession session, CancellationToken cancellationToken)
+    private byte[] FetchRawTicket(WorldIdentitySession session, CancellationToken cancellationToken)
     {
         using var request = BuildTicketRequest(session, cancellationToken);
         using var response = http.Send(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -73,7 +73,7 @@ public class ModuleIdentityTicketClient(
         return ReadJwtEnvelope(responseBytes);
     }
 
-    private HttpRequestMessage BuildTicketRequest(PlayerIdentitySession session, CancellationToken cancellationToken)
+    private HttpRequestMessage BuildTicketRequest(WorldIdentitySession session, CancellationToken cancellationToken)
     {
         byte[] xBytes = new byte[Hash256.Size];
         byte[] yBytes = new byte[Hash256.Size];
@@ -122,7 +122,7 @@ public class ModuleIdentityTicketClient(
     }
 
     private ValidatedIdentityTicket ValidateIssuedTicket(
-        PlayerIdentitySession session,
+        WorldIdentitySession session,
         byte[] rawTicket,
         CancellationToken cancellationToken)
     {

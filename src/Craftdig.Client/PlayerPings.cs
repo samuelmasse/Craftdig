@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerPings(PlayerSocket socket)
+public class PlayerPings(WorldSocket socket)
 {
     private DateTime lastPing;
 

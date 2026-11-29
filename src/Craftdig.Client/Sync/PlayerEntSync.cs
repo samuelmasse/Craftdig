@@ -6,7 +6,7 @@ public class PlayerEntSync(
     PlayerEntUpdateApplier applier,
     PlayerEntReplicas replicas,
     PlayerEntUpdateQueue updates,
-    PlayerSocket socket)
+    WorldSocket socket)
 {
     public bool OwnerReady => replicas.OwnerReady;
 

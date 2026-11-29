@@ -3,7 +3,7 @@ namespace Craftdig;
 internal static class IdentityTicketTestData
 {
     public static ValidatedIdentityTicket Ticket(
-        PlayerIdentitySession session,
+        WorldIdentitySession session,
         ServerContext context,
         int serial,
         DateTimeOffset issuedAt,

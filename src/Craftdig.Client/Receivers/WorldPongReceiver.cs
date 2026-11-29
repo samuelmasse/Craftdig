@@ -1,7 +1,7 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerPongReceiver(Log log)
+[World]
+public class WorldPongReceiver(Log log)
 {
     private double latency;
 

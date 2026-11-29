@@ -4,7 +4,9 @@ namespace Craftdig;
 public interface IWorldServerComponents
 {
     // Socket
+    DimensionScope DimensionScope { get; set; }
     EntMutIdx SocketWorldPlayer { get; set; }
+    byte[]? SocketDevelopmentName { get; set; }
     int PlayerSlot { get; set; }
 
     // Ent synchronization

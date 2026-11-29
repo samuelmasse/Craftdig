@@ -1,23 +1,33 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class PlayerIdentitySessionTest
+public sealed class WorldIdentitySessionTest
 {
     [TestMethod]
-    public void Session_CanBeTransferredIntoThePlayerScope()
+    public void Session_BelongsToTheWorldAcrossPlayerViews()
     {
         Assert.IsTrue(ServerContext.TryParseCanonical("play.example.com", 36676, out var context));
-        using var session = PlayerIdentitySession.CreateAuthenticated(context);
-        var playerScope = new Injector().Scope<PlayerScope>().With(session);
+        using var session = WorldIdentitySession.CreateAuthenticated(context);
+        var world = new Injector().Scope<WorldScope>().With(session);
 
-        Assert.AreSame(session, playerScope.Get<PlayerIdentitySession>());
+        Assert.AreSame(session, world.Get<WorldIdentitySession>());
+        var first = world.Scope<DimensionScope>().Scope<PlayerScope>();
+        var second = world.Scope<DimensionScope>().Scope<PlayerScope>();
+        Assert.AreSame(session, first.New<PlayerSessionConsumer>().Session);
+        Assert.AreSame(session, second.New<PlayerSessionConsumer>().Session);
+    }
+
+    [Player]
+    private class PlayerSessionConsumer(WorldIdentitySession session)
+    {
+        public WorldIdentitySession Session => session;
     }
 
     [TestMethod]
     public void Session_SignsAdmissionAndPresenceForItsBoundCurrentTicket()
     {
         Assert.IsTrue(ServerContext.TryParseCanonical("play.example.com", 36676, out var context));
-        using var session = PlayerIdentitySession.CreateAuthenticated(context);
+        using var session = WorldIdentitySession.CreateAuthenticated(context);
         DateTimeOffset issuedAt = DateTimeOffset.UtcNow;
         var ticket = IdentityTicketTestData.Ticket(session, context, 1, issuedAt);
         session.InstallTicket(ticket);
@@ -44,7 +54,7 @@ public sealed class PlayerIdentitySessionTest
     public void Refresh_AtomicallyReplacesTheTicketAcceptedForPresenceSigning()
     {
         Assert.IsTrue(ServerContext.TryParseCanonical("play.example.com", 36676, out var context));
-        using var session = PlayerIdentitySession.CreateAuthenticated(context);
+        using var session = WorldIdentitySession.CreateAuthenticated(context);
         Guid playerId = Guid.NewGuid();
         DateTimeOffset issuedAt = DateTimeOffset.UtcNow;
         var original = IdentityTicketTestData.Ticket(session, context, 1, issuedAt, playerId);
@@ -63,8 +73,8 @@ public sealed class PlayerIdentitySessionTest
     public void Reconnect_UsesASeparateSessionAndDisposedKeysCannotSign()
     {
         Assert.IsTrue(ServerContext.TryParseCanonical("play.example.com", 36676, out var context));
-        var disconnected = PlayerIdentitySession.CreateAuthenticated(context);
-        using var reconnected = PlayerIdentitySession.CreateAuthenticated(context);
+        var disconnected = WorldIdentitySession.CreateAuthenticated(context);
+        using var reconnected = WorldIdentitySession.CreateAuthenticated(context);
         var oldTicket = IdentityTicketTestData.Ticket(disconnected, context, 1, DateTimeOffset.UtcNow);
         disconnected.InstallTicket(oldTicket);
 

@@ -5,7 +5,7 @@ public class PlayerEntReplicas(
     WorldEntArena worldArena,
     DimensionEntArena dimensionArena,
     DimensionChunks chunks,
-    PlayerIdentityCache identityCache,
+    WorldIdentityCache identityCache,
     PlayerEnt player)
 {
     private readonly Dictionary<Guid, PlayerEntReplica> replicasById = [];
@@ -31,6 +31,12 @@ public class PlayerEntReplicas(
         else replica = AllocateRemoteDimensionReplica(id);
 
         replicasById.Add(id, replica);
+    }
+
+    public void Clear()
+    {
+        foreach (var id in replicasById.Keys.ToArray())
+            Delete(id);
     }
 
     public void Delete(Guid id)

@@ -2,19 +2,17 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMultiplayerState(
-    RootState state,
     RootKeyboard keyboard,
-    ModuleWorldSession session,
+    WorldMultiplayerSession session,
     WorldTick tick,
     WorldClock clock,
     DimensionContext context,
-    PlayerScope scope,
-    PlayerSocket socket,
+    WorldSocket socket,
     PlayerEnt ent,
     PlayerCamera camera,
     PlayerFrontend player,
     PlayerCommonState commonState,
-    PlayerIdentityCache identityCache,
+    WorldIdentityCache identityCache,
     PlayerSlowTickReceiver slowTickReceiver,
     PlayerClient client,
     PlayerMultiplayerDebugMenu multiplayerDebugMenu,
@@ -41,12 +39,16 @@ public class PlayerMultiplayerState(
     {
         identityCache.SetPlayerListOpen(false);
         commonState.Unload();
-        session.Unload();
     }
 
     public override void Update(double time)
     {
+        if (session.UpdateView())
+            return;
+
         commonState.Update(time);
+        if (commonState.CycleDimensionPressed)
+            socket.Send<DevCycleDimensionCommand>();
 
         identityCache.SetPlayerListOpen(commonState.Playing && keyboard.IsKeyDown(Keys.Tab));
 
@@ -94,9 +96,6 @@ public class PlayerMultiplayerState(
     {
         client.Frame();
         commonState.Render();
-
-        if (!socket.Connected)
-            state.Current = scope.New<PlayerMultiplayerDisconnectedState>();
     }
 
     public override void Draw()

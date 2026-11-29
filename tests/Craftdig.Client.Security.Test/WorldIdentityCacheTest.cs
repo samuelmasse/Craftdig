@@ -1,12 +1,12 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class PlayerIdentityCacheTest
+public sealed class WorldIdentityCacheTest
 {
     [TestMethod]
     public void Publish_CopiesToAnImmutableSnapshot()
     {
-        var cache = new PlayerIdentityCache();
+        var cache = new WorldIdentityCache();
         Guid playerId = Guid.NewGuid();
         var snapshot = new PlayerIdentitySnapshot(
             playerId,
@@ -31,7 +31,7 @@ public sealed class PlayerIdentityCacheTest
     [TestMethod]
     public void EntReconciliation_IsKeyedOnlyByExactPlayerId()
     {
-        var cache = new PlayerIdentityCache();
+        var cache = new WorldIdentityCache();
         Guid ticketPlayerId = Guid.NewGuid();
         Guid wrongEntId = Guid.NewGuid();
 
@@ -45,7 +45,7 @@ public sealed class PlayerIdentityCacheTest
     [TestMethod]
     public void EntReconciliation_IsBoundedToTheProtocolPlayerLimit()
     {
-        var cache = new PlayerIdentityCache();
+        var cache = new WorldIdentityCache();
         Span<byte> bytes = stackalloc byte[16];
         for (int i = 0; i <= ProtocolLimits.MaxPresencePlayers; i++)
         {

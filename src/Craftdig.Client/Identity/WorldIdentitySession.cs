@@ -1,13 +1,13 @@
 namespace Craftdig;
 
-[Player]
-public sealed class PlayerIdentitySession : IDisposable
+[World]
+public sealed class WorldIdentitySession : IDisposable
 {
     private readonly Lock gate = new();
     private ECDsa? signingKey;
     private ValidatedIdentityTicket? currentTicket;
 
-    private PlayerIdentitySession(
+    private WorldIdentitySession(
         bool identityEnabled,
         ServerContext? serverContext,
         SessionId sessionId,
@@ -26,7 +26,7 @@ public sealed class PlayerIdentitySession : IDisposable
     public readonly SessionId SessionId;
     public readonly P256PublicKey PublicKey;
 
-    public static PlayerIdentitySession CreateAuthenticated(ServerContext serverContext)
+    public static WorldIdentitySession CreateAuthenticated(ServerContext serverContext)
     {
         var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var parameters = key.ExportParameters(false);
@@ -41,7 +41,7 @@ public sealed class PlayerIdentitySession : IDisposable
         return new(true, serverContext, SessionId.CreateRandom(), key, publicKey);
     }
 
-    public static PlayerIdentitySession CreateUnverified(ServerContext? serverContext = null) =>
+    public static WorldIdentitySession CreateUnverified(ServerContext? serverContext = null) =>
         new(false, serverContext, default, null, default);
 
     public ValidatedIdentityTicket? GetCurrentTicket()
@@ -128,6 +128,6 @@ public sealed class PlayerIdentitySession : IDisposable
     private void ThrowIfDisposed()
     {
         if (signingKey == null)
-            throw new ObjectDisposedException(nameof(PlayerIdentitySession));
+            throw new ObjectDisposedException(nameof(WorldIdentitySession));
     }
 }

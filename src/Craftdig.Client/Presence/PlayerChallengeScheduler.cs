@@ -2,9 +2,9 @@ namespace Craftdig;
 
 internal sealed class PlayerChallengeScheduler(
     Log log,
-    PlayerIdentitySession identitySession,
+    WorldIdentitySession identitySession,
     PlayerPresenceInbox inbox,
-    PlayerSocket socket)
+    WorldSocket socket)
 {
     private static readonly TimeSpan ChallengeInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ChallengeFreshness = TimeSpan.FromSeconds(15);

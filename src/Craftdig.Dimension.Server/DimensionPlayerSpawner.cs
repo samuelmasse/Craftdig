@@ -16,38 +16,23 @@ public class DimensionPlayerSpawner(
     DimensionEntRegionStates entRegionStates,
     DimensionSockets sockets)
 {
-    private readonly ConcurrentQueue<(NetSocket Socket, Guid ProfileId, byte[]? DevelopmentName)> queue = [];
-
-    public void Add(NetSocket ns, Guid profileId, byte[]? developmentName) => queue.Enqueue((ns, profileId, developmentName));
-
-    public void Tick()
-    {
-        int count = queue.Count;
-
-        while (count > 0 && queue.TryDequeue(out var request))
-        {
-            Spawn(request.Socket, request.ProfileId, request.DevelopmentName);
-            count--;
-        }
-    }
-
-    private void Spawn(NetSocket ns, Guid profileId, byte[]? developmentName)
+    public bool TrySpawn(NetSocket ns, Guid profileId, byte[]? developmentName)
     {
         if (!ns.Connected)
-            return;
+            return true;
 
         if (ns.SocketWorldPlayer != default)
         {
             log.Warn("Player {0} tried to spawn again", ns.Tag);
             ns.Disconnect();
-            return;
+            return true;
         }
 
         if (ResolvePlayer(profileId, out var worldPlayer, out var player) is { } conflict)
         {
             log.Error("Refusing to spawn player {0}: {1}", ns.Tag, conflict);
             ns.Disconnect();
-            return;
+            return true;
         }
 
         if (player.IsLoaded || player.IsSpawnReserved)
@@ -56,18 +41,21 @@ public class DimensionPlayerSpawner(
             {
                 log.Warn("Player ID {0} tried to connect more than once", profileId);
                 ns.Disconnect();
-                return;
+                return true;
             }
 
-            queue.Enqueue((ns, profileId, developmentName));
-            return;
+            return false;
         }
 
-        if (developmentName != null)
-            player.DevelopmentName = developmentName;
-        else player.Unset<byte[]?, DimensionComponents.DevelopmentName>();
+        ns.SocketWorldPlayer = worldPlayer;
+        ns.SocketDevelopmentName = developmentName;
+        worldPlayer.Tag = ns.Tag;
 
-        Prepare(ns, worldPlayer, player);
+        ns.Send<WorldIndicesUpdateCommand, byte>(indicesWrapper.Wrap());
+        ns.PlayerSlot = playerSlots.Take();
+        playerSockets.Add(ns);
+        Prepare(ns, player);
+        return true;
     }
 
     private bool HasConnectedSession(EntMutIdx worldPlayer)
@@ -124,7 +112,7 @@ public class DimensionPlayerSpawner(
         return null;
     }
 
-    private void Prepare(NetSocket ns, EntMutIdx worldPlayer, EntMutIdx player)
+    public void Prepare(NetSocket ns, EntMutIdx player)
     {
         const byte terrainSideLength = 5;
 
@@ -133,7 +121,10 @@ public class DimensionPlayerSpawner(
         if (player.LookAt == default)
             player.LookAt = (0, -1, 0);
 
-        worldPlayer.Tag = ns.Tag;
+        if (ns.SocketDevelopmentName is { } developmentName)
+            player.DevelopmentName = developmentName;
+        else player.Unset<byte[]?, DimensionComponents.DevelopmentName>();
+
         player.Tag = ns.Tag;
         spawn.Prepare(player);
         player.CollisionNormal = default;
@@ -147,19 +138,20 @@ public class DimensionPlayerSpawner(
         ns.LastInventoryActionRevision = player.InventoryRevision;
 
         player.IsSpawnReserved = true;
-        ns.SocketWorldPlayer = worldPlayer;
         ns.SocketPlayer = player;
         ns.DimensionScope = scope;
-        ns.PlayerSlot = playerSlots.Take();
+        ns.IsWorldSyncReady = false;
+        ns.AwaitingDimensionReady = true;
+        ns.CrouchHeld = false;
+        ns.SocketForgottenSections?.Clear();
+        ns.SocketForgottenSectionQueue?.Clear();
         ns.PlayerSpawnPhase = PlayerSpawnPhase.LoadingTerrain;
         ns.TerrainLoadCenter = player.Position.ToLoc().Xy.ToCloc();
         ns.TerrainLoadSideLength = terrainSideLength;
         ns.SocketStreamedChunks = [];
 
         sockets.Add(ns);
-        playerSockets.Add(ns);
         player.IsLoaded = false;
-        ns.Send<WorldIndicesUpdateCommand, byte>(indicesWrapper.Wrap());
         ns.Send(new BeginTerrainLoadCommand
         {
             DimensionIndex = indices[dimension],

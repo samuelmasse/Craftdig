@@ -1,7 +1,7 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerWorldIndicesUpdateReceiver(WorldModuleIndicesMut moduleIndices)
+[World]
+public class WorldIndicesUpdateReceiver(WorldModuleIndicesMut moduleIndices)
 {
     public void Receive(ReadOnlySpan<byte> data)
     {

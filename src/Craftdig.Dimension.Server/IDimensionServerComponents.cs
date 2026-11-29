@@ -5,6 +5,7 @@ public interface IDimensionServerComponents
 {
     // Socket
     EntMutIdx SocketPlayer { get; set; }
+    bool AwaitingDimensionReady { get; set; }
     bool CrouchHeld { get; set; }
     HashSet<Vec2i>? SocketStreamedChunks { get; set; }
     HashSet<Vec3i>? SocketForgottenSections { get; set; }
@@ -17,7 +18,7 @@ public interface IDimensionServerComponents
     Vec2i? SyncCloc { get; set; }
 
     // Player
-    ConcurrentQueue<MovePlayerCommand>? PendingMovement { get; set; }
+    Queue<MovePlayerCommand>? PendingMovement { get; set; }
     int PendingMovementWait { get; set; }
     bool IsSpawnReserved { get; set; }
 }

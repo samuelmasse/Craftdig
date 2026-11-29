@@ -7,8 +7,7 @@ public class WorldEntStreamer(
     WorldEntSyncResolver resolver,
     WorldScratchedBag scratchedBag,
     WorldEntDisposals disposals,
-    WorldPlayerSockets sockets,
-    WorldDimensionBag dimensions)
+    WorldPlayerSockets sockets)
 {
     private readonly byte[] buffer = new byte[
         ProtocolLimits.MaxMessageSize - Unsafe.SizeOf<EntUpdateCommand>()];
@@ -64,8 +63,7 @@ public class WorldEntStreamer(
 
     private void WriteBaseline(NetSocket socket)
     {
-        var dimension = dimensions.Ents[0];
-        var dimensionCatalog = dimension.DimensionScope.Get<DimensionEntSyncCatalog>();
+        var dimensionCatalog = socket.DimensionScope.Get<DimensionEntSyncCatalog>();
         socket.Send(new EntSyncSchemaCommand(catalog.SchemaHash, dimensionCatalog.SchemaHash));
 
         WriteCreates(socket, true);

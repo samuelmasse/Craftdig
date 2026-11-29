@@ -1,7 +1,7 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerIdentityCache
+[World]
+public class WorldIdentityCache
 {
     private readonly Lock entGate = new();
     private readonly Dictionary<Guid, string?> playerEnts = [];

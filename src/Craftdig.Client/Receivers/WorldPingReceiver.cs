@@ -1,7 +1,7 @@
 namespace Craftdig;
 
-[Player]
-public class PlayerPingReceiver(PlayerIdentityCache identityCache)
+[World]
+public class WorldPingReceiver(WorldIdentityCache identityCache)
 {
     private readonly Dictionary<Guid, ushort> samples = [];
     private long received;

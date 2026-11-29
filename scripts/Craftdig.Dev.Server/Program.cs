@@ -10,7 +10,7 @@ app.Add(new AppDevIdentityConfig() { Enabled = true });
 
 app.Get<AppServerStart>().Run(
     [resources.Mod<ModuleNativeLoader>(), resources.Mod<ModuleNativeBackendLoader>()],
-    new ServerDefaults { NoAuth = true, EnableRawTcp = true },
+    new ServerDefaults { EnableDevTravel = true, NoAuth = true, EnableRawTcp = true },
     [
         "--RootPath", Path.Join(AppContext.BaseDirectory, "Data"),
         "--LogLevel", "Trace",
