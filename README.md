@@ -22,6 +22,22 @@ Place a table and right-click it to use its 3×3 grid. Recipes work anywhere the
 result to craft one batch. Each player has private crafting slots, even when using the same table.
 Closing the grid returns ingredients and the item on the cursor to your inventory. Overflow drops nearby.
 
+### Mining, storage, and smelting
+
+At a crafting table, place three planks across the top and two sticks down the middle to make a wooden pickaxe.
+Mine stone for cobblestone, then use three cobblestone in the same pattern for a stone pickaxe. Newly generated
+Overworld chunks contain coal, iron, gold, redstone, and diamond veins. A wooden pick can harvest coal, a stone
+pick can harvest iron, and an iron pick can harvest all five. Breaking an ore with an insufficient pick loses the drop.
+
+Eight planks around an empty center make a chest. Right-click to open its 27 slots. Place a second chest beside
+it for 54 slots, and keep the lids clear. Players share the same contents. Breaking one half drops only its contents.
+
+Eight cobblestone around an empty center make a furnace. Add iron ore, gold ore, or cobblestone to the input
+and coal or wood to the fuel slot. One item takes ten seconds. A piece of coal smelts eight items. Furnaces
+keep working while their chunks are loaded and resume from saved progress after a restart.
+
+The [Alpha survival checklist](docs/AlphaSurvival.md) tracks the remaining gameplay features.
+
 ### Inventory controls
 
 | Input                                          | Action                                                                               |
