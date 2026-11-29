@@ -23,7 +23,6 @@ public class DimensionBackendLoader(
             .OnChange<bool, DimensionComponents.IsPlayer>(playerIndex.UpdatePlayer);
         context.OnWrite<Vec3d, DimensionComponents.Position>(playerSync.Update);
         context.OnWrite<bool, DimensionComponents.IsPlayer>(playerSync.Update);
-        context.OnWrite<bool, WorldBackendComponents.IsLoading>(playerSync.Update);
         context.OnWrite<EntMutIdx, DimensionComponents.WorldPlayer>(playerSync.Update);
         indexedComponents.AddSaved<DimensionComponents>();
 

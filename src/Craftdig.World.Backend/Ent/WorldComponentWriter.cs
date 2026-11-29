@@ -3,6 +3,7 @@ namespace Craftdig;
 public abstract class WorldComponentWriter
 {
     public abstract bool Has(Ent ent);
+    public abstract void Copy(Ent source, EntMutIdx destination);
     public abstract int Measure(Ent ent);
     public abstract void Write(Ent ent, Span<byte> buffer);
     public abstract void Read(EntMutIdx ent, ReadOnlySpan<byte> buffer);
@@ -10,11 +11,15 @@ public abstract class WorldComponentWriter
     public abstract ComponentPloc? ReadPloc(Ent ent);
 }
 
-[World]
-public class WorldComponentWriter<T, N>() : WorldComponentWriter where T : unmanaged
+public abstract class SavedComponentWriter<T, N> : WorldComponentWriter
 {
     public override bool Has(Ent ent) => ent.Has<T, N>();
+    public override void Copy(Ent source, EntMutIdx destination) => destination.Set<T, N>(source.Get<T, N>()!);
+}
 
+[World]
+public class WorldComponentWriter<T, N>() : SavedComponentWriter<T, N> where T : unmanaged
+{
     public override int Measure(Ent ent) => Unsafe.SizeOf<T>();
 
     public override void Write(Ent ent, Span<byte> buffer)
@@ -36,10 +41,8 @@ public class WorldComponentWriter<T, N>() : WorldComponentWriter where T : unman
 }
 
 [World]
-public class WorldComponentEntWriter<N>(WorldModuleIndices indices) : WorldComponentWriter
+public class WorldComponentEntWriter<N>(WorldModuleIndices indices) : SavedComponentWriter<Ent, N>
 {
-    public override bool Has(Ent ent) => ent.Has<Ent, N>();
-
     public override int Measure(Ent ent)
     {
         var val = ent.Get<Ent, N>();
@@ -76,10 +79,8 @@ public class WorldComponentEntWriter<N>(WorldModuleIndices indices) : WorldCompo
 }
 
 [World]
-public class WorldComponentEntMutIdxWriter<N>(WorldEntIndex entIndex) : WorldComponentWriter
+public class WorldComponentEntMutIdxWriter<N>(WorldEntIndex entIndex) : SavedComponentWriter<EntMutIdx, N>
 {
-    public override bool Has(Ent ent) => ent.Has<EntMutIdx, N>();
-
     public override int Measure(Ent ent) => Unsafe.SizeOf<Guid>();
 
     public override void Write(Ent ent, Span<byte> buffer)
@@ -101,10 +102,8 @@ public class WorldComponentEntMutIdxWriter<N>(WorldEntIndex entIndex) : WorldCom
 }
 
 [World]
-public class WorldComponentArrayWriter<T, N>() : WorldComponentWriter where T : unmanaged
+public class WorldComponentArrayWriter<T, N>() : SavedComponentWriter<T[]?, N> where T : unmanaged
 {
-    public override bool Has(Ent ent) => ent.Has<T[]?, N>();
-
     public override int Measure(Ent ent)
     {
         var values = ent.Get<T[]?, N>();
