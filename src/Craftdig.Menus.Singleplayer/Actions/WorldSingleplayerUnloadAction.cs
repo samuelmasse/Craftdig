@@ -3,35 +3,28 @@ namespace Craftdig;
 [World]
 public class WorldSingleplayerUnloadAction(
     WorldScope worldScope,
-    WorldDimensionBag dimensionBag,
+    WorldDimensions dimensions,
     InjectorScopeGraph graph)
 {
     private PlayerScope? playerScope;
 
     public void Attach(PlayerScope player) => playerScope = player;
 
-    public void Run()
+    public void Detach()
     {
         if (playerScope != null)
         {
             playerScope.Get<PlayerMetrics>().Stop();
+            playerScope.Get<PlayerGl>().Dispose();
             graph.End(playerScope);
             playerScope = null;
         }
+    }
 
-        foreach (var dimension in dimensionBag.Ents)
-        {
-            graph.End(
-                dimension.DimensionScope,
-                ending =>
-                {
-                    var loader =
-                        ending.Scope<DimensionLoaderScope>();
-                    loader.Get<DimensionFrontendUnloader>().Run();
-                    loader.Get<DimensionBackendUnloader>().Run();
-                    loader.Get<DimensionUnloader>().Run();
-                });
-        }
+    public void Run()
+    {
+        Detach();
+        dimensions.Unload((_, loader) => loader.Get<DimensionFrontendUnloader>().Run());
 
         graph.End(
             worldScope,

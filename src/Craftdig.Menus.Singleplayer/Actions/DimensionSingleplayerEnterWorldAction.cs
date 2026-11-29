@@ -9,6 +9,7 @@ public class DimensionSingleplayerEnterWorldAction(
 {
     public void Run(EntMutIdx playerEnt)
     {
+        playerEnt.IsLoaded = true;
         graph.Scope<PlayerScope>(
                 scope,
                 "Singleplayer player")

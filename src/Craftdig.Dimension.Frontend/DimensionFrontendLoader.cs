@@ -6,9 +6,9 @@ public class DimensionFrontendLoader(
     DimensionBlockParticleBag blockParticles,
     DimensionSectionThreads sectionThreads)
 {
-    public void Run()
+    public void Run(int meshPoolCount)
     {
         context.AddBag(blockParticles);
-        sectionThreads.Start();
+        sectionThreads.Start(meshPoolCount);
     }
 }

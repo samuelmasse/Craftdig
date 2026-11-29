@@ -3,24 +3,19 @@ namespace Craftdig;
 [Dimension]
 public class DimensionSingleplayerFindPlayerAction(
     WorldEntArena worldEntArena,
-    WorldEntRegionStates worldEntRegionStates,
     DimensionEntRegionStates dimensionEntRegionStates,
     DimensionPlayerSpawn spawn,
     DimensionPlayerIndex playerIndex)
 {
-    public EntMutIdx Run()
+    public EntMutIdx Run(EntMutIdx profile)
     {
-        var player = FindOrCreate();
+        var player = FindOrCreate(profile);
         spawn.Prepare(player);
-        player.IsLoaded = true;
         return player;
     }
 
-    private EntMutIdx FindOrCreate()
+    private EntMutIdx FindOrCreate(EntMutIdx existingPlayer)
     {
-        var worldEntRegion = worldEntRegionStates[default];
-        var existingPlayer = worldEntRegion.Ents.FirstOrDefault(x => x.IsWorldPlayer);
-
         if (existingPlayer != default)
         {
             var rloc = existingPlayer.WorldPosition.ToLoc().Xy.ToCloc().ToRloc();

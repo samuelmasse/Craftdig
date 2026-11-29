@@ -5,53 +5,32 @@ public class ModuleNativeFrontendLoader(ModuleNative m) : IModLoader
 {
     public void Load()
     {
-        LoadFaces();
-        LoadBlocks();
+        var dirt = Face(m.DirtFace, "Dirt");
+        m.DirtBlock.Mutate().Faces(new(dirt));
+        m.GrassBlock.Mutate().Faces(new(Face(m.GrassSideFace, "GrassSide")) { Top = Face(m.GrassFace, "Grass"), Bottom = dirt });
+        m.StoneBlock.Mutate().Faces(new(Face(m.StoneFace, "Stone")));
+        m.GlowstoneBlock.Mutate().Faces(new(Face(m.GlowstoneFace, "Glowstone")));
+
+        m.ScoriaBlock.Mutate().Faces(new(Face(m.ScoriaFace, "Scoria")));
+        m.BasaltBlock.Mutate().Faces(new(Face(m.BasaltFace, "Basalt")));
+        m.EmberstoneBlock.Mutate().Faces(new(Face(m.EmberstoneFace, "Emberstone")));
+
+        var limestone = Face(m.CloudLimestoneFace, "CloudLimestone");
+        m.CloudLimestoneBlock.Mutate().Faces(new(limestone));
+        m.CloudgrassBlock.Mutate().Faces(new(Face(m.CloudgrassSideFace, "CloudgrassSide"))
+        {
+            Top = Face(m.CloudgrassFace, "Cloudgrass"),
+            Bottom = limestone
+        });
+        var end = Face(m.SilverwoodEndFace, "SilverwoodEnd");
+        m.SilverwoodBlock.Mutate().Faces(new(Face(m.SilverwoodFace, "Silverwood")) { Top = end, Bottom = end });
+        m.SunLeavesBlock.Mutate().Faces(new(Face(m.SunLeavesFace, "SunLeaves")));
     }
 
-    private void LoadFaces()
+    private Ent Face(EntMut face, string file)
     {
-        m.GrassFace.Mutate()
-            .IsFace(true)
-            .FaceFile("Grass");
-
-        m.GrassSideFace.Mutate()
-            .IsFace(true)
-            .FaceFile("GrassSide");
-
-        m.StoneFace.Mutate()
-            .IsFace(true)
-            .FaceFile("Stone");
-
-        m.DirtFace.Mutate()
-            .IsFace(true)
-            .FaceFile("Dirt");
-
-        m.GlowstoneFace.Mutate()
-            .IsFace(true)
-            .FaceFile("Glowstone");
-    }
-
-    private void LoadBlocks()
-    {
-        m.GrassBlock.Mutate()
-            .Faces(new()
-            {
-                Top = m.GrassFace,
-                Bottom = m.DirtFace,
-                Left = m.GrassSideFace,
-                Right = m.GrassSideFace,
-                Front = m.GrassSideFace,
-                Back = m.GrassSideFace
-            });
-
-        m.DirtBlock.Mutate()
-            .Faces(new(m.DirtFace));
-
-        m.StoneBlock.Mutate()
-            .Faces(new(m.StoneFace));
-
-        m.GlowstoneBlock.Mutate()
-            .Faces(new(m.GlowstoneFace));
+        face.IsFace = true;
+        face.FaceFile = file;
+        return face;
     }
 }

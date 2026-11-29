@@ -96,8 +96,7 @@ public class ModuleSingleplayerNewWorldMenu(
                             }
 
                             var paths = singleplayerCreateWorldAction.Run(new(worldName, numberSeed, gameMode, difficulty));
-                            PushMenu(root, singleplayerPrepareWorldAction.Run(paths)
-                                .Get<DimensionSingleplayerWorldLoadingMenu>().Create);
+                            singleplayerPrepareWorldAction.Run(paths);
                         })
                         .TextV("Create New World")
                         .Mutate(s.Button);

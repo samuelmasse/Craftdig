@@ -7,6 +7,7 @@ public class PlayerCommonState(
     RootUi ui,
     AppMenuVisibility visibility,
     RootKeyboard keyboard,
+    AppDevTravel devTravel,
     RootSprites sprites,
     DimensionContext dimension,
     DimensionFrontend dimensionFrontend,
@@ -49,6 +50,7 @@ public class PlayerCommonState(
     public EntMut Overlay => overlay;
     public bool Paused => paused;
     public bool Playing => !visibility.Hidden && !paused && !inv;
+    public bool CycleDimensionPressed => Playing && devTravel.Enabled && keyboard.IsKeyPressed(Keys.F6);
     public bool ShowNameplates => !visibility.Hidden && !inv;
 
     public override void Load()

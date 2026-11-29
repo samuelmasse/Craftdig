@@ -15,7 +15,7 @@ public class ServerLoadDimensionsAction(ModuleEnts ents, WorldScope worldScope, 
         worldScope.Scope<DimensionScope>()
             .With(new DimensionEnt(dimension))
             .With(x => new DimensionTerrainGenerator((ITerrainGenerator)x.Get(dimension.TerrainGeneratorType)))
-            .With(x => new DimensionBiomeGenerator((IBiomeGenerator)x.Get(dimension.BiomeGeneraetorType)))
+            .With(x => new DimensionBiomeGenerator(dimension.BiomeGeneratorType is { } biome ? (IBiomeGenerator)x.Get(biome) : null))
             .Run(x => x.Get<DimensionChunkReceiverHandlers>().Add(x.Get<DimensionEntChunkBackendReceiver>().Receive))
             .Run(x => x.Get<DimensionChunkUnloaderHandlers>().Add(x.Get<DimensionChunkBackendUnloader>().Unload))
             .Run(x => x.Get<DimensionChunkUnloaderHandlers>().Add(x.Get<DimensionEntChunkBackendUnloader>().Unload))

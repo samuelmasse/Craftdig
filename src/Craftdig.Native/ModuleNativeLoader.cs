@@ -8,7 +8,24 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
         m.OverworldDimension.Mutate()
             .IsDimension(true)
             .Name("Overworld")
+            .IsPlayerStart(true)
+            .NextDevDimension(m.NetherDimension)
             .Arrival((15, 0, 120))
+            .HasSkyLight(true)
+            .Air(m.AirBlock);
+
+        m.NetherDimension.Mutate()
+            .IsDimension(true)
+            .Name("Nether")
+            .Arrival((8.5, 8.5, 67))
+            .NextDevDimension(m.AetherDimension)
+            .Air(m.AirBlock);
+
+        m.AetherDimension.Mutate()
+            .IsDimension(true)
+            .Name("Aether")
+            .Arrival((8.5, 8.5, 67))
+            .NextDevDimension(m.OverworldDimension)
             .HasSkyLight(true)
             .Air(m.AirBlock);
 
@@ -65,37 +82,28 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
             .Name("Air")
             .IsBlock(true);
 
-        m.GrassBlock.Mutate()
-            .Name("Grass")
-            .MaxStack(64)
-            .IsBlock(true)
-            .IsSolid(true)
-            .LightOpacity(LightLevel.Max)
-            .IsBuildable(true);
+        Solid(m.GrassBlock, "Grass");
+        Solid(m.DirtBlock, "Dirt");
+        Solid(m.StoneBlock, "Stone");
+        Solid(m.GlowstoneBlock, "Glowstone");
+        m.GlowstoneBlock.Mutate().LightEmission(LightLevel.Max);
 
-        m.DirtBlock.Mutate()
-            .Name("Dirt")
-            .MaxStack(64)
-            .IsBlock(true)
-            .IsSolid(true)
-            .LightOpacity(LightLevel.Max)
-            .IsBuildable(true);
+        Solid(m.ScoriaBlock, "Scoria");
+        Solid(m.BasaltBlock, "Basalt");
+        Solid(m.EmberstoneBlock, "Emberstone");
+        m.EmberstoneBlock.Mutate().LightEmission(13);
 
-        m.StoneBlock.Mutate()
-            .Name("Stone")
-            .MaxStack(64)
-            .IsBlock(true)
-            .IsSolid(true)
-            .LightOpacity(LightLevel.Max)
-            .IsBuildable(true);
-
-        m.GlowstoneBlock.Mutate()
-            .Name("Glowstone")
-            .MaxStack(64)
-            .IsBlock(true)
-            .IsSolid(true)
-            .LightEmission(LightLevel.Max)
-            .LightOpacity(LightLevel.Max)
-            .IsBuildable(true);
+        Solid(m.CloudLimestoneBlock, "Cloud Limestone");
+        Solid(m.CloudgrassBlock, "Cloudgrass");
+        Solid(m.SilverwoodBlock, "Silverwood");
+        Solid(m.SunLeavesBlock, "Sun Leaves");
     }
+
+    private void Solid(EntMut block, string name) => block.Mutate()
+        .Name(name)
+        .MaxStack(64)
+        .IsBlock(true)
+        .IsSolid(true)
+        .LightOpacity(LightLevel.Max)
+        .IsBuildable(true);
 }

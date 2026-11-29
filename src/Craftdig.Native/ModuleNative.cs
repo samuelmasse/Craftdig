@@ -3,6 +3,8 @@ namespace Craftdig;
 [Module]
 public record class ModuleNative(
     EntMut OverworldDimension,
+    EntMut NetherDimension,
+    EntMut AetherDimension,
 
     EntMut SurvivalGameMode,
     EntMut CreativeGameMode,
@@ -23,4 +25,22 @@ public record class ModuleNative(
     EntMut GrassBlock,
     EntMut DirtBlock,
     EntMut StoneBlock,
-    EntMut GlowstoneBlock) : EntMutList;
+    EntMut GlowstoneBlock,
+
+    EntMut ScoriaFace,
+    EntMut BasaltFace,
+    EntMut EmberstoneFace,
+    EntMut CloudLimestoneFace,
+    EntMut CloudgrassFace,
+    EntMut CloudgrassSideFace,
+    EntMut SilverwoodFace,
+    EntMut SilverwoodEndFace,
+    EntMut SunLeavesFace,
+
+    EntMut ScoriaBlock,
+    EntMut BasaltBlock,
+    EntMut EmberstoneBlock,
+    EntMut CloudLimestoneBlock,
+    EntMut CloudgrassBlock,
+    EntMut SilverwoodBlock,
+    EntMut SunLeavesBlock) : EntMutList;

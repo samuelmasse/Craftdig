@@ -7,6 +7,7 @@ public class PlayerRenderer(
     ModuleFaceAtlas blockAtlas,
     WorldTick tick,
     WorldSky sky,
+    DimensionEnt dimension,
     DimensionSharedVertexBuffer svb,
     DimensionBlockProgram blockProgram,
     DimensionChunks chunks,
@@ -27,7 +28,7 @@ public class PlayerRenderer(
     public void Render(Vec2 canvas)
     {
         float skyStrength = sky.Strength;
-        var skyColor = new Vec3(84, 145, 255) * (0.15f + 0.85f * skyStrength);
+        var skyColor = dimension.HasSkyLight ? new Vec3(84, 145, 255) * (0.15f + 0.85f * skyStrength) : Vec3.Zero;
 
         gl.Viewport((Vec2u)canvas);
         gl.ClearColor(new Vec4(skyColor / 0xFF, 1));

@@ -25,6 +25,7 @@ public class RootLoadNativeState(
                 Enabled = devIdentity != null,
                 Name = devIdentity
             })
+            .With(new AppDevTravel { Enabled = true })
             .With(new AppClientOptions
             {
                 AllowRawTcp = true,

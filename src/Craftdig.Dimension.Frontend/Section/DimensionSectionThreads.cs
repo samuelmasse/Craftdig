@@ -9,9 +9,11 @@ public class DimensionSectionThreads(
     private readonly List<Thread> threads = [];
     private bool stop;
 
-    public void Start()
+    public void Start(int meshPoolCount)
     {
-        int count = Math.Clamp((Environment.ProcessorCount - 2) / 2, 1, 8);
+        int budget = Math.Clamp((Environment.ProcessorCount - 2) / 2, 1, 8);
+        int count = Math.Max(1, budget / meshPoolCount);
+
         for (int i = 0; i < count; i++)
         {
             var t = new Thread(Loop);

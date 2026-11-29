@@ -52,7 +52,11 @@ public class AppStart(
     {
         var module = graph.Scope<ModuleScope>(scope, "Craftdig module")
             .With(new ModuleMods(mods));
-        var returnToMenu = new ModuleReturnToMenu(() => state.Current = module.New<ModuleMenuState>());
+        var returnToMenu = new ModuleReturnToMenu(() =>
+        {
+            state.Current = module.New<ModuleMenuState>();
+            module.Get<ModuleWorldSession>().Unload();
+        });
         module.Add(returnToMenu);
         var menuUnload = module.Get<ModuleMenuUnload>();
         menuUnload.Add(module.Get<ModuleWorldSession>().Unload);

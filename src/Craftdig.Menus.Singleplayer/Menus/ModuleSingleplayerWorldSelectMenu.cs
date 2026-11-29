@@ -16,8 +16,7 @@ public class ModuleSingleplayerWorldSelectMenu(
         bool[] filtered = new bool[worlds.Count];
         WorldEntry? selected = null;
 
-        void Load(WorldPaths paths) => PushMenu(root, singleplayerPrepareWorldAction.Run(paths)
-            .Get<DimensionSingleplayerWorldLoadingMenu>().Create);
+        void Load(WorldPaths paths) => singleplayerPrepareWorldAction.Run(paths);
 
         Node(root, out var topBar)
             .Mutate(s.TopBar);

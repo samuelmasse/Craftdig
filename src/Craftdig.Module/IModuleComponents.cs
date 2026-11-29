@@ -18,11 +18,13 @@ public interface IModuleComponents
 
     // Dimension
     [ComponentToString] bool IsDimension { get; set; }
+    bool IsPlayerStart { get; set; }
+    Ent NextDevDimension { get; set; }
     Vec3d Arrival { get; set; }
     Ent Air { get; set; }
     bool HasSkyLight { get; set; }
     Type TerrainGeneratorType { get; set; }
-    Type BiomeGeneraetorType { get; set; }
+    Type? BiomeGeneratorType { get; set; }
 
     // Block
     [ComponentToString] bool IsBlock { get; set; }

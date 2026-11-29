@@ -2,6 +2,7 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionChunkThreads(
+    ModuleEnts definitions,
     DimensionChunkThreadWorkQueue queue,
     DimensionChunkThreadOutputBag output,
     DimensionChunkThreadWorker worker)
@@ -12,6 +13,7 @@ public class DimensionChunkThreads(
     public void Start()
     {
         int count = Math.Clamp((Environment.ProcessorCount - 1) / 2, 1, 8);
+        count = Math.Max(1, count / definitions.Count(ent => ent.IsDimension));
         for (int i = 0; i < count; i++)
         {
             var t = new Thread(Loop);

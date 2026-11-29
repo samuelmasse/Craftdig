@@ -33,7 +33,7 @@ public class ModuleMultiplayerJoinAction(
             loader =>
             {
                 loader.Get<DimensionLoader>().Run();
-                loader.Get<DimensionFrontendLoader>().Run();
+                loader.Get<DimensionFrontendLoader>().Run(meshPoolCount: 1);
             });
         worldScope.Get<WorldEntArena>().Alloc().Mutate()
             .DimensionScope(dimensionScope)
