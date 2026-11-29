@@ -4,8 +4,7 @@ namespace Craftdig;
 public class DimensionRegionThread(
     DimensionRegionThreadWorkQueue queue,
     DimensionRegionThreadWorker worker,
-    DimensionRegionThreadTimer timer,
-    DimensionRegionThreadFlusherThreads flusherThreads)
+    DimensionRegionThreadTimer timer)
 {
     private Thread? thread;
     private bool stop;
@@ -15,7 +14,6 @@ public class DimensionRegionThread(
         thread = new(Loop);
         thread.Start();
 
-        flusherThreads.Start();
         timer.Start();
     }
 
@@ -29,7 +27,6 @@ public class DimensionRegionThread(
         thread.Join();
 
         timer.Stop();
-        flusherThreads.Stop();
     }
 
     private void Loop()

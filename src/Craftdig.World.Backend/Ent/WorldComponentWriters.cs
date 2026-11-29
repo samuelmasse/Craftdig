@@ -23,7 +23,9 @@ public class WorldComponentWriters(WorldComponentIndices indices, WorldScope sco
     {
         Type? type;
 
-        if (component.ValueType.IsArray)
+        if (component.ValueType == typeof(Ent[]))
+            type = typeof(WorldModuleArrayWriter<>).MakeGenericType(component.NameType);
+        else if (component.ValueType.IsArray)
             type = typeof(WorldComponentArrayWriter<,>).MakeGenericType(component.ValueType.GetElementType()!, component.NameType);
         else
         {

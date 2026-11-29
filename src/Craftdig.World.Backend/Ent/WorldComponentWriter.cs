@@ -141,3 +141,38 @@ public class WorldComponentArrayWriter<T, N>() : WorldComponentWriter where T : 
     public override ComponentPloc? ReadPloc(Ent ent) =>
         ent.Get<ComponentPloc?, WorldComponentArrayWriter<T, N>>();
 }
+
+[World]
+public class WorldModuleArrayWriter<N>(WorldModuleIndices indices) : WorldComponentArrayWriter<Ent, N>
+{
+    public override int Measure(Ent ent) => sizeof(int) * (1 + (ent.Get<Ent[]?, N>()?.Length ?? 0));
+
+    public override void Write(Ent ent, Span<byte> buffer)
+    {
+        var values = ent.Get<Ent[]?, N>();
+        var slots = MemoryMarshal.Cast<byte, int>(buffer);
+        slots[0] = values?.Length ?? -1;
+        if (values == null)
+            return;
+        for (int i = 0; i < values.Length; i++)
+            slots[i + 1] = values[i] == default ? 0 : indices[values[i]];
+    }
+
+    public override void Read(EntMutIdx ent, ReadOnlySpan<byte> buffer)
+    {
+        var slots = MemoryMarshal.Cast<byte, int>(buffer);
+        int count = slots[0];
+        if (count == -1)
+        {
+            ent.Set<Ent[]?, N>(null);
+            return;
+        }
+        if (count < 0 || buffer.Length != sizeof(int) * (1L + count))
+            throw new InvalidDataException("Expected an inventory array of saved module indices.");
+        var values = new Ent[count];
+        for (int i = 0; i < count; i++)
+            if (slots[i + 1] != 0)
+                values[i] = indices[slots[i + 1]];
+        ent.Set<Ent[]?, N>(values);
+    }
+}

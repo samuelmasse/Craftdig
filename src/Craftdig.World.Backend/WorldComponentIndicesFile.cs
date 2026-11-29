@@ -36,6 +36,7 @@ public class WorldComponentIndicesFile
 
         val = lines.Count;
         lines.Add(name);
+        names.Add(name, val);
 
         if (File.Exists(file))
             File.AppendAllLines(file, [name]);

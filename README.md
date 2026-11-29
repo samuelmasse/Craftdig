@@ -2,6 +2,9 @@
 
 Craftdig is a C# Minecraft clone
 
+Inventory slots now save module indices. Player records containing inventory arrays from the previous runtime-handle
+format require conversion before loading.
+
 ## Repository solution
 
 From this checkout, generate the gitignored solution from projects and evaluated

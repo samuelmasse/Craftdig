@@ -2,7 +2,6 @@ namespace Craftdig;
 
 [World]
 public class WorldEntRegionThread(
-    WorldEntRegionFlusherThreads flusherThreads,
     WorldEntRegionFileHandles fileHandles,
     WorldEntPersister entPersister)
 {
@@ -12,7 +11,6 @@ public class WorldEntRegionThread(
     public void Start()
     {
         timer = new((x) => Tick(), null, 0, 500);
-        flusherThreads.Start();
     }
 
     public void Stop()
@@ -24,7 +22,6 @@ public class WorldEntRegionThread(
 
             entPersister.Drain();
             fileHandles.Drain();
-            flusherThreads.Stop();
         }
     }
 

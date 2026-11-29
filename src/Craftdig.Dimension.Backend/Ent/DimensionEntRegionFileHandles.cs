@@ -1,4 +1,4 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionEntRegionFileHandles(DimensionEntRegionFlusherBag flusherQueue) : WorldEntRegionFileHandles(flusherQueue);
+public class DimensionEntRegionFileHandles : WorldEntRegionFileHandles;

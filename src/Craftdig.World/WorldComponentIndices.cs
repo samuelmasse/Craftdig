@@ -13,6 +13,9 @@ public class WorldComponentIndicesMut
 
     public void Add(EntComponent component, int index)
     {
+        if (dict.TryGetValue(component, out int existing) && existing == index)
+            return;
+
         dict.Add(component, index);
         rdict.Add(index, component);
     }
