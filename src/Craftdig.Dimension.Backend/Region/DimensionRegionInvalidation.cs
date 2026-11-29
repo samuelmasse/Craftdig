@@ -53,6 +53,6 @@ public class DimensionRegionInvalidation(
         if (!blocksRaw.TryGetChunkBlocks(sloc.Xy, out var blocks))
             return;
 
-        regionThreadWorkQueue.Enqeue(new(sloc, RegionThreadInputType.WriteSection, blocks, sloc.Z));
+        regionThreadWorkQueue.WriteSection(sloc, blocks);
     }
 }

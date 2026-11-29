@@ -3,24 +3,27 @@ namespace Craftdig;
 [Dimension]
 public class DimensionRegionThreadWorker(
     DimensionRegionThreadStates states,
+    DimensionRegionCheckpoints checkpoints,
     DimensionRegionWriter writer,
     DimensionRegionThreadChunkReader reader,
-    DimensionRegionThreadFileHandles handles,
     DimensionRegionThreadOutputBag output)
 {
+    public void Flush()
+    {
+        checkpoints.Commit();
+        states.Drain();
+    }
+
     public void Work(RegionThreadInput input)
     {
         if (input.Type == RegionThreadInputType.Flush)
-        {
-            handles.Flush();
-            states.Drain();
-        }
+            Flush();
         else if (input.Type == RegionThreadInputType.WriteSection)
-            writer.Write(input.Blocks, input.SectionZ, input.Sloc);
+            writer.Write(input.Section, input.Sloc);
         else if (input.Type == RegionThreadInputType.ReadChunk)
         {
-            bool noop = reader.TryRead(input.Blocks, input.Sloc.Xy);
-            output.Add(new(input, noop));
+            uint missing = reader.Read(input.Blocks, input.Sloc.Xy);
+            output.Add(new(input, missing));
         }
         else if (input.Type == RegionThreadInputType.DisposeChunk)
             input.Blocks.Fill(default);

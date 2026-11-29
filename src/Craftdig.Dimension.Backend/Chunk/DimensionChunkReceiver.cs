@@ -31,15 +31,14 @@ public class DimensionChunkReceiver(
     {
         var cloc = output.Cloc;
 
-        if (!output.Noop)
+        if (output.MissingSections != 0)
         {
             for (int sz = 0; sz < SectionHeight; sz++)
             {
-                regionThreadWorkQueue.Enqeue(
-                    new(new(cloc, sz),
-                    RegionThreadInputType.WriteSection,
-                    output.Blocks,
-                    sz));
+                if ((output.MissingSections & (1u << sz)) == 0)
+                    continue;
+
+                regionThreadWorkQueue.WriteSection(new(cloc, sz), output.Blocks);
             }
         }
 

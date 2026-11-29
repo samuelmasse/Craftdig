@@ -9,6 +9,6 @@ public class DimensionChunkLoader(
     public void Load(Vec2i cloc)
     {
         chunkPending.Add(cloc);
-        regionThreadWorkQueue.Enqeue(new(new(cloc, 0), RegionThreadInputType.ReadChunk, new(blocksAllocator), default));
+        regionThreadWorkQueue.Enqueue(new(new(cloc, 0), RegionThreadInputType.ReadChunk, new(blocksAllocator), default));
     }
 }

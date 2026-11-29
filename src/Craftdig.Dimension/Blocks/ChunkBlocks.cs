@@ -65,6 +65,13 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
         }
     }
 
+    public void TakeSection(int sz, ChunkBlocks source)
+    {
+        Fill(sz, default);
+        sections[sz] = source.sections[sz];
+        source.sections[sz] = default;
+    }
+
     public bool Pack(int sz)
     {
         ref var section = ref sections[sz];

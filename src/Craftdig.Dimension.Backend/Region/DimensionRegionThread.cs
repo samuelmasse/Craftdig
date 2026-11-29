@@ -4,7 +4,8 @@ namespace Craftdig;
 public class DimensionRegionThread(
     DimensionRegionThreadWorkQueue queue,
     DimensionRegionThreadWorker worker,
-    DimensionRegionThreadTimer timer)
+    DimensionRegionThreadTimer timer,
+    DimensionRegionThreadFileHandles fileHandles)
 {
     private Thread? thread;
     private bool stop;
@@ -22,11 +23,12 @@ public class DimensionRegionThread(
         if (thread == null)
             return;
 
+        timer.Stop();
         stop = true;
         queue.Release(ushort.MaxValue);
         thread.Join();
-
-        timer.Stop();
+        worker.Flush();
+        fileHandles.Drain();
     }
 
     private void Loop()

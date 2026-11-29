@@ -1,9 +1,7 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionRegionThreadTimer(
-    DimensionRegionThreadWorkQueue queue,
-    DimensionRegionThreadFileHandles fileHandles)
+public class DimensionRegionThreadTimer(DimensionRegionThreadWorkQueue queue)
 {
     private Timer? timer;
 
@@ -17,12 +15,11 @@ public class DimensionRegionThreadTimer(
         if (timer == null)
             return;
 
-        timer.Dispose();
-        fileHandles.Drain();
+        timer.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
     private void Tick()
     {
-        queue.Enqeue(new(default, RegionThreadInputType.Flush, default!, default));
+        queue.Enqueue(new(default, RegionThreadInputType.Flush, default!, default));
     }
 }

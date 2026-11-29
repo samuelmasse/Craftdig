@@ -14,6 +14,6 @@ public class DimensionChunkBackendUnloader(
             regionInvalidation.Drain(new(cloc, sz));
 
         if (blocksRaw.TryGetChunkBlocks(cloc, out var blocks))
-            regionThreadWorkQueue.Enqeue(new(new(cloc, 0), RegionThreadInputType.DisposeChunk, blocks, 0));
+            regionThreadWorkQueue.Enqueue(new(new(cloc, 0), RegionThreadInputType.DisposeChunk, blocks, default));
     }
 }

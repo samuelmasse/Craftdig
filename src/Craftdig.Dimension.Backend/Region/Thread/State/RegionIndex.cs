@@ -6,7 +6,7 @@ public class RegionIndex
 
     public Span<byte> Bytes => MemoryMarshal.AsBytes(allocs.AsSpan());
 
-    public ReadOnlySpan<RegionIndexEntry> Span => allocs;
+    public Span<RegionIndexEntry> Entries => allocs;
 
     public ref RegionIndexEntry this[Vec3i offset] => ref allocs[Index(offset)];
 

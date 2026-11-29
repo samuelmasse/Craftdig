@@ -11,13 +11,13 @@ public class RegionFreeMap
             free[i].Holes = [];
     }
 
-    public void Take(int bucket, int offset)
+    public bool TryTake(int bucket, int offset)
     {
         ref var b = ref free[bucket];
         while (b.Next <= offset)
             b.Holes.Add(b.Next++);
 
-        b.Holes.Remove(offset);
+        return b.Holes.Remove(offset);
     }
 
     public void Free(int bucket, int offset)

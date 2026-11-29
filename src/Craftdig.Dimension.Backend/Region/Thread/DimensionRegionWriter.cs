@@ -5,48 +5,33 @@ public class DimensionRegionWriter(
     WorldModuleIndices moduleIndices,
     DimensionRegionThreadFileHandles regionFileHandles,
     DimensionRegionThreadStates regionStates,
+    DimensionRegionCheckpoints checkpoints,
     DimensionRegionThreadBuckets regionBuckets)
 {
     private readonly RegionBlockEntry[] buffer = new RegionBlockEntry[SectionVolume];
-    private readonly byte[] compressed = new byte[SectionVolume * RegionBlockEntry.Size];
-    private readonly byte[] zeroes = new byte[SectionVolume * RegionBlockEntry.Size];
+    private readonly byte[] compressed = new byte[BrotliEncoder.GetMaxCompressedLength(SectionVolume * RegionBlockEntry.Size)];
     private int bytes;
 
-    public void Write(ChunkBlocks blocks, int sz, Vec3i sloc)
+    public void Write(RegionSectionSnapshot section, Vec3i sloc)
     {
         var state = regionStates[sloc.Xy.ToRloc()];
         var offset = sloc - state.Origin;
         ref var alloc = ref state.Index[offset];
 
-        if (blocks.TryGetUniform(sz, out var uniform))
-            EncodeIntoBuffer(uniform);
-        else EncodeIntoBuffer(blocks.Slice(sz));
-
-        if (alloc.Bucket != 0)
+        if (section.Blocks is { } blocks)
         {
-            RandomAccess.Write(regionFileHandles[state.Files.Buckets[alloc.Bucket]],
-                zeroes.AsSpan()[..alloc.Count],
-                alloc.Offset * regionBuckets.Sizes[alloc.Bucket]);
+            EncodeIntoBuffer(blocks.AsSpan(0, SectionVolume));
+            ArrayPool<Ent>.Shared.Return(blocks);
         }
+        else EncodeIntoBuffer(section.Uniform);
 
-        if (regionBuckets.Sizes[alloc.Bucket] <= bytes)
-        {
-            if (alloc.Bucket != 0)
-                state.FreeMap.Free(alloc.Bucket, alloc.Offset);
+        byte bucket = (byte)regionBuckets.BestFit(bytes);
+        checkpoints.RecordWrite(state, state.Index.Index(offset), alloc, bucket);
+        int slot = state.FreeMap.Alloc(bucket);
+        var handle = regionFileHandles[state.Files.Buckets[bucket]];
+        RandomAccess.Write(handle, compressed.AsSpan(0, bytes), (long)slot * regionBuckets.Sizes[bucket]);
 
-            alloc.Bucket = (byte)regionBuckets.BestFit(bytes);
-            alloc.Offset = (ushort)state.FreeMap.Alloc(alloc.Bucket);
-        }
-
-        alloc.Count = (ushort)bytes;
-
-        var findex = regionFileHandles[state.Files.Index];
-        RandomAccess.Write(findex, MemoryMarshal.AsBytes(state.Index.Span.Slice(state.Index.Index(offset), 1)),
-            state.Index.Index(offset) * RegionIndexEntry.Size);
-
-        var bucket = regionFileHandles[state.Files.Buckets[alloc.Bucket]];
-        RandomAccess.Write(bucket, compressed.AsSpan()[..bytes],
-            alloc.Offset * regionBuckets.Sizes[alloc.Bucket]);
+        alloc = new() { Bucket = bucket, Offset = (ushort)slot, Count = (ushort)bytes };
     }
 
     private void EncodeIntoBuffer(Ent uniform)

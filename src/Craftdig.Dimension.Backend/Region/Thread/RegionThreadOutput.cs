@@ -1,3 +1,3 @@
 namespace Craftdig;
 
-public record struct RegionThreadOutput(RegionThreadInput Input, bool Noop);
+public record struct RegionThreadOutput(RegionThreadInput Input, uint MissingSections);

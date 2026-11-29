@@ -8,7 +8,21 @@ public class DimensionRegionThreadWorkQueue
 
     public int Count => q.Count;
 
-    public void Enqeue(RegionThreadInput input)
+    public void WriteSection(Vec3i sloc, ChunkBlocks blocks)
+    {
+        var section = blocks.ReadSection(sloc.Z, out var uniform);
+        Ent[]? copy = null;
+
+        if (!section.IsEmpty)
+        {
+            copy = ArrayPool<Ent>.Shared.Rent(SectionVolume);
+            section.CopyTo(copy);
+        }
+
+        Enqueue(new(sloc, RegionThreadInputType.WriteSection, default!, new(uniform, copy)));
+    }
+
+    public void Enqueue(RegionThreadInput input)
     {
         q.Enqueue(input);
         semaphore.Release();

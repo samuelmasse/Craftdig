@@ -2,6 +2,7 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionRegionThreadStates(
+    Log log,
     DimensionPaths paths,
     DimensionRegionThreadBuckets buckets,
     DimensionRegionThreadFileHandles fileHandles)
@@ -43,7 +44,6 @@ public class DimensionRegionThreadStates(
         foreach (var rloc in remove)
         {
             var state = dict[rloc];
-            flush.Add(state.Files.Index);
             foreach (var item in state.Files.Buckets)
                 flush.Add(item);
 
@@ -63,19 +63,36 @@ public class DimensionRegionThreadStates(
     private RegionState New(Vec2i rloc)
     {
         var state = new RegionState(paths.Regions, rloc, buckets.Count);
-        var handle = fileHandles[state.Files.Index];
-
-        if (RandomAccess.GetLength(handle) != 0)
+        if (!File.Exists(state.Files.Index))
         {
-            RandomAccess.Read(handle, state.Index.Bytes, 0);
+            string directory = Path.GetDirectoryName(state.Files.Index)!;
+            if (Directory.Exists(directory) && Directory.EnumerateFiles(directory, "Bucket*.crhb").Any())
+                log.Warn("Missing region index {0}: regenerating terrain as chunks load", state.Files.Index);
 
-            foreach (var alloc in state.Index.Span)
-            {
-                if (alloc.Bucket != 0)
-                    state.FreeMap.Take(alloc.Bucket, alloc.Offset);
-            }
+            return state;
         }
-        else RandomAccess.Write(handle, state.Index.Bytes, 0);
+
+        using var stream = File.OpenRead(state.Files.Index);
+        var bytes = state.Index.Bytes;
+        int length = stream.ReadAtLeast(bytes, bytes.Length, false);
+
+        if (stream.Length != bytes.Length || length != bytes.Length)
+        {
+            log.Warn("Keeping complete entries in {0}: index length {1}, expected {2}", state.Files.Index, stream.Length, bytes.Length);
+            bytes[(length - length % RegionIndexEntry.Size)..].Clear();
+        }
+
+        for (int i = 0; i < state.Index.Entries.Length; i++)
+        {
+            ref var entry = ref state.Index.Entries[i];
+
+            if (entry.Bucket == 0 || entry.Bucket >= buckets.Count)
+                continue;
+
+            bool validLength = entry.Count > 0 && entry.Count <= buckets.Sizes[entry.Bucket];
+            if (!validLength || !state.FreeMap.TryTake(entry.Bucket, entry.Offset))
+                entry.Bucket = byte.MaxValue;
+        }
 
         return state;
     }

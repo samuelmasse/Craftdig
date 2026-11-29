@@ -3,43 +3,65 @@ namespace Craftdig;
 [Dimension]
 public class DimensionRegionThreadReader(
     WorldModuleIndices moduleIndices,
-    DimensionRegionThreadFileHandles fileHandles,
-    DimensionRegionThreadStates states,
+    DimensionRegionThreadFileHandles handles,
     DimensionRegionThreadBuckets buckets)
 {
     private readonly RegionBlockEntry[] buffer = new RegionBlockEntry[SectionVolume];
-    private readonly byte[] compressed = new byte[SectionVolume * RegionBlockEntry.Size];
+    private readonly byte[] compressed = new byte[BrotliEncoder.GetMaxCompressedLength(SectionVolume * RegionBlockEntry.Size)];
 
-    public void Read(ChunkBlocks blocks, int sz, Vec3i sloc)
+    public string? Read(RegionState state, RegionIndexEntry entry, ChunkBlocks blocks, int sz)
     {
-        var state = states[sloc.Xy.ToRloc()];
-        var alloc = state.Index[sloc - state.Origin];
+        if (entry.Bucket == 0)
+            return "missing section index";
+        if (entry.Bucket >= buckets.Count)
+            return "invalid or overlapping section allocation";
 
-        RandomAccess.Read(fileHandles[state.Files.Buckets[alloc.Bucket]],
-            compressed.AsSpan()[..alloc.Count],
-            alloc.Offset * buckets.Sizes[alloc.Bucket]);
+        int slotSize = buckets.Sizes[entry.Bucket];
+        if (entry.Count == 0 || entry.Count > slotSize || entry.Count > compressed.Length)
+            return "invalid compressed length";
 
-        BrotliDecoder.TryDecompress(
-            compressed.AsSpan()[..alloc.Count],
-            MemoryMarshal.AsBytes(buffer.AsSpan()),
-            out var bytes);
+        var handle = handles[state.Files.Buckets[entry.Bucket]];
+        var source = compressed.AsSpan(0, entry.Count);
+        if (RandomAccess.Read(handle, source, (long)entry.Offset * slotSize) != source.Length)
+            return "bucket ends before the indexed payload";
 
-        int count = bytes / RegionBlockEntry.Size;
-        var entries = buffer.AsSpan()[..count];
-        int cur = 0;
+        using var decoder = new BrotliDecoder();
+        var status = decoder.Decompress(source, MemoryMarshal.AsBytes(buffer.AsSpan()), out int consumed, out int bytes);
+        if (status != OperationStatus.Done || consumed != source.Length || bytes % RegionBlockEntry.Size != 0)
+            return "invalid compressed section";
 
-        if (entries.Length == 1 && entries[0].Count == SectionVolume)
+        var runs = buffer.AsSpan(0, bytes / RegionBlockEntry.Size);
+        int remaining = SectionVolume;
+        foreach (var run in runs)
         {
-            blocks.Fill(sz, moduleIndices[entries[0].Value]);
+            if (run.Count <= 0 || run.Count > remaining)
+                return "invalid block run length";
+            if (!moduleIndices.Contains(run.Value) || !moduleIndices[run.Value].IsBlock)
+                return "unknown block ID";
+
+            remaining -= run.Count;
+        }
+
+        if (remaining != 0)
+            return "incomplete block runs";
+
+        Decode(blocks, sz, runs);
+        return null;
+    }
+
+    private void Decode(ChunkBlocks blocks, int sz, ReadOnlySpan<RegionBlockEntry> runs)
+    {
+        if (runs.Length == 1)
+        {
+            blocks.Fill(sz, moduleIndices[runs[0].Value]);
             return;
         }
 
-        foreach (var entry in entries)
+        var section = blocks.Slice(sz);
+        foreach (var run in runs)
         {
-            var block = moduleIndices[entry.Value];
-
-            for (int i = 0; i < entry.Count; i++)
-                blocks.Slice(sz)[cur++] = block;
+            section[..run.Count].Fill(moduleIndices[run.Value]);
+            section = section[run.Count..];
         }
     }
 }
