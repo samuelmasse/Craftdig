@@ -51,16 +51,18 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
         }
     }
 
-    public void Unload(Action<DimensionScope, DimensionLoaderScope> beforeUnload)
+    public void Unload(Action<DimensionLoaderScope> beforeUnload)
     {
         foreach (var scope in Loaded)
+        {
             graph.End(scope, ending =>
             {
                 var loader = ending.Scope<DimensionLoaderScope>();
-                beforeUnload(ending, loader);
+                beforeUnload(loader);
                 loader.Get<DimensionBackendUnloader>().Run();
                 loader.Get<DimensionUnloader>().Run();
             });
+        }
         scopes.Clear();
     }
 }

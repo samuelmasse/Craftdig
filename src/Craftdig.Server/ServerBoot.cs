@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Server]
-public class ServerBoot(Log log, WorldScope worldScope, ServerScope serverScope)
+public class ServerBoot(Log log, WorldScope worldScope, ServerScope serverScope, ServerApplyGlobalSettingsAction settings)
 {
     public void Run(string[] args)
     {
@@ -26,5 +26,6 @@ public class ServerBoot(Log log, WorldScope worldScope, ServerScope serverScope)
 
         serverScope.Add(config);
         worldScope.Add(new WorldPaths(Path.Join(config.RootPath, "World")));
+        settings.Run();
     }
 }

@@ -1,14 +1,21 @@
 namespace Craftdig;
 
 [Server]
-public class ServerLoadDimensionsAction(WorldScope worldScope, WorldDimensions dimensions)
+public class ServerLoadDimensionsAction(
+    InjectorScopeGraph graph,
+    WorldScope worldScope,
+    WorldDimensions dimensions,
+    ServerLoadOrCreateMetaAction loadOrCreateMeta)
 {
     public void Run()
     {
-        worldScope.Scope<WorldLoaderScope>()
-            .Run(x => x.Get<WorldLoader>().Run())
-            .Run(x => x.Get<WorldServerLoader>().Run())
-            .Run(x => x.Get<WorldBackendLoader>().Run());
+        loadOrCreateMeta.Run();
+        graph.Run<WorldLoaderScope>(worldScope, "World load", loader =>
+        {
+            loader.Get<WorldLoader>().Run();
+            loader.Get<WorldServerLoader>().Run();
+            loader.Get<WorldBackendLoader>().Run();
+        });
         dimensions.Load((_, loader) => loader.Get<DimensionServerLoader>().Run());
     }
 }

@@ -17,4 +17,3 @@ app.Get<AppServerStart>().Run(
         "--PublicServer", "true",
         "--PublicServerContexts:0", "127.0.0.1:36676"
     ]);
-graph.End(app);

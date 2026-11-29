@@ -9,6 +9,5 @@ host.Root.Add(files);
 var app = graph.Scope<AppScope>(host.Root).With(new AppFiles(files, []));
 var mods = host.Root.Get<RootModFinder>().Find();
 app.Get<AppServerStart>().Run(mods, new ServerDefaults(), args);
-graph.End(app);
 
 return 0;
