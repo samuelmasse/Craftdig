@@ -42,4 +42,6 @@ public enum Commands : ushort
     PlayerIdentity = 30017,
     PresenceRoundChunk = 30018,
     PresenceProofBatch = 30019,
+    PlayerJoined = 30020,
+    PlayerLeft = 30021,
 }

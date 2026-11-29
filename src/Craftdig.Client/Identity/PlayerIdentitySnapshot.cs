@@ -5,4 +5,5 @@ public sealed record PlayerIdentitySnapshot(
     string? Username,
     PlayerIdentityStatus Status,
     bool EntPresent,
-    string? DevelopmentName = null);
+    string? DevelopmentName = null,
+    bool IsOnline = false);

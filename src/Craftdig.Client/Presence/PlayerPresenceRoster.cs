@@ -72,36 +72,39 @@ internal sealed class PlayerPresenceRoster(WorldIdentitySession identitySession,
     {
         var utcNow = DateTimeOffset.UtcNow;
         var published = new Dictionary<Guid, PlayerIdentitySnapshot>();
-        foreach (Guid playerId in CollectRosterIds(ledger))
+        var online = identityCache.OnlinePlayers;
+        var ids = new HashSet<Guid>(online.Keys);
+        ids.UnionWith(ledger.PlayersWithTickets);
+        ids.UnionWith(identityCache.CaptureEnts());
+        ids.UnionWith(invalidPlayers);
+        ids.UnionWith(verifiedPlayers.Keys);
+
+        foreach (Guid playerId in ids)
         {
-            if (Describe(playerId, monotonicNow, utcNow, ledger, rounds) is { } snapshot)
+            bool isOnline = online.TryGetValue(playerId, out var developmentName);
+
+            if (Describe(playerId, isOnline, developmentName, monotonicNow, utcNow, ledger, rounds) is { } snapshot)
                 published[playerId] = snapshot;
         }
 
         return published;
     }
 
-    private HashSet<Guid> CollectRosterIds(PlayerIdentityLedger ledger)
-    {
-        var ids = new HashSet<Guid>(ledger.PlayersWithTickets);
-        ids.UnionWith(identityCache.CaptureEnts());
-        ids.UnionWith(invalidPlayers);
-        ids.UnionWith(verifiedPlayers.Keys);
-        return ids;
-    }
-
     private PlayerIdentitySnapshot? Describe(
         Guid playerId,
+        bool isOnline,
+        string? developmentName,
         long monotonicNow,
         DateTimeOffset utcNow,
         PlayerIdentityLedger ledger,
         PlayerPresenceRounds rounds)
     {
-        bool entPresent = identityCache.TryGetPlayerEnt(playerId, out var developmentName);
+        bool entPresent = identityCache.IsEntPresent(playerId);
         long? lastActivity = lastIdentityActivity.TryGetValue(playerId, out long activity)
             ? activity
             : null;
-        if (!ShouldRetainRosterEntry(entPresent, lastActivity, monotonicNow))
+
+        if (!isOnline && !ShouldRetainRosterEntry(entPresent, lastActivity, monotonicNow))
             return null;
 
         var currentTicket = ledger.CurrentTicket(playerId);
@@ -112,7 +115,7 @@ internal sealed class PlayerPresenceRoster(WorldIdentitySession identitySession,
         {
             HasVerifiableTransport = identitySession.ServerContext != null,
             IdentityExpected = identitySession.IdentityEnabled && developmentName == null,
-            EntPresent = entPresent,
+            PlayerKnown = entPresent || isOnline,
             Invalid = invalidPlayers.Contains(playerId) || verifiedRound?.Invalid == true,
             ProofSeen = proofSeenPlayers.Contains(playerId),
             VerifiedRoundUsable = verifiedRound?.Usable == true,
@@ -125,6 +128,6 @@ internal sealed class PlayerPresenceRoster(WorldIdentitySession identitySession,
 
         var displayTicket = status == PlayerIdentityStatus.Verified ? verifiedTicket : currentTicket;
         return new(playerId, displayTicket?.Username, status, entPresent,
-            status == PlayerIdentityStatus.Unverified ? developmentName : null);
+            status == PlayerIdentityStatus.Unverified ? developmentName : null, isOnline);
     }
 }

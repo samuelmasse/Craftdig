@@ -21,7 +21,7 @@ public sealed class PlayerIdentityStatusPolicyTest
         Assert.AreEqual(PlayerIdentityStatus.Unverified, Evaluate(
             true, false, 10, null, utcNow, null, false, false, null, identityExpected: false));
         Assert.AreEqual(PlayerIdentityStatus.Unverified, Evaluate(
-            true, false, 10, null, utcNow, null, false, false, null, entPresent: false));
+            true, false, 10, null, utcNow, null, false, false, null, playerKnown: false));
     }
 
     private static PlayerIdentityStatus Evaluate(
@@ -35,12 +35,12 @@ public sealed class PlayerIdentityStatusPolicyTest
         bool proofSeen,
         DateTimeOffset? currentExpiry,
         bool identityExpected = true,
-        bool entPresent = true) =>
+        bool playerKnown = true) =>
         PlayerIdentityStatusPolicy.Evaluate(new()
         {
             HasVerifiableTransport = transport,
             IdentityExpected = identityExpected,
-            EntPresent = entPresent,
+            PlayerKnown = playerKnown,
             Invalid = invalid,
             ProofSeen = proofSeen,
             VerifiedRoundUsable = usable,

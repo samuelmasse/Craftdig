@@ -6,6 +6,7 @@ public class WorldSocketLoop(
     WorldNetLoop loop,
     WorldSocket socket,
     WorldIndicesUpdateReceiver indices,
+    WorldIdentityCache identityCache,
     WorldPingReceiver pingReceiver,
     WorldPongReceiver pongReceiver)
 {
@@ -23,6 +24,8 @@ public class WorldSocketLoop(
 
     public void Start()
     {
+        loop.Register<PlayerJoinedCommand, byte>(identityCache.PlayerJoined);
+        loop.Register<PlayerLeftCommand, byte>(identityCache.PlayerLeft);
         loop.RegisterRaw<PingCommand>(pingReceiver.Receive);
         loop.Register<PongCommand>(pongReceiver.Receive);
         loop.Register<WorldIndicesUpdateCommand, byte>(indices.Receive);

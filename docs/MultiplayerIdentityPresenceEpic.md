@@ -291,7 +291,9 @@ On initial auth, the server installs the ticket/session after strict validation.
 | 30018 | `PresenceRoundChunkCommand` | Server to client | Deliver the complete flat challenge round in bounded chunks. |
 | 30019 | `PresenceProofBatchCommand` | Server to client | Stream zero or more proof records for a round as they become available. |
 
-There is deliberately no leave command, roster-complete command, verification-result command, or server-signed roster command.
+The server sends `PlayerJoinedCommand` (30020) for each current player when a client joins, then sends joins and
+`PlayerLeftCommand` (30021) as membership changes. Both carry the player ID. A join also carries the development
+name for a no-auth player. These messages control Tab membership. Only local ticket and proof validation can verify an identity.
 
 ### `PlayerIdentityCommand`
 
@@ -611,7 +613,7 @@ The same `playerId` cannot identify two simultaneously visible player incarnatio
 
 ### Player list
 
-- Add a multiplayer player list backed by `verifiedPlayersById`, independent of streamed terrain chunks.
+- Show every connected player across all dimensions and distances. Resolve identity status locally by player ID.
 - Reconcile the existing Tab binding that currently opens creative inventory. Multiplayer composition should override/remap it without breaking singleplayer/creative behavior.
 - Use `playerId` to disambiguate duplicate display names, for example a short suffix.
 - If ping is shown, label it `server-reported`; it is not Identity-verified and remains outside the presence signature.

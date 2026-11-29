@@ -66,11 +66,10 @@ public class PlayerMultiplayerRosterMenu(
                             NodesRemove(list, row);
 
                         rosterRows.Clear();
-                        var ordered = new (PlayerIdentitySnapshot Snapshot, string Name)[players.Count];
-                        int index = 0;
-
-                        foreach (var snapshot in players.Values)
-                            ordered[index++] = (snapshot, presentation.DisplayName(snapshot));
+                        var ordered = players.Values
+                            .Where(snapshot => snapshot.IsOnline)
+                            .Select(snapshot => (Snapshot: snapshot, Name: presentation.DisplayName(snapshot)))
+                            .ToArray();
 
                         Array.Sort(ordered, (left, right) =>
                         {
@@ -78,7 +77,7 @@ public class PlayerMultiplayerRosterMenu(
                             return byName != 0 ? byName : left.Snapshot.PlayerId.CompareTo(right.Snapshot.PlayerId);
                         });
 
-                        SetText(title, presentation.RosterTitle(players.Count), s.FontSize);
+                        SetText(title, presentation.RosterTitle(ordered.Length), s.FontSize);
 
                         foreach (var (snapshot, name) in ordered)
                         {

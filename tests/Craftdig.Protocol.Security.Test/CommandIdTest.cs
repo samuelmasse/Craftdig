@@ -46,6 +46,8 @@ public sealed class CommandIdTest
             (nameof(Commands.PlayerIdentity), 30017),
             (nameof(Commands.PresenceRoundChunk), 30018),
             (nameof(Commands.PresenceProofBatch), 30019),
+            (nameof(Commands.PlayerJoined), 30020),
+            (nameof(Commands.PlayerLeft), 30021),
         ];
 
         var actual = Enum.GetValues<Commands>();

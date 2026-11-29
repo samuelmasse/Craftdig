@@ -15,7 +15,7 @@ internal static class PlayerIdentityStatusPolicy
             return PlayerIdentityStatus.Verified;
         if (evidence.VerifiedDeadline != null || evidence.ProofSeen || evidence.CurrentTicketExpiresAt <= evidence.UtcNow)
             return PlayerIdentityStatus.Stale;
-        return evidence.CurrentTicketExpiresAt != null || (evidence.IdentityExpected && evidence.EntPresent)
+        return evidence.CurrentTicketExpiresAt != null || (evidence.IdentityExpected && evidence.PlayerKnown)
             ? PlayerIdentityStatus.Pending
             : PlayerIdentityStatus.Unverified;
     }

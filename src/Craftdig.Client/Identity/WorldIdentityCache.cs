@@ -1,33 +1,53 @@
+using System.Collections.Immutable;
+
 namespace Craftdig;
 
 [World]
 public class WorldIdentityCache
 {
     private readonly Lock entGate = new();
-    private readonly Dictionary<Guid, string?> playerEnts = [];
+    private readonly HashSet<Guid> playerEnts = [];
+    private ImmutableDictionary<Guid, string?> onlinePlayers = ImmutableDictionary<Guid, string?>.Empty;
     private IReadOnlyDictionary<Guid, PlayerIdentitySnapshot> players =
         FrozenDictionary<Guid, PlayerIdentitySnapshot>.Empty;
     private int playerListOpen;
 
     public IReadOnlyDictionary<Guid, PlayerIdentitySnapshot> Players => Volatile.Read(ref players);
+    internal IReadOnlyDictionary<Guid, string?> OnlinePlayers => Volatile.Read(ref onlinePlayers);
     public bool IsPlayerListOpen => Volatile.Read(ref playerListOpen) != 0;
 
     public bool TryGet(Guid playerId, [NotNullWhen(true)] out PlayerIdentitySnapshot? snapshot) =>
         Players.TryGetValue(playerId, out snapshot);
 
-    public void ObservePlayerEnt(Guid playerId, ReadOnlySpan<byte> developmentName = default)
+    // Membership messages run on the ordered connection loop. The verifier reads one snapshot per publication.
+    internal void PlayerJoined(PlayerJoinedCommand command, ReadOnlySpan<byte> name)
+    {
+        var id = command.PlayerId;
+        var developmentName = DevelopmentPlayerName.Decode(name);
+
+        if (id == Guid.Empty || (!name.IsEmpty && developmentName == null))
+            throw new InvalidDataException("Invalid roster member.");
+
+        if (onlinePlayers.Count >= ProtocolLimits.MaxPresencePlayers || onlinePlayers.ContainsKey(id))
+            throw new InvalidDataException("Duplicate roster member or roster limit exceeded.");
+
+        Volatile.Write(ref onlinePlayers, onlinePlayers.Add(id, developmentName));
+    }
+
+    internal void PlayerLeft(PlayerLeftCommand command, ReadOnlySpan<byte> payload)
+    {
+        if (command.PlayerId == Guid.Empty || !payload.IsEmpty)
+            throw new InvalidDataException("Invalid roster departure.");
+
+        Volatile.Write(ref onlinePlayers, onlinePlayers.Remove(command.PlayerId));
+    }
+
+    public void ObservePlayerEnt(Guid playerId)
     {
         lock (entGate)
         {
-            if (playerEnts.TryGetValue(playerId, out var previousName))
-            {
-                if (Ascii.Equals(developmentName, previousName.AsSpan()))
-                    return;
-            }
-            else if (playerEnts.Count >= ProtocolLimits.MaxPresencePlayers)
-                return;
-
-            playerEnts[playerId] = DevelopmentPlayerName.Decode(developmentName);
+            if (playerEnts.Count < ProtocolLimits.MaxPresencePlayers)
+                playerEnts.Add(playerId);
         }
     }
 
@@ -37,18 +57,16 @@ public class WorldIdentityCache
             playerEnts.Remove(playerId);
     }
 
-    public bool IsEntPresent(Guid playerId) => TryGetPlayerEnt(playerId, out _);
-
-    public bool TryGetPlayerEnt(Guid playerId, out string? developmentName)
+    public bool IsEntPresent(Guid playerId)
     {
         lock (entGate)
-            return playerEnts.TryGetValue(playerId, out developmentName);
+            return playerEnts.Contains(playerId);
     }
 
     public Guid[] CaptureEnts()
     {
         lock (entGate)
-            return [.. playerEnts.Keys];
+            return [.. playerEnts];
     }
 
     public void SetPlayerListOpen(bool open) => Volatile.Write(ref playerListOpen, open ? 1 : 0);

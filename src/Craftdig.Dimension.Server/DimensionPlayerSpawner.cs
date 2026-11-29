@@ -121,10 +121,6 @@ public class DimensionPlayerSpawner(
         if (player.LookAt == default)
             player.LookAt = (0, -1, 0);
 
-        if (ns.SocketDevelopmentName is { } developmentName)
-            player.DevelopmentName = developmentName;
-        else player.Unset<byte[]?, DimensionComponents.DevelopmentName>();
-
         player.Tag = ns.Tag;
         spawn.Prepare(player);
         player.CollisionNormal = default;

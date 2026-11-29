@@ -201,7 +201,7 @@ public class PlayerEntUpdateApplier(
         }
 
         if (replica.Ent.IsPlayer)
-            identityCache.ObservePlayerEnt(id, replica.Ent.DevelopmentName);
+            identityCache.ObservePlayerEnt(id);
         else identityCache.ForgetPlayerEnt(id);
 
         if (replica.IsOwner)
