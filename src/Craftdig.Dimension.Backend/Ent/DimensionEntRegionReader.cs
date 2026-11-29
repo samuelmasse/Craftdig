@@ -2,12 +2,13 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionEntRegionReader(
-    DimensionEntArena entArena,
+    Log log,
+    DimensionEntArena arena,
     DimensionPlayerIndex players,
-    WorldComponentWriters componentWriters,
-    WorldEntRegionBuckets entRegionBuckets,
-    DimensionEntRegionFileHandles entRegionFileHandles) :
-    WorldEntRegionReader(entArena, componentWriters, entRegionBuckets, entRegionFileHandles)
+    DimensionIndexedComponents indexed,
+    WorldSavedComponents components,
+    WorldEntRegionBuckets buckets,
+    DimensionEntRegionFileHandles handles) : WorldEntRegionReader(log, arena, indexed, components, buckets, handles)
 {
     protected override void Loaded(EntPtrIdx allocation)
     {

@@ -5,6 +5,7 @@ public abstract class WorldComponentWriter
     public abstract bool Has(Ent ent);
     public abstract void Copy(Ent source, EntMutIdx destination);
     public abstract int Measure(Ent ent);
+    public abstract bool CanRead(ReadOnlySpan<byte> data);
     public abstract void Write(Ent ent, Span<byte> buffer);
     public abstract void Read(EntMutIdx ent, ReadOnlySpan<byte> buffer);
     public abstract void WritePloc(EntMutIdx ent, ComponentPloc? index);
@@ -21,6 +22,7 @@ public abstract class SavedComponentWriter<T, N> : WorldComponentWriter
 public class WorldComponentWriter<T, N>() : SavedComponentWriter<T, N> where T : unmanaged
 {
     public override int Measure(Ent ent) => Unsafe.SizeOf<T>();
+    public override bool CanRead(ReadOnlySpan<byte> data) => data.Length == Unsafe.SizeOf<T>();
 
     public override void Write(Ent ent, Span<byte> buffer)
     {
@@ -43,6 +45,9 @@ public class WorldComponentWriter<T, N>() : SavedComponentWriter<T, N> where T :
 [World]
 public class WorldComponentEntWriter<N>(WorldModuleIndices indices) : SavedComponentWriter<Ent, N>
 {
+    public override bool CanRead(ReadOnlySpan<byte> data) =>
+        data.Length == Unsafe.SizeOf<Guid>() || (data.Length == sizeof(int) && indices.Contains(MemoryMarshal.Read<int>(data)));
+
     public override int Measure(Ent ent)
     {
         var val = ent.Get<Ent, N>();
@@ -82,6 +87,7 @@ public class WorldComponentEntWriter<N>(WorldModuleIndices indices) : SavedCompo
 public class WorldComponentEntMutIdxWriter<N>(WorldEntIndex entIndex) : SavedComponentWriter<EntMutIdx, N>
 {
     public override int Measure(Ent ent) => Unsafe.SizeOf<Guid>();
+    public override bool CanRead(ReadOnlySpan<byte> data) => data.Length == Unsafe.SizeOf<Guid>() && entIndex.TryGet(new Guid(data), out _);
 
     public override void Write(Ent ent, Span<byte> buffer)
     {
@@ -104,6 +110,17 @@ public class WorldComponentEntMutIdxWriter<N>(WorldEntIndex entIndex) : SavedCom
 [World]
 public class WorldComponentArrayWriter<T, N>() : SavedComponentWriter<T[]?, N> where T : unmanaged
 {
+    public override bool CanRead(ReadOnlySpan<byte> data) => HasArrayLength(data, Unsafe.SizeOf<T>());
+
+    protected bool HasArrayLength(ReadOnlySpan<byte> data, int itemSize)
+    {
+        if (data.Length < sizeof(int))
+            return false;
+
+        int count = MemoryMarshal.Read<int>(data);
+        return count == -1 ? data.Length == sizeof(int) : count >= 0 && sizeof(int) + (long)count * itemSize == data.Length;
+    }
+
     public override int Measure(Ent ent)
     {
         var values = ent.Get<T[]?, N>();
@@ -144,6 +161,18 @@ public class WorldComponentArrayWriter<T, N>() : SavedComponentWriter<T[]?, N> w
 [World]
 public class WorldModuleArrayWriter<N>(WorldModuleIndices indices) : WorldComponentArrayWriter<Ent, N>
 {
+    public override bool CanRead(ReadOnlySpan<byte> data)
+    {
+        if (!HasArrayLength(data, sizeof(int)))
+            return false;
+
+        foreach (int index in MemoryMarshal.Cast<byte, int>(data[sizeof(int)..]))
+            if (index != 0 && !indices.Contains(index))
+                return false;
+
+        return true;
+    }
+
     public override int Measure(Ent ent) => sizeof(int) * (1 + (ent.Get<Ent[]?, N>()?.Length ?? 0));
 
     public override void Write(Ent ent, Span<byte> buffer)

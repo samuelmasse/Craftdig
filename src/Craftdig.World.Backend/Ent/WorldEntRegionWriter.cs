@@ -4,13 +4,14 @@ namespace Craftdig;
 public class WorldEntRegionWriter(
     WorldIndexedComponents indexedComponents,
     WorldComponentWriters componentWriters,
+    WorldSavedComponents components,
     WorldEntRegionBuckets entRegionBuckets,
     WorldEntRegionFileHandles entRegionFileHandles,
     WorldEntRegionStates entRegionStates)
 {
     private readonly ArrayBufferWriter<byte> buffer = new();
 
-    public void Write(EntMutIdx ent)
+    public virtual void Write(EntMutIdx ent)
     {
         var rloc = Rloc(ent);
         var ploc = ent.Ploc;
@@ -31,18 +32,7 @@ public class WorldEntRegionWriter(
     private void AddToRegion(EntMutIdx ent, Vec2i rloc)
     {
         var region = entRegionStates[rloc];
-        int size = Unsafe.SizeOf<Guid>();
-
-        foreach (var index in indexedComponents.Indices)
-        {
-            var writer = componentWriters[index];
-            if (writer.Has(ent))
-            {
-                size += sizeof(int);
-                size += sizeof(int);
-                size += writer.Measure(ent);
-            }
-        }
+        int size = Unsafe.SizeOf<Guid>() + components.Measure(ent, indexedComponents.Indices);
 
         var bucket = entRegionBuckets.BestFit(size);
         int bucketSize = entRegionBuckets.Sizes[bucket];
@@ -52,29 +42,8 @@ public class WorldEntRegionWriter(
         var span = buffer.GetSpan(bucketSize)[..bucketSize];
         span.Clear();
 
-        int spIndex = 0;
-
         MemoryMarshal.Write(span, ent.Id);
-        spIndex += Unsafe.SizeOf<Guid>();
-
-        foreach (var index in indexedComponents.Indices)
-        {
-            var writer = componentWriters[index];
-            if (!writer.Has(ent))
-                continue;
-
-            MemoryMarshal.Write(span[spIndex..], index);
-            spIndex += sizeof(int);
-
-            int csize = writer.Measure(ent);
-            MemoryMarshal.Write(span[spIndex..], csize);
-            spIndex += sizeof(int);
-
-            writer.Write(ent, span[spIndex..]);
-
-            writer.WritePloc(ent, new(spIndex, csize));
-            spIndex += csize;
-        }
+        components.Write(ent, indexedComponents.Indices, span, Unsafe.SizeOf<Guid>(), true);
 
         var handle = entRegionFileHandles[region.Files.Buckets[bucket]];
 

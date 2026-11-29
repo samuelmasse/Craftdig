@@ -2,10 +2,12 @@ namespace Craftdig;
 
 [World]
 public class WorldEntRegionReader(
-    WorldEntArena entArena,
-    WorldComponentWriters componentWriters,
-    WorldEntRegionBuckets entRegionBuckets,
-    WorldEntRegionFileHandles entRegionFileHandles)
+    Log log,
+    WorldEntArena arena,
+    WorldIndexedComponents indexed,
+    WorldSavedComponents components,
+    WorldEntRegionBuckets buckets,
+    WorldEntRegionFileHandles handles)
 {
     private readonly ArrayBufferWriter<byte> buffer = new();
 
@@ -13,91 +15,67 @@ public class WorldEntRegionReader(
     {
         for (int i = 0; i < region.Files.Buckets.Length; i++)
         {
-            var bucketFile = region.Files.Buckets[i];
-            if (!File.Exists(bucketFile))
+            var path = region.Files.Buckets[i];
+            if (!File.Exists(path))
                 continue;
 
-            LoadEntsFromBucket(region, i);
+            int unit = buckets.Sizes[i];
+            if (unit < Unsafe.SizeOf<Guid>())
+            {
+                log.Warn("Skipping undersized Ent bucket {0}", path);
+                continue;
+            }
+
+            ReadBucket(region, i, unit, path);
         }
     }
 
-    private void LoadEntsFromBucket(EntRegionState region, int bucket)
+    private void ReadBucket(EntRegionState region, int bucket, int unit, string path)
     {
-        var handle = entRegionFileHandles[region.Files.Buckets[bucket]];
-        int unit = entRegionBuckets.Sizes[bucket];
+        var handle = handles[path];
         long length = RandomAccess.GetLength(handle);
+        var span = buffer.GetSpan(1024 * 1024);
+        long offset = 0;
 
-        var span = buffer.GetSpan(Math.Max(1024 * 1024, unit));
-        long fileOffset = 0;
-
-        while (fileOffset < length)
+        while (offset < length)
         {
-            int read = (int)Math.Min(span.Length, length - fileOffset);
-            RandomAccess.Read(handle, span, fileOffset);
-            ProcessChunk(region, bucket, unit, fileOffset, span[..read]);
-            fileOffset += read;
+            int count = (int)Math.Min(span.Length, length - offset);
+            int read = RandomAccess.Read(handle, span[..count], offset);
+
+            for (int i = 0; i + unit <= read; i += unit)
+                ReadSlot(region, bucket, (int)((offset + i) / unit), span.Slice(i, unit));
+
+            if (read != count || read % unit != 0)
+            {
+                log.Warn("Skipping incomplete Ent slot in {0} at byte {1}", path, offset + read - read % unit);
+                return;
+            }
+
+            offset += read;
         }
     }
 
-    private void ProcessChunk(EntRegionState region, int bucket, int unit, long fileOffset, Span<byte> data)
+    private void ReadSlot(EntRegionState region, int bucket, int slot, ReadOnlySpan<byte> data)
     {
-        int count = data.Length / unit;
-        int baseSlot = (int)(fileOffset / unit);
+        var id = MemoryMarshal.Read<Guid>(data);
+        if (id == Guid.Empty)
+            return;
 
-        for (int i = 0; i < count; i++)
+        if (components.Validate(data, Unsafe.SizeOf<Guid>(), indexed.Indices, out int size) is { } reason)
         {
-            int slot = baseSlot + i;
-            var span = data.Slice(i * unit, unit);
-
-            if (!TryReadEnt(span, out var ent, out int size))
-                continue;
-
-            ent.Ploc = new(region.Rloc, (byte)bucket, slot, size);
-            ent.IsLoading = false;
-
-            region.FreeMap.Take(bucket, slot);
-            region.Ents.Add(ent);
-        }
-    }
-
-    private bool TryReadEnt(ReadOnlySpan<byte> span, out EntPtrIdx ent, out int size)
-    {
-        var id = MemoryMarshal.Read<Guid>(span);
-        if (id == default)
-        {
-            ent = default;
-            size = 0;
-            return false;
+            log.Warn("Skipping Ent {0} in {1} slot {2}: {3}", id, region.Files.Buckets[bucket], slot, reason);
+            return;
         }
 
-        ent = entArena.Alloc(id);
+        var ent = arena.Alloc(id);
         ent.IsLoading = true;
-
-        size = Unsafe.SizeOf<Guid>();
-        ReadComponents(ent, span, ref size);
+        components.Read(ent, data[..size], Unsafe.SizeOf<Guid>(), true);
         Loaded(ent);
-        return true;
+        ent.Ploc = new(region.Rloc, (byte)bucket, slot, size);
+        ent.IsLoading = false;
+        region.FreeMap.Take(bucket, slot);
+        region.Ents.Add(ent);
     }
 
     protected virtual void Loaded(EntPtrIdx allocation) { }
-
-    private void ReadComponents(EntMutIdx ent, ReadOnlySpan<byte> span, ref int size)
-    {
-        while (size < span.Length)
-        {
-            int cindex = MemoryMarshal.Read<int>(span[size..]);
-            if (cindex == 0)
-                break;
-
-            size += sizeof(int);
-            int csize = MemoryMarshal.Read<int>(span[size..]);
-            size += sizeof(int);
-
-            var writer = componentWriters[cindex];
-            writer.Read(ent, span.Slice(size, csize));
-            writer.WritePloc(ent, new(size, csize));
-
-            size += csize;
-        }
-    }
 }
