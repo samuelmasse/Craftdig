@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Server]
-public class ServerBoot(Log log, ModuleScope moduleScope, WorldScope worldScope, ServerScope serverScope)
+public class ServerBoot(Log log, WorldScope worldScope, ServerScope serverScope)
 {
     public void Run(string[] args)
     {
@@ -26,8 +26,5 @@ public class ServerBoot(Log log, ModuleScope moduleScope, WorldScope worldScope,
 
         serverScope.Add(config);
         worldScope.Add(new WorldPaths(Path.Join(config.RootPath, "World")));
-
-        moduleScope.Handler(moduleScope.Get<ModuleEntMutInjector>());
-        moduleScope.Scope<ModuleLoaderScope>().Get<ModuleLoader>().Run();
     }
 }

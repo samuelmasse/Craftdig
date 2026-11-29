@@ -3,7 +3,7 @@ namespace Craftdig;
 [Module]
 public class ModuleMultiplayerDisconnectedMenu(
     AppStyle s,
-    AppReset reset)
+    ModuleReturnToMenu returnToMenu)
 {
     public void Create(EntMut root)
     {
@@ -19,7 +19,7 @@ public class ModuleMultiplayerDisconnectedMenu(
                 .TextV("Connection lost");
 
             Node(form)
-                .OnPressF(reset.Run)
+                .OnPressF(returnToMenu.Run)
                 .TextV("Ok")
                 .Mutate(s.Button);
         }

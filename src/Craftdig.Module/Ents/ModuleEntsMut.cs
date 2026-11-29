@@ -1,44 +1,33 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleEntsMut
+public class ModuleEntsMut : IDisposable
 {
     private readonly EntArena arena = new();
-    private readonly Dictionary<string, EntMut> ents = [];
-    private readonly List<EntMut> list = [];
-    private readonly HashSet<EntMut> set = [];
+    private readonly Dictionary<string, EntMut> named = [];
+    private readonly List<Ent> ordered = [];
 
-    public ReadOnlySpan<EntMut> Span => CollectionsMarshal.AsSpan(list);
-    public HashSet<EntMut> Set => set;
+    public ReadOnlySpan<Ent> Span => CollectionsMarshal.AsSpan(ordered);
+    public EntMut this[string name] => named[name];
+    public bool Contains(string name) => named.ContainsKey(name);
 
-    public EntMut this[string name]
+    public EntMut GetOrAdd(string name)
     {
-        get
-        {
-            if (ents.TryGetValue(name, out var val))
-                return val;
+        if (named.TryGetValue(name, out var existing))
+            return existing;
 
-            EntMut ent = arena.Alloc();
-            ent.ModuleName = name;
-            ents.Add(name, ent);
-            set.Add(ent);
-            list.Add(ent);
-            ent.RuntimeIndex = list.Count;
-
-            return ent;
-        }
+        var ent = arena.Alloc();
+        ent.ModuleName = name;
+        ent.RuntimeIndex = ordered.Count + 1;
+        named.Add(name, ent);
+        ordered.Add(ent);
+        return ent;
     }
 
-    public EntMut this[int runtimeIndex] => list[runtimeIndex - 1];
-
-    public bool Contains(string name) => ents.ContainsKey(name);
-    internal EntMut Get(string name) => ents[name];
-
-    public void Unload()
+    public void Dispose()
     {
-        ents.Clear();
-        set.Clear();
-        list.Clear();
+        ordered.Clear();
+        named.Clear();
         arena.Dispose();
     }
 }

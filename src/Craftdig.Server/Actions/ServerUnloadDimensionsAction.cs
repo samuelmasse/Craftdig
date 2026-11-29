@@ -3,7 +3,6 @@ namespace Craftdig;
 [Server]
 public class ServerUnloadDimensionsAction(
     Log log,
-    ModuleEntsMut moduleEnts,
     WorldScope worldScope,
     WorldDimensionBag dimensionBag,
     ServerSockets sockets)
@@ -24,7 +23,6 @@ public class ServerUnloadDimensionsAction(
         worldLoaderScope.Get<WorldBackendUnloader>().Run();
         worldLoaderScope.Get<WorldUnloader>().Run();
         sockets.ReleaseCompleted();
-        moduleEnts.Unload();
 
         log.Info("Dimensions unloaded");
     }

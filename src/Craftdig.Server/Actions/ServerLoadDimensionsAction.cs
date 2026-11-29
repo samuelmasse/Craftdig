@@ -11,7 +11,7 @@ public class ServerLoadDimensionsAction(ModuleEnts ents, WorldScope worldScope, 
             .Run(x => x.Get<WorldBackendLoader>().Run());
 
         // For now just find the first dimension
-        var dimension = ents.Set.First(x => x.IsDimension);
+        var dimension = ents.First(x => x.IsDimension);
         worldScope.Scope<DimensionScope>()
             .With(new DimensionEnt(dimension))
             .With(x => new DimensionTerrainGenerator((ITerrainGenerator)x.Get(dimension.TerrainGeneratorType)))

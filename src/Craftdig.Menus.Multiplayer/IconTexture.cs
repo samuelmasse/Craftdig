@@ -1,8 +1,0 @@
-namespace Craftdig;
-
-public class IconTexture(GlBin bin, Texture texture)
-{
-    public Texture Texture => texture;
-
-    ~IconTexture() => bin.DeleteTexture(texture.Id);
-}

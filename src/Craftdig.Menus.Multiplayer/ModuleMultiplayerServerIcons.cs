@@ -3,9 +3,16 @@ namespace Craftdig;
 using BigGustave;
 
 [Module]
-public class ModuleMultiplayerServerIcons(RootBin bin, RootGl gl)
+public class ModuleMultiplayerServerIcons(ModuleGl gl)
 {
-    private readonly Dictionary<byte[], IconTexture?> textures = [];
+    private readonly Dictionary<byte[], Texture?> textures = [];
+
+    public void Clear()
+    {
+        foreach (var texture in textures.Values)
+            texture?.Dispose();
+        textures.Clear();
+    }
 
     public Texture? this[byte[] bytes]
     {
@@ -17,25 +24,23 @@ public class ModuleMultiplayerServerIcons(RootBin bin, RootGl gl)
                 textures[bytes] = texture;
             }
 
-            return texture?.Texture;
+            return texture;
         }
     }
 
-    private IconTexture? Load(byte[] bytes)
+    private Texture? Load(byte[] bytes)
     {
         try
         {
             var png = Png.Open(bytes);
             var pixels = GetPixels(png);
 
-            var texture = new Texture2D(gl, ((uint)png.Width, (uint)png.Height))
+            return new Texture2D(gl, ((uint)png.Width, (uint)png.Height))
             {
                 PixelsMipmap = pixels,
                 MagFilter = GlTextureMagFilter.Nearest,
                 MinFilter = GlTextureMinFilter.NearestMipmapLinear
             };
-
-            return new(bin, texture);
         }
         catch
         {

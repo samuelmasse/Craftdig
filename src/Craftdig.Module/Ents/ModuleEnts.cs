@@ -1,51 +1,18 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleEnts(ModuleEntsMut entsMut)
+public class ModuleEnts(ModuleEntsMut ents) : IEnumerable<Ent>
 {
-    private readonly HashSet<Ent> set = [];
-    private Ent[] array = [default];
-    private int count;
+    public ReadOnlySpan<Ent> Span => ents.Span;
+    public Ent this[string name] => ents[name];
+    public Ent this[int runtimeIndex] => Span[runtimeIndex - 1];
+    public bool Contains(string name) => ents.Contains(name);
 
-    public ReadOnlySpan<Ent> Span
+    public IEnumerator<Ent> GetEnumerator()
     {
-        get
-        {
-            Refresh();
-            return array.AsSpan()[..count];
-        }
+        for (var i = 0; i < Span.Length; i++)
+            yield return Span[i];
     }
 
-    public HashSet<Ent> Set
-    {
-        get
-        {
-            Refresh();
-            return set;
-        }
-    }
-
-    public Ent this[string name] => entsMut.Get(name);
-    public Ent this[int runtimeIndex] => entsMut[runtimeIndex];
-
-    public bool Contains(string name) => entsMut.Contains(name);
-
-    private void Refresh()
-    {
-        var mut = entsMut.Span;
-
-        if (count == mut.Length)
-            return;
-
-        if (array.Length <= mut.Length)
-            Array.Resize(ref array, (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)mut.Length));
-
-        for (int i = 0; i < mut.Length; i++)
-        {
-            array[i] = mut[i];
-            set.Add(mut[i]);
-        }
-
-        count = mut.Length;
-    }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }

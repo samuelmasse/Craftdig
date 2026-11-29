@@ -1,16 +1,16 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleFrontendLoader(AppFiles files, AppMods mods, ModuleFaceLoader faceLoader)
+public class ModuleFrontendLoader(ModuleEntsMut ents, ModuleFaceAtlas atlas, ModuleFaceTextures textures)
 {
     public void Run()
     {
-        foreach (var entry in mods.Entries)
+        foreach (var ent in ents.Span)
         {
-            if (entry.Root != null)
-                files.AddRoot(entry.Root);
+            if (ent.IsFace)
+                ents[ent.ModuleName].Mutate()
+                    .FaceIndex(atlas[ent.FaceFile])
+                    .FaceTexture(textures[ent.FaceFile]);
         }
-
-        faceLoader.Run();
     }
 }

@@ -7,6 +7,8 @@ public class ModuleMultiplayerServerBrowserMenu(
     AppClientOptions clientOptions,
     ModuleScope module,
     ModuleMultiplayerServerList serverList,
+    ModuleMultiplayerServerIcons serverIcons,
+    ModuleMultiplayerServerPinger serverPinger,
     ModuleMultiplayerCredentials multiplayerCredentials,
     ModuleMultiplayerConnectAction multiplayerConnectAction,
     ModuleMultiplayerServerCache serverCache,
@@ -18,8 +20,7 @@ public class ModuleMultiplayerServerBrowserMenu(
         ServerEntry? selected = null;
         StringBuilder? user = clientOptions.NoAuthUser != null ? new(clientOptions.NoAuthUser) : null;
 
-        var serverIcons = module.New<ModuleMultiplayerServerIcons>();
-        var serverPinger = module.New<ModuleMultiplayerServerPinger>();
+        serverIcons.Clear();
         serverCache.Prune(serverList.Servers);
         serverPinger.PingAll(serverList.Servers);
 

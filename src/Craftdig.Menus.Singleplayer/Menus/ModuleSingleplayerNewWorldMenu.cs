@@ -12,8 +12,8 @@ public class ModuleSingleplayerNewWorldMenu(
 
     public void Create(EntMut root, WorldMeta? template)
     {
-        var gameModes = ents.Set.Where(x => x.IsGameMode).OrderBy(x => x.Order).ToList();
-        var difficulties = ents.Set.Where(x => x.IsDifficulty).OrderBy(x => x.Order).ToList();
+        var gameModes = ents.Where(x => x.IsGameMode).OrderBy(x => x.Order).ToList();
+        var difficulties = ents.Where(x => x.IsDifficulty).OrderBy(x => x.Order).ToList();
 
         string defaultName = "New World";
         var name = new StringBuilder(template?.Name ?? defaultName);

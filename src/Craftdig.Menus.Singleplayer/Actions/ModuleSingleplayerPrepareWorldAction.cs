@@ -25,7 +25,7 @@ public class ModuleSingleplayerPrepareWorldAction(
             });
 
         // For now just find the first dimension
-        var dimension = ents.Set.First(x => x.IsDimension);
+        var dimension = ents.First(x => x.IsDimension);
         var dimensionScope = graph.Scope<DimensionScope>(
                 worldScope,
                 dimension.Name)

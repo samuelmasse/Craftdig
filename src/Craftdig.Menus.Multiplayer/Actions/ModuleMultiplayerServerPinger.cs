@@ -12,7 +12,7 @@ public class ModuleMultiplayerServerPinger
 
     public ModuleMultiplayerServerPinger(
         Log log,
-        RootUnload unload,
+        ModuleMenuUnload unload,
         AppClientOptions clientOptions,
         ModuleMultiplayerServerCache serverCache)
     {

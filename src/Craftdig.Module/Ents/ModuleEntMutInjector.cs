@@ -19,7 +19,7 @@ public class ModuleEntMutInjector(ModuleEntsMut entsMut) : InjectorCustomHandler
             if (parameter.ParameterType != typeof(EntMut) || parameter.Name == null)
                 throw new Exception("Cannot inject non EntMut type");
 
-            parameterValues[i] = entsMut[parameter.Name];
+            parameterValues[i] = entsMut.GetOrAdd(parameter.Name);
         }
 
         return constructor.Invoke(parameterValues);

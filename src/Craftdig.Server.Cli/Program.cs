@@ -4,13 +4,11 @@ if (result != null)
 
 using var host = RootHost.Start();
 var graph = host.Root.Get<InjectorScopeGraph>();
-var app = graph.Scope<AppScope>(host.Root);
-app.Add(new AppMods(app.Get<AppModFinder>().Find()));
-
-var module = graph.Scope<ModuleScope>(app);
-var world = graph.Scope<WorldScope>(module);
-var server = graph.Scope<ServerScope>(world);
-server.Get<ServerBoot>().Run(args);
-server.Get<Server>().Run();
+var files = new RootFiles(host.Root.Get<RootFs>(), [AppContext.BaseDirectory]);
+host.Root.Add(files);
+var app = graph.Scope<AppScope>(host.Root).With(new AppFiles(files, []));
+var mods = host.Root.Get<RootModFinder>().Find();
+app.Get<AppServerStart>().Run(mods, new ServerDefaults(), args);
+graph.End(app);
 
 return 0;

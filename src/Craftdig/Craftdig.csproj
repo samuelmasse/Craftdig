@@ -15,6 +15,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Craftdig.Launcher.Common\Craftdig.Launcher.Common.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
         <ProjectReference Include="..\Craftdig.Menus\Craftdig.Menus.csproj" />
     </ItemGroup>

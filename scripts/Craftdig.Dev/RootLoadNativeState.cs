@@ -4,7 +4,8 @@ namespace Craftdig;
 public class RootLoadNativeState(
     Log log,
     Injector injector,
-    RootState state,
+    RootFiles files,
+    RootDevResources resources,
     RootScope scope,
     RootScripts scripts) : State
 {
@@ -16,6 +17,31 @@ public class RootLoadNativeState(
         // usual raw-TCP no-auth development transport.
         string? devIdentity = Environment.GetEnvironmentVariable("CRAFTDIG_DEV_IDENTITY");
 
+        var graph = EnableLiveCode();
+        var app = graph.Scope<AppScope>(scope, "Craftdig app")
+            .With(new AppFiles(files, [resources.Project("Craftdig")]))
+            .With(new AppDevIdentityConfig
+            {
+                Enabled = devIdentity != null,
+                Name = devIdentity
+            })
+            .With(new AppClientOptions
+            {
+                AllowRawTcp = true,
+                AllowNoAuth = true,
+                UseRawTcp = devIdentity == null,
+                DefaultNoAuthUser = "testuser",
+                NoAuthUser = devIdentity == null ? "testuser" : null
+            });
+        app.Get<AppStart>().Run([
+            resources.Mod<ModuleNativeLoader>(),
+            resources.Mod<ModuleNativeBackendLoader>(),
+            resources.Mod<ModuleNativeFrontendLoader>()
+        ]);
+    }
+
+    private InjectorScopeGraph EnableLiveCode()
+    {
         var liveCode = new RootLiveCode(
             injector,
             scope,
@@ -32,39 +58,6 @@ public class RootLoadNativeState(
         log.Info(
             $"Craftdig LiveCode {liveCode.Session.Name}"
             + $" {liveCode.Session.SessionId}");
-        graph.Scope<AppScope>(
-                scope,
-                "Craftdig app")
-            .With(new AppMods([
-                new(typeof(ModuleNativeLoader), null),
-                new(typeof(ModuleNativeBackendLoader), null),
-                new(typeof(ModuleNativeFrontendLoader), null)]))
-            .With(new AppDevIdentityConfig
-            {
-                Enabled = devIdentity != null,
-                Name = devIdentity,
-            })
-            .With(new AppClientOptions()
-            {
-                AllowRawTcp = true,
-                AllowNoAuth = true,
-                UseRawTcp = devIdentity == null,
-                DefaultNoAuthUser = "testuser",
-                NoAuthUser = devIdentity == null ? "testuser" : null,
-            })
-            .Run(x =>
-            {
-                var files = x.Get<AppFiles>();
-                var res = Path.Join(
-                    Path.GetDirectoryName(
-                        Path.GetDirectoryName(
-                            Path.GetDirectoryName(
-                                Path.GetDirectoryName(files.Root))))!, "res");
-
-                foreach (var dir in Directory.GetDirectories(res))
-                    files.AddRoot(dir);
-            })
-            .Run(x => scripts.Add(x.Get<AppScript>()))
-            .Run(x => state.Current = x.New<AppInitializeState>());
+        return graph;
     }
 }

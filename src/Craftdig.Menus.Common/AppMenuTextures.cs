@@ -11,7 +11,7 @@ public class AppMenuTextures(RootPngs pngs, AppFiles files, AppGl gl)
         {
             if (!textures.TryGetValue(file, out var value))
             {
-                using var stream = File.OpenRead(files[Path.Combine("Textures", file) + ".png"]);
+                using var stream = files.OpenRead(Path.Combine("Textures", file) + ".png");
                 var data = pngs.Read(stream);
 
                 value = new Texture2D(gl, (Vec2u)data.Size)

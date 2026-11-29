@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Craftdig.Launcher.Common\Craftdig.Launcher.Common.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Root.Host\AlvorKit.Engine.Root.Host.csproj" />
         <ProjectReference Include="..\Craftdig.Server\Craftdig.Server.csproj" />
     </ItemGroup>

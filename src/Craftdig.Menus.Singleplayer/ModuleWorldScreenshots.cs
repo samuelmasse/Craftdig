@@ -1,14 +1,21 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleWorldScreenshots(RootBin bin, RootGl gl, RootPngs pngs)
+public class ModuleWorldScreenshots(ModuleGl gl, RootPngs pngs)
 {
-    private readonly Dictionary<string, ScreenshotTexture?> cache = [];
+    private readonly Dictionary<string, Texture?> cache = [];
     private int bucket;
+
+    public void Clear()
+    {
+        foreach (var texture in cache.Values)
+            texture?.Dispose();
+        cache.Clear();
+    }
 
     public void RefillBucket() => bucket = 1;
 
-    public ScreenshotTexture? this[string dir]
+    public Texture? this[string dir]
     {
         get
         {
@@ -27,12 +34,12 @@ public class ModuleWorldScreenshots(RootBin bin, RootGl gl, RootPngs pngs)
                 {
                     using var stream = File.OpenRead(file);
                     var image = pngs.Read(stream);
-                    texture = new(bin, new Texture2D(gl, (Vec2u)image.Size)
+                    texture = new Texture2D(gl, (Vec2u)image.Size)
                     {
                         PixelsMipmap = image.Pixels.Span,
                         MagFilter = GlTextureMagFilter.Linear,
                         MinFilter = GlTextureMinFilter.LinearMipmapLinear
-                    });
+                    };
                 }
             }
             catch { }

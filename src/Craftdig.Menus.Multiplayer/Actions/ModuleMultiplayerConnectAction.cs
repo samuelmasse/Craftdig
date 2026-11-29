@@ -18,7 +18,7 @@ public class ModuleMultiplayerConnectAction
 
     public ModuleMultiplayerConnectAction(
         Log log,
-        RootUnload unload,
+        ModuleMenuUnload unload,
         AppClientOptions clientOptions,
         ModuleMultiplayerAuthenticator authenticator)
     {

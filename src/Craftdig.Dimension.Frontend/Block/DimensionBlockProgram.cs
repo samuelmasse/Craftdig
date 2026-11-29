@@ -19,8 +19,8 @@ public class DimensionBlockProgram : RenderProgram3D<BlockVertex>
         set => gl.ProgramUniform1f(Id, skyStrength, value);
     }
 
-    public DimensionBlockProgram(RootGl gl, AppFiles files) : base(
-        gl, File.ReadAllText(files["Shaders/Block.vert"]), File.ReadAllText(files["Shaders/Block.frag"]))
+    public DimensionBlockProgram(DimensionGl gl, ModuleFiles files) : base(
+        gl, files.ReadAllText("Shaders/Block.vert"), files.ReadAllText("Shaders/Block.frag"))
     {
         vecOffset = gl.GetUniformLocation(Id, nameof(vecOffset));
         skyStrength = gl.GetUniformLocation(Id, nameof(skyStrength));

@@ -3,7 +3,7 @@ namespace Craftdig;
 [Module]
 public class ModuleSingleplayerWorldSelectMenu(
     AppStyle s,
-    ModuleScope scope,
+    ModuleWorldScreenshots screenshots,
     ModuleSingleplayerPrepareWorldAction singleplayerPrepareWorldAction,
     ModuleSingleplayerListWorldsAction listWorldsAction,
     ModuleSingleplayerNewWorldMenu newWorldMenu,
@@ -59,7 +59,7 @@ public class ModuleSingleplayerWorldSelectMenu(
         Node(root, out var middle)
             .Mutate(s.MiddleBar);
         {
-            var screenshots = scope.New<ModuleWorldScreenshots>();
+            screenshots.Clear();
 
             s.Selector(middle, out var select);
             select.Mutate().OnFrameF(() => screenshots.RefillBucket());
@@ -90,7 +90,7 @@ public class ModuleSingleplayerWorldSelectMenu(
                             .SizeRelativeV((0, 0))
                             .SizeV((itemHeight, itemHeight))
                             .ColorV((0.2f, 0, 0.6f, 1))
-                            .TextureF(() => screenshots[world.Dir]?.Texture)
+                            .TextureF(() => screenshots[world.Dir])
                             .OnPressF(() => Load(world.Paths));
                         {
                             Node(itemIcon)

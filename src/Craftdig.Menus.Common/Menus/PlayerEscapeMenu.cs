@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerEscapeMenu(AppReset reset, AppSettingsMenu settingsMenu, AppStyle s)
+public class PlayerEscapeMenu(ModuleReturnToMenu returnToMenu, AppSettingsMenu settingsMenu, AppStyle s)
 {
     public void Create(EntMut root)
     {
@@ -31,7 +31,7 @@ public class PlayerEscapeMenu(AppReset reset, AppSettingsMenu settingsMenu, AppS
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(reset.Run)
+                .OnPressF(returnToMenu.Run)
                 .TextV("Quit");
         }
     }
