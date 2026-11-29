@@ -4,15 +4,11 @@ namespace Craftdig;
 public class AppStart(
     RootState state,
     RootScripts scripts,
-    RootScreen screen,
-    RootControlsToml controlsToml,
     RootUi ui,
     AppMenuVisibility menus,
     RootUnload unload,
     AppScope scope,
     InjectorScopeGraph graph,
-    AppFiles files,
-    AppLoadIconAction loadIconAction,
     AppTooltipMenu tooltipMenu,
     AppZoomMenu zoomMenu,
     AppFpsMenu fpsMenu)
@@ -26,10 +22,11 @@ public class AppStart(
     private void LoadApp()
     {
         scripts.Add(scope.Get<AppScript>());
-        controlsToml.AddFromFile(files.Resolve("Controls.toml"));
-        screen.Title = "Craftdig";
-        loadIconAction.Run();
-        screen.Size = screen.MonitorSize / 4u * 3u;
+        graph.Run<AppLoaderScope>(scope, "App load", loader =>
+        {
+            loader.Get<AppLoader>().Run();
+            loader.Get<AppFrontendLoader>().Run();
+        });
 
         Node(menus.Root)
             .OrderValueV(2)
@@ -44,7 +41,9 @@ public class AppStart(
         unload.Add(() => graph.End(scope, app =>
         {
             NodesRemove(ui.Default.Root, menus.Root);
-            app.Scope<AppLoaderScope>().Get<AppFrontendUnloader>().Run();
+            var loader = app.Scope<AppLoaderScope>();
+            loader.Get<AppFrontendUnloader>().Run();
+            loader.Get<AppUnloader>().Run();
         }));
     }
 

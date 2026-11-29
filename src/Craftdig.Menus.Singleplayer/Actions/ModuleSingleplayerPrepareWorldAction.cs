@@ -22,6 +22,7 @@ public class ModuleSingleplayerPrepareWorldAction(
             {
                 loader.Get<WorldLoader>().Run();
                 loader.Get<WorldBackendLoader>().Run();
+                loader.Get<WorldFrontendLoader>().Run();
             });
 
         var dimensions = worldScope.Get<WorldDimensions>();

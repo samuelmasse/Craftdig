@@ -7,7 +7,11 @@ public class ModuleMultiplayerJoinAction(ModuleScope module, ModuleWorldSession 
     {
         socket.Tag = "sc";
         var world = graph.Scope<WorldScope>(module, "Remote world").With(socket).With(identity);
-        graph.Run<WorldLoaderScope>(world, "World load", loader => loader.Get<WorldLoader>().Run());
+        graph.Run<WorldLoaderScope>(world, "World load", loader =>
+        {
+            loader.Get<WorldLoader>().Run();
+            loader.Get<WorldFrontendLoader>().Run();
+        });
         var connection = world.Get<WorldMultiplayerSession>();
         session.Load(connection.Close);
         connection.Open();

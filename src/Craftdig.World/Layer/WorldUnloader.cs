@@ -1,10 +1,11 @@
 namespace Craftdig;
 
 [WorldLoader]
-public class WorldUnloader(WorldEntArena entArena)
+public class WorldUnloader(Log log, WorldEntArena entArena)
 {
     public void Run()
     {
         entArena.Dispose();
+        log.Info("World unloaded");
     }
 }
