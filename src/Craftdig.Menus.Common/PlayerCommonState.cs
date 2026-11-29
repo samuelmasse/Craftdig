@@ -14,6 +14,7 @@ public class PlayerCommonState(
     PlayerInventoryGestures gestures,
     RootSprites sprites,
     DimensionContext dimension,
+    DimensionSelected selected,
     DimensionFrontend dimensionFrontend,
     DimensionSharedVertexBufferMenu dimensionSharedVertexBufferMenu,
     PlayerRenderer playerRenderer,
@@ -204,7 +205,7 @@ public class PlayerCommonState(
     {
         dimensionFrontend.Frame();
         dimension.Frame();
-        playerRenderer.Render(canvas.Size);
+        playerRenderer.Render(canvas.Size, Playing ? selected[player] : null);
         if (!visibility.Hidden)
             playerViewModelRenderer.Render(canvas.Size);
     }

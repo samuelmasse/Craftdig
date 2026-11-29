@@ -20,12 +20,13 @@ public class PlayerRenderer(
     PlayerEnt ent,
     PlayerCrouch crouch,
     PlayerViewBob viewBob,
-    PlayerRigidRenderer rigidRenderer)
+    PlayerRigidRenderer rigidRenderer,
+    PlayerSelectionOutline outline)
 {
     private readonly List<EntMutIdx> schunks = [];
     private readonly List<float> dists = [];
 
-    public void Render(Vec2 canvas)
+    public void Render(Vec2 canvas, BlockSelection? selection = null)
     {
         float skyStrength = sky.Strength;
         var skyColor = dimension.HasSkyLight ? new Vec3(84, 145, 255) * (0.15f + 0.85f * skyStrength) : Vec3.Zero;
@@ -182,6 +183,10 @@ public class PlayerRenderer(
 
         gl.ResetCullFace();
         gl.Disable(GlEnableCap.CullFace);
+
+        if (selection is { } hit)
+            outline.Render((Vec3)(hit.Loc.Swizzle() - pos), perspective.Projection * perspective.View, canvas);
+
         gl.ResetDepthFunc();
         gl.Disable(GlEnableCap.DepthTest);
         gl.ResetViewport();
