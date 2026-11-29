@@ -1,11 +1,13 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleFaceAtlas atlas) : IModLoader
+public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleTools tools,
+    ModuleFaceAtlas atlas) : IModLoader
 {
     public void Load()
     {
         Faces(m.DirtBlock, "Dirt");
+        Faces(m.FarmlandBlock, "Dirt", "Mining/Farmland", "Dirt");
         Faces(m.GrassBlock, "GrassSide", "Grass", "Dirt");
         Faces(m.StoneBlock, "Stone");
         Faces(m.CobblestoneBlock, "Mining/Cobblestone");
@@ -31,16 +33,8 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
             Faces(ore.Resource, item);
         }
 
-        foreach (var (material, item) in mining.Picks)
-        {
-            string palette = material switch
-            {
-                "Golden" => "Gold",
-                "Wooden" => "Wood",
-                _ => material,
-            };
-            Faces(item, new FaceImage("Mining/PickHead", $"Mining/{palette}Palette", "Mining/PickHandle"));
-        }
+        foreach (var (palette, item) in tools.All)
+            Faces(item, new FaceImage($"Mining/{item.ToolKind}Head", $"Mining/{palette}Palette", "Mining/ToolHandle"));
     }
 
     private void Station(EntMut block, string front, string side, string top)

@@ -43,8 +43,12 @@ public class DimensionConstruction(
         }
 
         ResetMining(ent);
-        if (constr.Action == ConstructionAction.Place && selected[ent] is { } face)
-            Place(ent, face.Loc + face.Normal);
+        if (constr.Action == ConstructionAction.Use && selected[ent] is { } face)
+        {
+            if (ent.HotBarSlots[ent.HotBarIndex].Item.ToolKind == ToolKind.Hoe)
+                Till(ent, face.Loc);
+            else Place(ent, face.Loc + face.Normal);
+        }
     }
 
     private void Mine(EntMutIdx ent, Vec3i loc, Ent block)
@@ -64,8 +68,13 @@ public class DimensionConstruction(
 
         if (!harvest)
             duration = (duration * 10 + 2) / 3;
-        else if (block.RequiredPickaxe != PickaxeTier.None)
-            duration = (duration + tool.PickaxeSpeed - 1) / tool.PickaxeSpeed;
+        else if (tool != default)
+        {
+            var effective = block.RequiredPickaxe != PickaxeTier.None ? ToolKind.Pickaxe : block.EffectiveTool;
+
+            if (tool.ToolKind != ToolKind.None && (tool.ToolKind == effective || tool.ToolKind == ToolKind.Sword))
+                duration = (int)MathF.Ceiling(duration / tool.MiningSpeed);
+        }
 
         int ticks = ++ent.MiningTicks;
 
@@ -78,6 +87,9 @@ public class DimensionConstruction(
         if (blocks.TrySet(loc, dimension.Air))
         {
             stations.Break(loc, block);
+
+            if (tool != default && tool.ToolKind is not (ToolKind.None or ToolKind.Hoe))
+                WearTool(ent, tool.ToolKind == ToolKind.Sword ? 2 : 1);
 
             if (harvest && block.BreakDrop != default)
             {
@@ -96,6 +108,28 @@ public class DimensionConstruction(
         ent.MiningBlock = default;
         ent.MiningTool = default;
         ent.CrackStage = 0;
+    }
+
+    private void Till(EntMutIdx ent, Vec3i loc)
+    {
+        if (!blocks.TryGet(loc, out var block) || block.TilledVariant == default)
+            return;
+
+        if (loc.Z < HeightSize - 1 && (!blocks.TryGet(loc + (0, 0, 1), out var above) || above.IsSolid))
+            return;
+
+        if (blocks.TrySet(loc, block.TilledVariant) && !ent.IsCreativePlayer)
+            WearTool(ent, 1);
+    }
+
+    private static void WearTool(EntMutIdx ent, int amount)
+    {
+        var slots = ent.HotBarSlots;
+        int index = ent.HotBarIndex;
+        var slot = slots[index];
+        int damage = slot.Damage + amount;
+        slots[index] = damage >= slot.Item.Durability ? default : slot with { Damage = damage };
+        ent.InventoryRevision++;
     }
 
     private void Place(EntMutIdx ent, Vec3i loc)

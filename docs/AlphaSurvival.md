@@ -23,7 +23,8 @@ The gameplay reference is Minecraft Java Alpha v1.2.6. Craftdig's wood species, 
    - [x] Tick each loaded furnace once regardless of viewers. Save its slots and timers. Both players see the same contents after reopening.
    - [ ] Add glass, bricks, and cooked food as their inputs arrive. Add facing on placement for chests and furnaces.
 4. **Equipment and building**
-   - [ ] Finish wood, stone, iron, diamond, and gold tools, swords, durability, armor, bows and arrows, and material storage blocks.
+   - [x] Craft pickaxes, axes, shovels, hoes, and swords in wood, stone, iron, gold, and diamond. Axes cut wood, shovels dig soil, and hoes till grass and dirt. Each tool keeps its own durability through inventory moves, drops, and saves.
+   - [ ] Add armor, bows and arrows, and material storage blocks.
    - [ ] Add torches, slabs, stairs, fences, doors, ladders, signs, paintings, glass, bricks, wool, paper, books, bookshelves, jukeboxes, and records. Verify recipes, placement, collision, light, and drops.
 5. **Terrain and fluids**
    - [ ] Add bedrock, caves, springs, lakes, sand, gravel, clay, beaches, and obsidian. Implement fluid sources and flow, water and lava interactions, buckets, falling blocks, fire, and flint and steel.
@@ -32,7 +33,7 @@ The gameplay reference is Minecraft Java Alpha v1.2.6. Craftdig's wood species, 
    - [ ] Add hearts, fall and contact damage, drowning, fire damage, knockback, armor, death drops, and respawn. Connect difficulty to spawning and damage.
    - [ ] Add pigs, sheep, cows, chickens, zombies, skeletons, spiders, creepers, and slimes. Implement spawning, movement, combat, and drops. Generate dungeons with spawners and loot chests.
 7. **Farming and food**
-   - [ ] Add saplings and tree growth, tilled soil, seeds and wheat, reeds, cactus, flowers, mushrooms, pumpkins, and jack o'lanterns.
+   - [ ] Add saplings and tree growth, farmland hydration, seeds and wheat, reeds, cactus, flowers, mushrooms, pumpkins, and jack o'lanterns.
    - [ ] Add fishing, pork, bread, mushroom stew, and other Alpha foods. Eating restores hearts directly. Include eggs, milk, and the saddle interaction.
 8. **Redstone**
    - [ ] Add dust connections and signal decay, redstone torches, levers, stone buttons, and pressure plates. Verify powered doors, TNT, neighboring block updates, and circuits spanning chunks.

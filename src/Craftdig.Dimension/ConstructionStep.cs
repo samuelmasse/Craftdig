@@ -9,6 +9,6 @@ public struct ConstructionStep
 public enum ConstructionAction : byte
 {
     None,
-    Place,
+    Use,
     Remove
 }

@@ -47,5 +47,9 @@ public interface IModuleComponents
     int MaxDropCount { get; set; }
     PickaxeTier RequiredPickaxe { get; set; }
     PickaxeTier PickaxeTier { get; set; }
-    int PickaxeSpeed { get; set; }
+    ToolKind ToolKind { get; set; }
+    ToolKind EffectiveTool { get; set; }
+    float MiningSpeed { get; set; }
+    int Durability { get; set; }
+    Ent TilledVariant { get; set; }
 }

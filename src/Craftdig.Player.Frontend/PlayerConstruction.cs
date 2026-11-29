@@ -39,9 +39,9 @@ public class PlayerConstruction(
             }
         }
 
-        if (hand.IsBuildable && mouse.IsSecondaryDown() && secondaryCooldown <= 0 && TargetMenu() == null)
+        if ((hand.IsBuildable || hand.ToolKind == ToolKind.Hoe) && mouse.IsSecondaryDown() && secondaryCooldown <= 0 && TargetMenu() == null)
         {
-            ent.Construction = new() { Action = ConstructionAction.Place };
+            ent.Construction = new() { Action = ConstructionAction.Use };
             viewModelAnimation.Secondary();
             secondaryCooldown = 4;
         }

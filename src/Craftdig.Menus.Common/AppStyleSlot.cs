@@ -32,6 +32,16 @@ public partial class AppStyle
                     if (c.Item.ItemTexture is { } texture)
                         ui.Sprites.Draw(texture, icon.PositionR, icon.SizeR);
                     else c.Item.BlockItemIcon?.Draw(ui.Sprites, icon.PositionR, icon.SizeR);
+
+                    if (c.Damage > 0)
+                    {
+                        float remaining = 1f - (float)c.Damage / c.Item.Durability;
+                        var pixel = icon.SizeR / 16;
+                        var origin = icon.PositionR + pixel * new Vec2(2, 13);
+                        ui.Sprites.Draw(origin, pixel * new Vec2(13, 2), (0, 0, 0, 1));
+                        int width = Math.Max(1, (int)MathF.Round(13 * remaining));
+                        ui.Sprites.Draw(origin, pixel * new Vec2(width, 1), (1 - remaining, remaining, 0, 1));
+                    }
                 });
 
             Node(ent)
