@@ -4,6 +4,11 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
 {
     private readonly SectionBlocks[] sections = new SectionBlocks[SectionHeight];
 
+    // A set bit lets attachment checks skip ordinary terrain when chunks meet.
+    public uint AttachmentSections { get; private set; }
+
+    public void MarkAttachmentSection(int sz) => AttachmentSections |= 1u << sz;
+
     public Ent this[Vec3i index]
     {
         get
@@ -57,6 +62,10 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
         ref var section = ref sections[sz];
         section.Uniform = uniform;
 
+        if (uniform.TorchMount != null)
+            MarkAttachmentSection(sz);
+        else AttachmentSections &= ~(1u << sz);
+
         if (section.Alloc != 0)
         {
             allocator.Free(section.Alloc);
@@ -69,6 +78,11 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
     {
         Fill(sz, default);
         sections[sz] = source.sections[sz];
+
+        if ((source.AttachmentSections & (1u << sz)) != 0)
+            MarkAttachmentSection(sz);
+
+        source.AttachmentSections &= ~(1u << sz);
         source.sections[sz] = default;
     }
 

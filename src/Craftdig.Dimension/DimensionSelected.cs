@@ -54,8 +54,15 @@ public class DimensionSelected(DimensionBlocks blocks, DimensionPlayerBag player
 
         for (int step = 0; step < 1024; step++)
         {
-            if (blocks.TryGet(nloc, out var block) && block.IsSolid)
-                return new(nloc, nnormal);
+            if (blocks.TryGet(nloc, out var block))
+            {
+                if (block.IsSolid)
+                    return new(nloc, nnormal, new(Vec3.Zero, Vec3.One));
+
+                if (block.TorchMount is { } mount && HitBounds(nloc, mount.Bounds, origin, lookAt, reach) is { } hit)
+                    return hit;
+            }
+
             if (Math.Min(ni.X, Math.Min(ni.Y, ni.Z)) > reach)
                 return null;
 
@@ -80,6 +87,27 @@ public class DimensionSelected(DimensionBlocks blocks, DimensionPlayerBag player
         }
 
         return null;
+    }
+
+    private static BlockSelection? HitBounds(Vec3i loc, Box3 bounds, Vec3d origin, Vec3d direction, double reach)
+    {
+        var ray = new Ray3d(origin - loc, direction);
+        var box = new Box3d(bounds.Min, bounds.Max);
+
+        if (!ray.TryIntersect(box, out double distance) || distance > reach)
+            return null;
+
+        var relative = (ray.PointAt(distance) - box.Center) / box.HalfSize;
+        var axis = Vec3d.Abs(relative);
+        Vec3i normal;
+
+        if (axis.X >= axis.Y && axis.X >= axis.Z)
+            normal = (Math.Sign(relative.X), 0, 0);
+        else if (axis.Y >= axis.Z)
+            normal = (0, Math.Sign(relative.Y), 0);
+        else normal = (0, 0, Math.Sign(relative.Z));
+
+        return new(loc, normal, bounds);
     }
 
     private double FirstBoundary(double origin, int cell, int direction, double delta) =>

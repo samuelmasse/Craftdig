@@ -2,6 +2,7 @@ namespace Craftdig;
 
 [ModuleLoader]
 public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleTools tools,
+    ModuleEntsMut ents,
     ModuleCraftingRecipes recipes) : IModLoader
 {
     public void Load()
@@ -106,7 +107,8 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         Solid(m.DirtBlock, "Dirt", 12);
         m.DirtBlock.Mutate().EffectiveTool(ToolKind.Shovel).TilledVariant(m.FarmlandBlock);
         Solid(m.FarmlandBlock, "Farmland", 12);
-        m.FarmlandBlock.Mutate().BreakDrop(m.DirtBlock).EffectiveTool(ToolKind.Shovel).IsBuildable(false).MaxStack(0);
+        m.FarmlandBlock.Mutate().SupportsAttachments(false).BreakDrop(m.DirtBlock).EffectiveTool(ToolKind.Shovel)
+            .IsBuildable(false).MaxStack(0);
         Solid(m.StoneBlock, "Stone", 45);
         Solid(m.CobblestoneBlock, "Cobblestone", 60);
         m.StoneBlock.Mutate().RequiredPickaxe(PickaxeTier.Wood).BreakDrop(m.CobblestoneBlock);
@@ -135,6 +137,7 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         var wood = woods.Register(name, dimension, treeWeight);
         Solid(wood.Log, logName, 40);
         Solid(wood.Leaves, leafName, 6, lightOpacity: 1);
+        wood.Leaves.Mutate().SupportsAttachments(false);
         Solid(wood.Planks, name + " Planks", 24);
         Solid(wood.CraftingTable, name + " Crafting Table", 30);
         wood.Log.Mutate().EffectiveTool(ToolKind.Axe).FuelTicks(300);
@@ -155,6 +158,7 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         var diamond = Ore("Diamond", "Diamond", "Diamond", PickaxeTier.Iron, 16, 1, 0.71f);
         coal.Block.Mutate().BreakDrop(coal.Resource);
         coal.Resource.Mutate().FuelTicks(1600);
+        LoadTorches(coal.Resource);
         iron.Block.Mutate().SmeltsInto(iron.Resource);
         gold.Block.Mutate().SmeltsInto(gold.Resource);
         redstone.Block.Mutate().BreakDrop(redstone.Resource).MinDropCount(4).MaxDropCount(5);
@@ -165,6 +169,26 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         tools.Register("Iron", "Iron", iron.Resource, PickaxeTier.Iron, 6, 129, 129);
         tools.Register("Golden", "Gold", gold.Resource, PickaxeTier.Wood, 2, 33, 65);
         tools.Register("Diamond", "Diamond", diamond.Resource, PickaxeTier.Diamond, 8, 1025, 257);
+    }
+
+    private void LoadTorches(Ent coal)
+    {
+        var variants = new Dictionary<Vec3i, Ent>();
+        Mount("Floor", (0, 0, 1));
+        Mount("East", (1, 0, 0));
+        Mount("West", (-1, 0, 0));
+        Mount("North", (0, 1, 0));
+        Mount("South", (0, -1, 0));
+        m.TorchItem.Mutate().Name("Torch").MaxStack(64).IsBuildable(true).MountedVariants(variants);
+        recipes.AddShaped((1, 2), [coal, m.StickGroup], m.TorchItem, 4);
+
+        void Mount(string name, Vec3i normal)
+        {
+            var block = ents.GetOrAdd("Torch" + name + "Block");
+            block.Mutate().Name("Torch").IsBlock(true).TorchMount(new(normal)).LightEmission(14)
+                .BreakTicks(1).BreakDrop(m.TorchItem).MinDropCount(1).MaxDropCount(1);
+            variants.Add(normal, block);
+        }
     }
 
     private OreDeposit Ore(string name, string resource, string label, PickaxeTier tier, int ceiling, int attempts, float radius)
@@ -187,6 +211,7 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         .MaxStack(64)
         .IsBlock(true)
         .IsSolid(true)
+        .SupportsAttachments(true)
         .LightOpacity(lightOpacity)
         .IsBuildable(true);
 }

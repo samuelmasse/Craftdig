@@ -13,7 +13,9 @@ public class DimensionBackendLoader(
     DimensionEntTracker entTracker,
     DimensionEntDisposeTracker entDisposeTracker,
     DimensionBlocks blocks,
-    DimensionLighting lighting)
+    DimensionLighting lighting,
+    DimensionChunkReceiverHandlers received,
+    DimensionAttachments attachments)
 {
     public void Run()
     {
@@ -25,6 +27,8 @@ public class DimensionBackendLoader(
         indexedComponents.AddSaved<DimensionComponents>();
 
         blocks.Changed += lighting.BlockChanged;
+        blocks.Changed += attachments.BlockChanged;
+        received.Add(attachments.ChunkLoaded);
         collector.ArrivalChunk = dimension.Arrival.ToLoc().Xy.ToCloc();
         chunkThreads.Start();
         regionThread.Start();

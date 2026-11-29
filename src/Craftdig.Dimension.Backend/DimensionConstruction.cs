@@ -30,7 +30,7 @@ public class DimensionConstruction(
         }
 
         if (constr.Action == ConstructionAction.Remove && selected[ent] is { } target &&
-            blocks.TryGet(target.Loc, out var block) && block.IsSolid)
+            blocks.TryGet(target.Loc, out var block) && (block.IsSolid || block.TorchMount != null))
         {
             if (ent.IsCreativePlayer)
             {
@@ -47,7 +47,7 @@ public class DimensionConstruction(
         {
             if (ent.HotBarSlots[ent.HotBarIndex].Item.ToolKind == ToolKind.Hoe)
                 Till(ent, face.Loc);
-            else Place(ent, face.Loc + face.Normal);
+            else Place(ent, face);
         }
     }
 
@@ -132,16 +132,26 @@ public class DimensionConstruction(
         ent.InventoryRevision++;
     }
 
-    private void Place(EntMutIdx ent, Vec3i loc)
+    private void Place(EntMutIdx ent, BlockSelection face)
     {
         var slot = ent.HotBarSlots[ent.HotBarIndex];
+        var loc = face.Loc + face.Normal;
+
         if (!slot.Item.IsBuildable || slot.Count <= 0 || !blocks.TryGet(loc, out var previous) || previous != dimension.Air)
             return;
-        if (slot.Item.IsSolid && CollidesWithRigid(loc))
+        var placed = slot.Item;
+
+        if (slot.Item.MountedVariants is { } variants)
+        {
+            if (!variants.TryGetValue(face.Normal, out placed) || !blocks.TryGet(face.Loc, out var support) || !support.SupportsAttachments)
+                return;
+        }
+
+        if (placed.IsSolid && CollidesWithRigid(loc))
             return;
-        if (slot.Item.StationKind == StationKind.Chest && !stations.CanPlaceChest(loc))
+        if (placed.StationKind == StationKind.Chest && !stations.CanPlaceChest(loc))
             return;
-        if (blocks.TrySet(loc, slot.Item) && !ent.IsCreativePlayer)
+        if (blocks.TrySet(loc, placed) && !ent.IsCreativePlayer)
         {
             ent.HotBarSlots[ent.HotBarIndex] = slot.WithCount(slot.Count - 1);
             ent.InventoryRevision++;

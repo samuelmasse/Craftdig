@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [ModuleLoader]
 public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleTools tools,
-    ModuleFaceAtlas atlas) : IModLoader
+    ModuleEntsMut ents, ModuleFaceAtlas atlas) : IModLoader
 {
     public void Load()
     {
@@ -15,6 +15,11 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
         Station(m.FurnaceBlock, "FurnaceFront", "Cobblestone", "Cobblestone");
         Station(m.BurningFurnaceBlock, "FurnaceLit", "Cobblestone", "Cobblestone");
         Faces(m.GlowstoneBlock, "Glowstone");
+        Faces(m.TorchItem, "Torch");
+
+        foreach (var block in m.TorchItem.MountedVariants!.Values)
+            ents[block.ModuleName].Mutate().Faces(m.TorchItem.Faces);
+
         Faces(m.ScoriaBlock, "Scoria");
         Faces(m.BasaltBlock, "Basalt");
         Faces(m.EmberstoneBlock, "Emberstone");

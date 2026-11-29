@@ -25,6 +25,7 @@ public record class ModuleNative(
     EntMut FurnaceBlock,
     EntMut BurningFurnaceBlock,
     EntMut GlowstoneBlock,
+    EntMut TorchItem,
 
     EntMut ScoriaBlock,
     EntMut BasaltBlock,

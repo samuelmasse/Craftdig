@@ -57,7 +57,7 @@ public class DimensionChunkRenderScheduler(DimensionChunks chunks, DimensionBloc
             return true;
 
         if (!uniform.IsSolid)
-            return false;
+            return uniform.TorchMount != null;
 
         if (uniform.LightOpacity < LightLevel.Max || sz == 0 || sz == SectionHeight - 1 ||
             !IsUniformOpaque(blocks, sz - 1) ||

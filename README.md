@@ -29,6 +29,9 @@ Mine stone for cobblestone, then use three cobblestone in the same pattern for a
 Overworld chunks contain coal, iron, gold, redstone, and diamond veins. A wooden pick can harvest coal, a stone
 pick can harvest iron, and an iron pick can harvest all five. Breaking an ore with an insufficient pick loses the drop.
 
+Place one coal above any wood stick in either crafting grid to make four torches. Place a torch on a solid floor or wall
+to light the area. Breaking its support drops the torch.
+
 Eight planks around an empty center make a chest. Right-click to open its 27 slots. Place a second chest beside
 it for 54 slots, and keep the lids clear. Players share the same contents. Breaking one half drops only its contents.
 

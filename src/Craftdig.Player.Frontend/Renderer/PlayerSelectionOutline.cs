@@ -20,9 +20,9 @@ public class PlayerSelectionOutline
         vao = gl.GenVertexArray();
     }
 
-    public void Render(Vec3 offset, Mat4 clipFromWorld, Vec2 canvas)
+    public void Render(Vec3 offset, Box3 bounds, Mat4 clipFromWorld, Vec2 canvas)
     {
-        var transform = clipFromWorld * Mat4.CreateTranslation(offset);
+        var transform = clipFromWorld * Mat4.CreateTranslation(offset + bounds.Min.Swizzle()) * Mat4.CreateScale(bounds.Size.Swizzle());
         gl.UseProgram(program.Id);
         gl.ProgramUniformMatrix4fv(program.Id, clipFromBlock, in transform);
         gl.ProgramUniform2f(program.Id, viewportSize, canvas);

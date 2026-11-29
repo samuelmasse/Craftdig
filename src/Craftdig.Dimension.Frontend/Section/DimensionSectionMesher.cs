@@ -45,9 +45,16 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
         Ent[] blockSamples,
         LightLevels[] lightSamples)
     {
-        var block = blockSamples[SampleIndex(x, y, z)];
+        int index = SampleIndex(x, y, z);
+        var block = blockSamples[index];
+
         if (!block.IsSolid)
+        {
+            if (block.TorchMount is { } mount)
+                RenderTorch(vertices, new(x, z, y), mount, block.Faces.Front, lightSamples[index]);
+
             return;
+        }
 
         var rloc = new Vec3i(x, z, y);
         var faces = block.Faces;
@@ -128,6 +135,34 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
 
         bool Occludes(Vec3i sample) =>
             blockSamples[SampleIndex(sample.X, sample.Y, sample.Z)].LightOpacity >= LightLevel.Max;
+    }
+
+    private void RenderTorch(List<BlockVertex> vertices, Vec3 origin, TorchMount mount, int texture, LightLevels light)
+    {
+        var foot = origin + mount.Foot.Swizzle();
+        var stem = (mount.Tip - mount.Foot).Swizzle();
+        const float radius = TorchMount.Radius;
+        const float left = 7f / 16;
+        const float right = 9f / 16;
+
+        foreach (var face in cube.Faces)
+        {
+            var quad = face.Quad;
+            float bottom = face.Normal.Y > 0 ? 8f / 16 : 0;
+            float top = face.Normal.Y < 0 ? 2f / 16 : 10f / 16;
+            float shade = face.Normal.Y > 0 ? 1 : face.Normal.X != 0 ? 0.8f : 0.9f;
+            var lighting = new Vec3(shade, light.Sky / (float)LightLevel.Max, light.Block / (float)LightLevel.Max);
+            Add(quad.TopLeft, left, top);
+            Add(quad.TopRight, right, top);
+            Add(quad.BottomLeft, left, bottom);
+            Add(quad.BottomRight, right, bottom);
+
+            void Add(Vec3 corner, float u, float v)
+            {
+                var across = new Vec3(corner.X - 0.5f, 0, corner.Z - 0.5f) * (2 * radius);
+                vertices.Add(new(foot + stem * corner.Y + across, lighting, (u, v, texture)));
+            }
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

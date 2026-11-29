@@ -8,6 +8,7 @@ public class DimensionBackend(
     DimensionRegionReceiver regionReceiver,
     DimensionRegionInvalidation regionInvalidation,
     DimensionConstruction construction,
+    DimensionAttachments attachments,
     DimensionLighting lighting,
     DimensionInventoryBackend inventory,
     DimensionFurnaces furnaces,
@@ -15,6 +16,7 @@ public class DimensionBackend(
 {
     public void Tick()
     {
+        attachments.Tick();
         construction.Tick();
         furnaces.Tick();
         inventory.Tick();

@@ -60,7 +60,12 @@ public class DimensionRegionThreadReader(
         var section = blocks.Slice(sz);
         foreach (var run in runs)
         {
-            section[..run.Count].Fill(moduleIndices[run.Value]);
+            var block = moduleIndices[run.Value];
+
+            if (block.TorchMount != null)
+                blocks.MarkAttachmentSection(sz);
+
+            section[..run.Count].Fill(block);
             section = section[run.Count..];
         }
     }

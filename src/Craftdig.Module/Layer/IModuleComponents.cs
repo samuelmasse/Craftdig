@@ -38,6 +38,9 @@ public interface IModuleComponents
     int FuelTicks { get; set; }
     bool IsBuildable { get; set; }
     bool IsSolid { get; set; }
+    bool SupportsAttachments { get; set; }
+    IReadOnlyDictionary<Vec3i, Ent>? MountedVariants { get; set; }
+    TorchMount? TorchMount { get; set; }
     byte LightEmission { get; set; }
     byte LightOpacity { get; set; }
     int MaxStack { get; set; }

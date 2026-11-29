@@ -185,7 +185,7 @@ public class PlayerRenderer(
         gl.Disable(GlEnableCap.CullFace);
 
         if (selection is { } hit)
-            outline.Render((Vec3)(hit.Loc.Swizzle() - pos), perspective.Projection * perspective.View, canvas);
+            outline.Render((Vec3)(hit.Loc.Swizzle() - pos), hit.Bounds, perspective.Projection * perspective.View, canvas);
 
         gl.ResetDepthFunc();
         gl.Disable(GlEnableCap.DepthTest);

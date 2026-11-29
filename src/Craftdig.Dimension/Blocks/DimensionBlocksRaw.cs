@@ -32,6 +32,10 @@ public class DimensionBlocksRaw(DimensionChunks chunks)
             return false;
 
         blocks[loc] = block;
+
+        if (block.TorchMount != null)
+            blocks.MarkAttachmentSection(loc.Z >> SectionBits);
+
         return true;
     }
 
