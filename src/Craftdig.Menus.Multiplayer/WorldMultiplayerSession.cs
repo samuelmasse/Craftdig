@@ -52,8 +52,9 @@ public class WorldMultiplayerSession(
             loader.Get<DimensionLoader>().Run();
             loader.Get<DimensionFrontendLoader>().Run(meshPoolCount: 1);
         });
-        var nextPlayer = graph.Scope<PlayerScope>(nextView, "Multiplayer player")
-            .With(new PlayerEnt(nextView.Get<DimensionEntArena>().Alloc()));
+        var nextPlayer = graph.Scope<PlayerScope>(nextView, "Multiplayer player");
+        var body = nextView.Get<DimensionEntArena>().Alloc();
+        graph.Run<PlayerLoaderScope>(nextPlayer, "Player load", loader => loader.Get<PlayerFrontendLoader>().Run(body));
         var unload = nextView.Get<DimensionChunkUnloaderHandlers>();
         unload.Add(nextView.Get<DimensionChunkFrontendUnloader>().Unload);
         unload.Add(nextPlayer.Get<PlayerChunkClientUnloader>().Unload);
@@ -90,8 +91,7 @@ public class WorldMultiplayerSession(
 
         player.Get<PlayerEntUpdateQueue>().Clear();
         player.Get<PlayerEntReplicas>().Clear();
-        player.Get<PlayerGl>().Dispose();
-        graph.End(player);
+        graph.End(player, ending => ending.Scope<PlayerLoaderScope>().Get<PlayerFrontendUnloader>().Run());
         graph.End(view, ending =>
         {
             var loader = ending.Scope<DimensionLoaderScope>();

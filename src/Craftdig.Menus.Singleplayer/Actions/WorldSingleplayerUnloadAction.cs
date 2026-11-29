@@ -12,13 +12,12 @@ public class WorldSingleplayerUnloadAction(
 
     public void Detach()
     {
-        if (playerScope != null)
-        {
-            playerScope.Get<PlayerMetrics>().Stop();
-            playerScope.Get<PlayerGl>().Dispose();
-            graph.End(playerScope);
-            playerScope = null;
-        }
+        if (playerScope == null)
+            return;
+
+        playerScope.Get<PlayerMetrics>().Stop();
+        graph.End(playerScope, ending => ending.Scope<PlayerLoaderScope>().Get<PlayerFrontendUnloader>().Run());
+        playerScope = null;
     }
 
     public void Run()
