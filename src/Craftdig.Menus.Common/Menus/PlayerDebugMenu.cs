@@ -45,6 +45,7 @@ public class PlayerDebugMenu(
         ];
 
         Node(root, out var list)
+            .IsDisabledV(true)
             .SizeInnerMaxRelativeV(s.Horizontal)
             .SizeInnerSumRelativeV(s.Vertical)
             .InnerLayoutV(InnerLayout.VerticalList);
