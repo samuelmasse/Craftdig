@@ -6,6 +6,8 @@ public class PlayerDroppedItemMesher(
     WorldTick tick,
     DimensionPlayerBag players,
     DimensionRemoteInterpolation remote,
+    DimensionLights lights,
+    PlayerItemSpriteMesher sprites,
     PlayerBlockCubeMesher cubes)
 {
     public void Mesh(List<BlockVertex> vertices, Ent drop, Vec3d position, Vec3d origin)
@@ -32,6 +34,17 @@ public class PlayerDroppedItemMesher(
             }
         }
 
-        cubes.Mesh(vertices, position, origin, drop.DroppedItem.Faces, size, yaw: yaw, sprite: !drop.DroppedItem.IsBlock);
+        var item = drop.DroppedItem;
+
+        if (item.IsBlock)
+        {
+            cubes.Mesh(vertices, position, origin, item.Faces, size, yaw: yaw);
+            return;
+        }
+
+        var levels = lights.Get(position.ToLoc());
+        var light = new Vec2(levels.Sky, levels.Block) / LightLevel.Max;
+        var rotation = Quat.CreateFromAxisAngle(Vec3.UnitY, yaw);
+        sprites.Mesh(vertices, item, (Vec3)(position.Swizzle() - origin), rotation, size, light);
     }
 }

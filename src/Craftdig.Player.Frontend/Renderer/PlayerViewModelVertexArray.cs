@@ -9,6 +9,7 @@ public class PlayerViewModelVertexArray
     public PlayerViewModelVertexArray(
         RootQuadIndexBuffer quadIndexBuffer,
         DimensionBlockProgram blockProgram,
+        PlayerViewModelMesher mesher,
         PlayerGl gl)
     {
         Vbo = gl.GenBuffer();
@@ -18,13 +19,13 @@ public class PlayerViewModelVertexArray
         gl.BindBuffer(GlBufferTarget.ElementArrayBuffer, quadIndexBuffer.Id);
         gl.BufferData(
             GlBufferTarget.ArrayBuffer,
-            PlayerViewModelMesher.MaxVertices * BlockVertex.Size,
+            mesher.MaxVertices * BlockVertex.Size,
             0,
             GlBufferUsage.DynamicDraw);
         blockProgram.SetAttributes();
         gl.UnbindBuffer(GlBufferTarget.ArrayBuffer);
         gl.UnbindVertexArray();
 
-        quadIndexBuffer.EnsureCapacity(PlayerViewModelMesher.MaxVertices);
+        quadIndexBuffer.EnsureCapacity(mesher.MaxVertices);
     }
 }

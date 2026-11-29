@@ -10,18 +10,13 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
         BlockFaces faces,
         float size,
         int overlayTexture = 0,
-        float yaw = 0,
-        bool sprite = false)
+        float yaw = 0)
     {
         var center = (Vec3)(worldPosition.Swizzle() - origin);
-        var scale = sprite ? new Vec3(size, size, 0.015f) : new Vec3(size);
         var rotation = Quat.CreateFromAxisAngle(Vec3.UnitY, yaw);
 
         AddQuad(cube.Front, 0.8f, faces.Front);
         AddQuad(cube.Back, 0.8f, faces.Back);
-        if (sprite)
-            return;
-
         AddQuad(cube.Left, 0.6f, faces.Left);
         AddQuad(cube.Right, 0.6f, faces.Right);
         AddQuad(cube.Top, 1f, faces.Top);
@@ -45,6 +40,6 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
             vertices.Add(new(Vertex(quad.BottomRight), lighting, (1, 0, texture)));
         }
 
-        Vec3 Vertex(Vec3 corner) => center + rotation * ((corner - new Vec3(0.5f)) * scale);
+        Vec3 Vertex(Vec3 corner) => center + rotation * ((corner - new Vec3(0.5f)) * size);
     }
 }

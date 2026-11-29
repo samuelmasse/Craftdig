@@ -16,7 +16,7 @@ public class PlayerViewModelRenderer(
     PlayerViewModelAnimation animation,
     PlayerViewModelMesher mesher)
 {
-    private readonly BlockVertex[] vertices = new BlockVertex[PlayerViewModelMesher.MaxVertices];
+    private readonly BlockVertex[] vertices = new BlockVertex[mesher.MaxVertices];
 
     public void Render(Vec2 canvas)
     {

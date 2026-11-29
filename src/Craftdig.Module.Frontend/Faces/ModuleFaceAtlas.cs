@@ -29,6 +29,8 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
         }
     }
 
+    public ImageData Image(int layer) => images[layer];
+
     public void Bind(GlTextureUnit unit)
     {
         if (lastCount != images.Count)

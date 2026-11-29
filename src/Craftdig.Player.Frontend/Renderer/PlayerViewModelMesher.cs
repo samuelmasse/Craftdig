@@ -1,9 +1,9 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
+public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas, ModuleItemSprites models, PlayerItemSpriteMesher sprites)
 {
-    public const int MaxVertices = 24;
+    public int MaxVertices { get; } = Math.Max(24, models.MaxVertexCount);
 
     public static readonly Vec3 ArmShoulderRest = (0.48f, -0.84f, -0.53f);
     private static readonly Vec3 ArmSize = (0.25f, 0.75f, 0.25f);
@@ -15,10 +15,16 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         Quat.CreateFromAxisAngle(Vec3.UnitY, Radians(-135)) *
         Quat.CreateFromAxisAngle(Vec3.UnitZ, 0.1f);
 
-    private static readonly Vec3 BlockCenterRest = (0.56f, -0.52f, -0.72f);
+    private static readonly Vec3 HandRest = (0.56f, -0.52f, -0.72f);
     private static readonly Vec3 BlockCenterPivot = new(0.5f);
-    private static readonly float BlockRestYaw = Radians(45);
+    private static readonly float HandRestYaw = Radians(45);
     private const float BlockScale = 0.4f;
+    // The right-hand display transform is relative to the hand before its 45-degree block yaw.
+    private static readonly Quat SpriteHandBasis = Quat.CreateFromAxisAngle(Vec3.UnitY, -HandRestYaw);
+    private static readonly Vec3 SpriteOffset = new Vec3(1.13f, 3.2f, 1.13f) / 16f;
+    private static readonly Quat SpriteRestRotation =
+        Quat.CreateFromAxisAngle(Vec3.UnitY, Radians(-90)) * Quat.CreateFromAxisAngle(Vec3.UnitZ, Radians(25));
+    private const float SpriteScale = 0.68f;
 
     private const float ColumnWidth = 0.25f;
     private const float CapV = 0.75f;
@@ -39,6 +45,13 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         float block)
     {
         int count = 0;
+        if (item != default && !item.IsBlock)
+        {
+            var swing = HandRotation(pose.Rotation) * SpriteHandBasis;
+            var center = HandRest + pose.Offset.Swizzle() + swing * SpriteOffset;
+            return sprites.Mesh(vertices, item, center, swing * SpriteRestRotation, SpriteScale, (sky, block));
+        }
+
         if (item != default)
             MeshBlock(vertices, ref count, pose, item, sky, block);
         else
@@ -106,10 +119,10 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         float sky,
         float block)
     {
-        var origin = BlockCenterRest + pose.Offset.Swizzle();
-        var rotation = BlockRotation(pose.Rotation);
+        var origin = HandRest + pose.Offset.Swizzle();
+        var rotation = HandRotation(pose.Rotation);
         var faces = item.Faces;
-        var size = item.IsBlock ? new Vec3(BlockScale) : new Vec3(BlockScale, BlockScale, 0.025f);
+        var size = new Vec3(BlockScale);
         var uv = new Vec4(0, 0, 1, 1);
 
         AddQuad(vertices, ref count, cube.Top, size, BlockCenterPivot, origin, rotation, faces.Top, uv, sky, block);
@@ -184,8 +197,8 @@ public class PlayerViewModelMesher(RootCube cube, ModuleFaceAtlas faceAtlas)
         Quat.CreateFromAxisAngle(Vec3.UnitX, -rotation.X) *
         Quat.CreateFromAxisAngle(Vec3.UnitZ, -rotation.Y);
 
-    private Quat BlockRotation(Vec3 rotation) =>
-        Quat.CreateFromAxisAngle(Vec3.UnitY, BlockRestYaw - rotation.Z) *
+    private Quat HandRotation(Vec3 rotation) =>
+        Quat.CreateFromAxisAngle(Vec3.UnitY, HandRestYaw - rotation.Z) *
         Quat.CreateFromAxisAngle(Vec3.UnitZ, -rotation.Y) *
         Quat.CreateFromAxisAngle(Vec3.UnitX, -rotation.X);
 
