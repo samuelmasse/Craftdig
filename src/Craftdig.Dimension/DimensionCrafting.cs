@@ -84,7 +84,7 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
             var slot = slots[i];
 
             if (slot != default)
-                slots[i] = slot.Count == batches ? default : new(slot.Item, slot.Count - batches);
+                slots[i] = slot.WithCount(slot.Count - batches);
         }
     }
 
@@ -136,6 +136,6 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
         int left = Slots.Store(player, stack);
 
         if (left > 0)
-            overflow?.Invoke(new(stack.Item, left));
+            overflow?.Invoke(stack.WithCount(left));
     }
 }

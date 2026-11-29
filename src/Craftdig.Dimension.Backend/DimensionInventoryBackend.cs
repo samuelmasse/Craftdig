@@ -46,7 +46,7 @@ public class DimensionInventoryBackend(
         var result = operations.Apply(player, operation, out var dropped);
 
         if (dropped != default)
-            drops.Toss(player, dropped.Item, dropped.Count);
+            drops.Toss(player, dropped);
 
         if (result == InventoryApplyResult.Changed)
         {
@@ -81,7 +81,7 @@ public class DimensionInventoryBackend(
 
     public InventoryApplyResult Close(EntMutIdx player)
     {
-        var result = crafting.Close(player, stack => drops.Toss(player, stack.Item, stack.Count));
+        var result = crafting.Close(player, stack => drops.Toss(player, stack));
 
         if (result == InventoryApplyResult.Changed)
             player.InventoryRevision++;

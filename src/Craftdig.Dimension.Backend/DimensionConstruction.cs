@@ -82,7 +82,7 @@ public class DimensionConstruction(
             if (harvest && block.BreakDrop != default)
             {
                 int count = Random.Shared.Next(block.MinDropCount, block.MaxDropCount + 1);
-                drops.Spawn(block.BreakDrop, loc, count);
+                drops.Spawn(new(block.BreakDrop, count), loc);
             }
         }
         ResetMining(ent);
@@ -109,7 +109,7 @@ public class DimensionConstruction(
             return;
         if (blocks.TrySet(loc, slot.Item) && !ent.IsCreativePlayer)
         {
-            ent.HotBarSlots[ent.HotBarIndex] = slot.Count == 1 ? default : new(slot.Item, slot.Count - 1);
+            ent.HotBarSlots[ent.HotBarIndex] = slot.WithCount(slot.Count - 1);
             ent.InventoryRevision++;
         }
     }

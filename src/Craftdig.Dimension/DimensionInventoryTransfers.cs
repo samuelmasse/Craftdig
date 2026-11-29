@@ -34,11 +34,11 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
             var slots = address.Resolve(player)!;
             var slot = slots[address.Index];
             int amount = spread.Addition(cursor, slot);
-            slots[address.Index] = new(cursor.Item, slot.Count + amount);
+            slots[address.Index] = cursor.WithCount(slot.Count + amount);
             remaining -= amount;
         }
 
-        player.Offhand = remaining == 0 ? default : new(cursor.Item, remaining);
+        player.Offhand = cursor.WithCount(remaining);
         return InventoryApplyResult.Changed;
     }
 
@@ -62,7 +62,7 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
         if (left == stack.Count)
             return InventoryApplyResult.Accepted;
 
-        slots[source.Index] = left == 0 ? default : new(stack.Item, left);
+        slots[source.Index] = stack.WithCount(left);
         return InventoryApplyResult.Changed;
     }
 
@@ -85,7 +85,7 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
 
                 if (add > 0)
                 {
-                    slots[i] = new(stack.Item, slot.Count + add);
+                    slots[i] = stack.WithCount(slot.Count + add);
                     left -= add;
                 }
             }
@@ -138,7 +138,7 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
                     continue;
 
                 int take = Math.Min(limit - count, slot.Count);
-                slots[address.Index] = take == slot.Count ? default : new(slot.Item, slot.Count - take);
+                slots[address.Index] = take == slot.Count ? default : slot.WithCount(slot.Count - take);
                 count += take;
             }
         }
@@ -146,7 +146,7 @@ public class DimensionInventoryTransfers(WorldModuleIndices modules)
         if (count == cursor.Count)
             return InventoryApplyResult.Accepted;
 
-        player.Offhand = new(cursor.Item, count);
+        player.Offhand = cursor.WithCount(count);
         return InventoryApplyResult.Changed;
     }
 

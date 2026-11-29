@@ -15,26 +15,26 @@ public class DimensionItemDrops(
     private readonly Dictionary<EntMutIdx, (Guid PlayerId, double DistanceSquared)> nearest = [];
     private readonly List<EntPtrIdx> flying = [];
 
-    public void Spawn(Ent item, Vec3i loc, int count)
+    public void Spawn(ItemSlot stack, Vec3i loc)
     {
-        var drop = Spawn(item, (Vec3d)loc + new Vec3d(0.5), (0, 0, 0.1));
-        drop.ExtraDropCount = count - 1;
+        Spawn(stack, (Vec3d)loc + new Vec3d(0.5), (0, 0, 0.1));
     }
 
-    public void Toss(EntMutIdx player, Ent item, int count = 1)
+    public void Toss(EntMutIdx player, ItemSlot stack)
     {
         var velocity = player.Velocity + player.LookAt.Normalized * 0.38 + new Vec3d(0, 0, 0.14);
-        var drop = Spawn(item, player.Position - new Vec3d(0, 0, 0.15), velocity);
-        drop.ExtraDropCount = count - 1;
+        var drop = Spawn(stack, player.Position - new Vec3d(0, 0, 0.15), velocity);
         drop.ThrownBy = player.Id;
         drop.ThrowerPickupAfter = clock.Time + 40;
     }
 
-    private EntPtrIdx Spawn(Ent item, Vec3d position, Vec3d velocity)
+    private EntPtrIdx Spawn(ItemSlot stack, Vec3d position, Vec3d velocity)
     {
         var drop = arena.Alloc();
         drop.Mutate()
-            .DroppedItem(item)
+            .DroppedItem(stack.Item)
+            .ExtraDropCount(stack.Count - 1)
+            .DropDamage(stack.Damage)
             .Position(position)
             .PrevPosition(position)
             .Velocity(velocity)
@@ -114,7 +114,7 @@ public class DimensionItemDrops(
             }
 
             int count = 1 + drop.ExtraDropCount;
-            int left = Slots.Store(player, new(drop.DroppedItem, count));
+            int left = Slots.Store(player, new(drop.DroppedItem, count, drop.DropDamage));
 
             if (left < count)
                 player.InventoryRevision++;

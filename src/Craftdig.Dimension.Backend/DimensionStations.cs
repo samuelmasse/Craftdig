@@ -22,7 +22,7 @@ public class DimensionStations(DimensionBlocks blocks, DimensionStationIndex ind
             var stack = slots[i];
 
             if (stack.Count > 0)
-                drops.Spawn(stack.Item, loc, stack.Count);
+                drops.Spawn(stack, loc);
         }
 
         index.Remove(station);

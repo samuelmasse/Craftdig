@@ -58,8 +58,8 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
             if (slot == default || !IsValid(slot))
                 return InventoryApplyResult.Rejected;
 
-            dropped = click == InventoryClick.DropStack ? slot : new(slot.Item, 1);
-            slots[source.Index] = slot.Count == dropped.Count ? default : new(slot.Item, slot.Count - dropped.Count);
+            dropped = click == InventoryClick.DropStack ? slot : slot.WithCount(1);
+            slots[source.Index] = slot.WithCount(slot.Count - dropped.Count);
             return InventoryApplyResult.Changed;
         }
 
@@ -74,8 +74,8 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
             if (take <= 0 || click is not (InventoryClick.Primary or InventoryClick.Secondary))
                 return InventoryApplyResult.Rejected;
 
-            ent.Offhand = new(slot.Item, cursor.Count + take);
-            slots[source.Index] = slot.Count == take ? default : new(slot.Item, slot.Count - take);
+            ent.Offhand = slot.WithCount(cursor.Count + take);
+            slots[source.Index] = slot.WithCount(slot.Count - take);
             return InventoryApplyResult.Changed;
         }
 
@@ -108,8 +108,8 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
         if (cursor == default || !IsValid(cursor) || click is not (InventoryClick.DropOne or InventoryClick.DropStack))
             return InventoryApplyResult.Rejected;
 
-        dropped = click == InventoryClick.DropOne ? new(cursor.Item, 1) : cursor;
-        ent.Offhand = cursor.Count == dropped.Count ? default : new(cursor.Item, cursor.Count - dropped.Count);
+        dropped = click == InventoryClick.DropOne ? cursor.WithCount(1) : cursor;
+        ent.Offhand = cursor.WithCount(cursor.Count - dropped.Count);
         return InventoryApplyResult.Changed;
     }
 
@@ -143,7 +143,7 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
                 cursor = new(item, 1);
             else if (cursor.Count == 1)
                 cursor = default;
-            else cursor = new(cursor.Item, cursor.Count - 1);
+            else cursor = cursor.WithCount(cursor.Count - 1);
         }
         else return InventoryApplyResult.Rejected;
 
@@ -172,14 +172,14 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
             cursor = slot;
             slot = default;
         }
-        else if (slot.Item == cursor.Item)
+        else if (slot.Item == cursor.Item && slot.Damage == cursor.Damage)
         {
             int give = Math.Min(cursor.Count, slot.Item.MaxStack - slot.Count);
             if (give == 0)
                 return;
 
-            slot = new(slot.Item, slot.Count + give);
-            cursor = cursor.Count == give ? default : new(cursor.Item, cursor.Count - give);
+            slot = slot.WithCount(slot.Count + give);
+            cursor = cursor.WithCount(cursor.Count - give);
         }
         else (slot, cursor) = (cursor, slot);
     }
@@ -192,16 +192,16 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices, Dime
             if (give == 0)
                 return;
 
-            cursor = new(slot.Item, give);
-            slot = slot.Count == give ? default : new(slot.Item, slot.Count - give);
+            cursor = slot.WithCount(give);
+            slot = slot.WithCount(slot.Count - give);
         }
-        else if (slot.Item == default || slot.Item == cursor.Item)
+        else if (slot.Item == default || slot.Item == cursor.Item && slot.Damage == cursor.Damage)
         {
             if (slot.Count == cursor.Item.MaxStack)
                 return;
 
-            slot = new(cursor.Item, slot.Count + 1);
-            cursor = cursor.Count == 1 ? default : new(cursor.Item, cursor.Count - 1);
+            slot = cursor.WithCount(slot.Count + 1);
+            cursor = cursor.WithCount(cursor.Count - 1);
         }
         else (slot, cursor) = (cursor, slot);
     }

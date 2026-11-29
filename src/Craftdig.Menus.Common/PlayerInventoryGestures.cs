@@ -64,7 +64,7 @@ public class PlayerInventoryGestures(
                 remaining -= painting.Spread.Addition(cursor, Read(address));
             }
 
-            return remaining <= 0 ? default : new(cursor.Item, remaining);
+            return cursor.WithCount(remaining);
         }
     }
 
@@ -79,7 +79,7 @@ public class PlayerInventoryGestures(
             return slot;
 
         int add = drag.Spread.Addition(cursor, slot);
-        return add > 0 ? new(cursor.Item, slot.Count + add) : slot;
+        return add > 0 ? cursor.WithCount(slot.Count + add) : slot;
     }
 
     private bool Shift => keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);

@@ -15,12 +15,16 @@ public interface IDimensionComponents
     [Saved][Synced(EntSyncAudience.Observers)] Vec3 LookAt { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.ArmorCount)] Ent[]? ArmorSlotEnts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.ArmorCount)] int[]? ArmorSlotCounts { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner, Slots.ArmorCount)] int[]? ArmorSlotDamage { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.InventoryCount)] Ent[]? InventorySlotEnts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.InventoryCount)] int[]? InventorySlotCounts { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner, Slots.InventoryCount)] int[]? InventorySlotDamage { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.HotBarCount)] Ent[]? HotBarSlotEnts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.HotBarCount)] int[]? HotBarSlotCounts { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner, Slots.HotBarCount)] int[]? HotBarSlotDamage { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.CraftCount)] Ent[]? CraftSlotEnts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.CraftCount)] int[]? CraftSlotCounts { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner, Slots.CraftCount)] int[]? CraftSlotDamage { get; set; }
     bool NeedsCraftRecovery { get; set; }
     [Synced(EntSyncAudience.Owner)] int CraftGridSize { get; set; }
     [Synced(EntSyncAudience.Owner)] Vec3i CraftTableLocation { get; set; }
@@ -28,6 +32,7 @@ public interface IDimensionComponents
     [Synced(EntSyncAudience.Owner)] int StationSlotCount { get; set; }
     [Synced(EntSyncAudience.Owner, Slots.DoubleChestCount)] Ent[]? StationViewItems { get; set; }
     [Synced(EntSyncAudience.Owner, Slots.DoubleChestCount)] int[]? StationViewCounts { get; set; }
+    [Synced(EntSyncAudience.Owner, Slots.DoubleChestCount)] int[]? StationViewDamage { get; set; }
     Guid FirstStationId { get; set; }
     Guid SecondStationId { get; set; }
     Vec3i FirstStationLocation { get; set; }
@@ -39,11 +44,13 @@ public interface IDimensionComponents
     [Saved] StationKind StoredStation { get; set; }
     [Saved] Ent[]? StoredItems { get; set; }
     [Saved] int[]? StoredCounts { get; set; }
+    [Saved] int[]? StoredDamage { get; set; }
     [Saved] int BurnRemaining { get; set; }
     [Saved] int BurnDuration { get; set; }
     [Saved] int CookTicks { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] Ent OffhandEnt { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int OffhandCount { get; set; }
+    [Saved][Synced(EntSyncAudience.Owner)] int OffhandDamage { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int HotBarIndex { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] long InventoryRevision { get; set; }
     [Saved] bool IsFlying { get; set; }
@@ -59,6 +66,7 @@ public interface IDimensionComponents
     [Saved][Synced] Ent DroppedItem { get; set; }
     // Each loose item represents one unit plus any extras stacked with it.
     [Saved] int ExtraDropCount { get; set; }
+    [Saved] int DropDamage { get; set; }
     [Synced] ItemPickup Pickup { get; set; }
 
     // Chunk

@@ -19,40 +19,51 @@ public static class Slots
     {
         public ItemSlot Offhand
         {
-            get => new(ent.OffhandEnt, ent.OffhandCount);
+            get => new(ent.OffhandEnt, ent.OffhandCount, ent.OffhandDamage);
             set
             {
                 ent.OffhandEnt = value.Item;
                 ent.OffhandCount = value.Count;
+                ent.OffhandDamage = value.Damage;
             }
         }
 
         public SlotArray CraftSlots => From<
             DimensionComponents.CraftSlotCounts,
             DimensionComponents.CraftSlotEnts,
+            DimensionComponents.CraftSlotDamage,
             T>(ent, CraftCount);
 
-        public SlotArray StationSlots =>
-            From<DimensionComponents.StationViewCounts, DimensionComponents.StationViewItems, T>(ent, DoubleChestCount);
+        public SlotArray StationSlots => From<
+            DimensionComponents.StationViewCounts,
+            DimensionComponents.StationViewItems,
+            DimensionComponents.StationViewDamage,
+            T>(ent, DoubleChestCount);
 
-        public SlotArray StoredSlots => From<DimensionComponents.StoredCounts, DimensionComponents.StoredItems, T>(ent,
-            ent.StoredStation == StationKind.Furnace ? FurnaceCount : ChestCount);
+        public SlotArray StoredSlots => From<
+            DimensionComponents.StoredCounts,
+            DimensionComponents.StoredItems,
+            DimensionComponents.StoredDamage,
+            T>(ent, ent.StoredStation == StationKind.Furnace ? FurnaceCount : ChestCount);
 
         public int OpenSlotCount => ent.OpenStation != StationKind.None ? ent.StationSlotCount : ent.CraftGridSize;
 
         public SlotArray ArmorSlots => From<
             DimensionComponents.ArmorSlotCounts,
             DimensionComponents.ArmorSlotEnts,
+            DimensionComponents.ArmorSlotDamage,
             T>(ent, ArmorCount);
 
         public SlotArray HotBarSlots => From<
             DimensionComponents.HotBarSlotCounts,
             DimensionComponents.HotBarSlotEnts,
+            DimensionComponents.HotBarSlotDamage,
             T>(ent, HotBarCount);
 
         public SlotArray InventorySlots => From<
             DimensionComponents.InventorySlotCounts,
             DimensionComponents.InventorySlotEnts,
+            DimensionComponents.InventorySlotDamage,
             T>(ent, InventoryCount);
     }
 
@@ -65,7 +76,7 @@ public static class Slots
             var (slots, index) = room;
             int previous = slots[index].Count;
             int move = Math.Min(left, stack.Item.MaxStack - previous);
-            slots[index] = new(stack.Item, previous + move);
+            slots[index] = stack.WithCount(previous + move);
             left -= move;
         }
 
@@ -103,13 +114,13 @@ public static class Slots
         return null;
     }
 
-    public static SlotArray<C, E> From<C, E, T>(T ent, int length) where T : IEntMut
+    public static SlotArray<C, E, D> From<C, E, D, T>(T ent, int length) where T : IEntMut
     {
-        var array = ent.Get<SlotArray<C, E>, SlotArray<C, E>>();
+        var array = ent.Get<SlotArray<C, E, D>, SlotArray<C, E, D>>();
         if (array == null)
         {
-            array = new SlotArray<C, E>(ent, length);
-            ent.Set<SlotArray<C, E>, SlotArray<C, E>>(array);
+            array = new SlotArray<C, E, D>(ent, length);
+            ent.Set<SlotArray<C, E, D>, SlotArray<C, E, D>>(array);
         }
 
         return array;

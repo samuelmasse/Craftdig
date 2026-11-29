@@ -61,5 +61,5 @@ public class DimensionFurnaces(DimensionStationIndex stations, DimensionBlocks b
             blocks.TrySet(loc, block.ColdVariant);
     }
 
-    private static ItemSlot Consume(ItemSlot slot) => slot.Count == 1 ? default : new(slot.Item, slot.Count - 1);
+    private static ItemSlot Consume(ItemSlot slot) => slot.WithCount(slot.Count - 1);
 }
