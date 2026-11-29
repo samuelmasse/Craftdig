@@ -7,7 +7,7 @@ public class RootDevResources
 
     public string Project(string name) => Path.Join(resources, name);
 
-    public ModEntry Mod<T>() where T : ModLoader => new(typeof(T), Project(typeof(T).Assembly.GetName().Name!));
+    public ModEntry Mod<T>() where T : IModLoader => new(typeof(T), Project(typeof(T).Assembly.GetName().Name!));
 
     private static string FindResources()
     {

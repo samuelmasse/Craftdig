@@ -1,9 +1,9 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeLoader(ModuleNative m) : ModLoader
+public class ModuleNativeLoader(ModuleNative m) : IModLoader
 {
-    public override void Load()
+    public void Load()
     {
         m.OverworldDimension.Mutate()
             .IsDimension(true)

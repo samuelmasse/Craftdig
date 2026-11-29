@@ -13,7 +13,7 @@ public class ModuleLoader(
     {
         module.Handler(entInjector);
         foreach (var entry in mods.Entries)
-            ((ModLoader)scope.New(entry.Loader)).Load();
+            ((IModLoader)scope.New(entry.Loader)).Load();
 
         log.Info("Loaded {0} ents", ents.Span.Length);
     }

@@ -21,9 +21,9 @@ public class RootModFinder
 
         var assembly = Assembly.LoadFrom(assemblies[0]);
         var loaders = assembly.GetTypes().Where(type =>
-            type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters && type.IsAssignableTo(typeof(ModLoader))).ToArray();
+            type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters && type.IsAssignableTo(typeof(IModLoader))).ToArray();
         if (loaders.Length != 1)
-            throw new InvalidDataException($"Mod '{directory}' requires exactly one concrete ModLoader, found {loaders.Length}.");
+            throw new InvalidDataException($"Mod '{directory}' requires exactly one IModLoader implementation, found {loaders.Length}.");
 
         return new(loaders[0], directory);
     }

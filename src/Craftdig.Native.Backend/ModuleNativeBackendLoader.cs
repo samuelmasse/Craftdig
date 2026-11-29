@@ -1,9 +1,9 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeBackendLoader(ModuleNative m) : ModLoader
+public class ModuleNativeBackendLoader(ModuleNative m) : IModLoader
 {
-    public override void Load()
+    public void Load()
     {
         m.OverworldDimension.Mutate()
             .TerrainGeneratorType(typeof(DimensionNativeTerrainGenerator))

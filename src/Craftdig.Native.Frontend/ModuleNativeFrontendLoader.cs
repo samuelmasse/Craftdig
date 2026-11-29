@@ -1,9 +1,9 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeFrontendLoader(ModuleNative m) : ModLoader
+public class ModuleNativeFrontendLoader(ModuleNative m) : IModLoader
 {
-    public override void Load()
+    public void Load()
     {
         LoadFaces();
         LoadBlocks();
