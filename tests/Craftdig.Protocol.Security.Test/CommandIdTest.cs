@@ -24,6 +24,8 @@ public sealed class CommandIdTest
             (nameof(Commands.ServerStatus), 20010),
             (nameof(Commands.PresenceChallenge), 20011),
             (nameof(Commands.PresenceProof), 20012),
+            (nameof(Commands.DevCycleDimension), 20013),
+            (nameof(Commands.DimensionReady), 20014),
             (nameof(Commands.ClientStart), 30000),
             (nameof(Commands.ReadyAuth), 30001),
             (nameof(Commands.ChunkUpdate), 30002),

@@ -5,9 +5,11 @@ public class DimensionPlayerSpawner(
     Log log,
     WorldPlayerProfiles profiles,
     WorldIndicesWrapper indicesWrapper,
+    WorldModuleIndices indices,
     WorldPlayerSockets playerSockets,
     WorldPlayerSlots playerSlots,
     DimensionScope scope,
+    DimensionEnt dimension,
     DimensionPlayerSpawn spawn,
     DimensionEntArena entArena,
     DimensionEntIndex entIndex,
@@ -161,6 +163,7 @@ public class DimensionPlayerSpawner(
         ns.Send<WorldIndicesUpdateCommand, byte>(indicesWrapper.Wrap());
         ns.Send(new BeginTerrainLoadCommand
         {
+            DimensionIndex = indices[dimension],
             CenterCloc = ns.TerrainLoadCenter,
             SideLength = ns.TerrainLoadSideLength,
         });

@@ -20,6 +20,8 @@ public enum Commands : ushort
     PresenceChallenge = 20011,
     PresenceProof = 20012,
 
+    DevCycleDimension = 20013,
+    DimensionReady = 20014,
     ClientStart = 30000,
     ReadyAuth = 30001,
     ChunkUpdate = 30002,

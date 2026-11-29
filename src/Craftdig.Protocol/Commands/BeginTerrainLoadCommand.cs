@@ -5,6 +5,7 @@ public struct BeginTerrainLoadCommand : ICommand
 {
     public static ushort CommandId => (ushort)Commands.BeginTerrainLoad;
 
+    public int DimensionIndex;
     public Vec2i CenterCloc;
     public byte SideLength;
 }
