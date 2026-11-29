@@ -2,6 +2,7 @@ namespace Craftdig;
 
 [Module]
 public class ModuleSingleplayerPrepareWorldAction(
+    Log log,
     ModuleScope scope,
     ModuleWorldSession session,
     ModuleEnts definitions,
@@ -35,9 +36,23 @@ public class ModuleSingleplayerPrepareWorldAction(
             loader.Get<DimensionFrontendLoader>().Run(meshPoolCount);
         });
         session.Load(worldScope.Get<WorldSingleplayerUnloadAction>().Run);
-        var profile = worldScope.Get<WorldEntRegionStates>()[default].Ents.FirstOrDefault(ent => ent.IsWorldPlayer);
+        var id = worldScope.Get<WorldPlayerFiles>().LocalId();
+        if (worldScope.Get<WorldPlayerProfiles>().Open(id, out var profile, out var record) is { } profileError)
+        {
+            log.Error("Cannot open player in {0}: {1}", paths.Root, profileError);
+            session.Unload();
+            return;
+        }
+
         var destination = dimensions.ForPlayer(profile);
-        var player = destination.Get<DimensionSingleplayerFindPlayerAction>().Run(profile);
+        if (destination.Get<DimensionPlayerBodies>().Open(profile, record, out var player) is { } bodyError)
+        {
+            log.Error("Cannot open player in {0}: {1}", paths.Root, bodyError);
+            session.Unload();
+            return;
+        }
+
+        destination.Get<DimensionPlayerSpawn>().Prepare(player);
         destination.New<DimensionSingleplayerLoadingState>().Open(player);
     }
 }

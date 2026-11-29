@@ -10,9 +10,7 @@ public class DimensionPlayerTravel(
     DimensionEntRegionStates regions,
     DimensionIndexedComponents saved,
     WorldComponentWriters writers,
-    WorldEntIndex profiles,
-    DimensionEntRegionWriter bodies,
-    WorldEntRegionWriter profileWriter,
+    DimensionPlayerRecords records,
     DimensionBlocks blocks,
     DimensionPlayerSpawn spawn)
 {
@@ -33,8 +31,9 @@ public class DimensionPlayerTravel(
         if (index.Contains(source.Id))
             throw new InvalidDataException($"Player ID {source.Id} is already in use in {dimension.Name}.");
 
-        var profile = profiles[source.Id];
+        var profile = source.WorldPlayer;
         player = players.Create(source.Id);
+        player.WorldPlayer = profile;
 
         foreach (var component in saved.Indices)
         {
@@ -44,11 +43,12 @@ public class DimensionPlayerTravel(
                 writer.Copy(source, player);
         }
 
+        player.IsPlayer = true;
         player.Position = landing.Value;
         player.Velocity = default;
         spawn.Prepare(player);
-        bodies.Write(player);
-        profileWriter.Write(profile);
+        records.Commit(player);
+        profile.WorldDimension = dimension;
         return true;
     }
 

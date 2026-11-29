@@ -8,9 +8,8 @@ public interface IWorldComponents
     [Saved][Synced] long Time { get; set; }
 
     // World location
-    [Saved] Vec3d WorldPosition { get; set; }
-    [Saved] Ent WorldDimension { get; set; }
-    [Saved] bool IsWorldPlayer { get; set; }
+    Ent WorldDimension { get; set; }
+    bool IsWorldPlayer { get; set; }
 
     // Common
     [ComponentToString] Guid Id { get; set; }

@@ -69,9 +69,15 @@ public class ServerPlayerRequests(
     private bool TryJoin(NetSocket socket)
     {
         var id = profileIds.Get(socket.AuthenticatedUid!);
-        profiles.TryGet(id, out var profile);
+        if (profiles.Open(id, out var profile, out var record) is { } problem)
+        {
+            log.Error("Refusing to spawn player {0}: {1}", socket.Tag, problem);
+            socket.Disconnect();
+            return true;
+        }
+
         var name = socket.IdentitySession == null ? Encoding.ASCII.GetBytes(socket.AuthenticatedUsername!) : null;
-        return dimensions.ForPlayer(profile).Get<DimensionPlayerSpawner>().TrySpawn(socket, id, name);
+        return dimensions.ForPlayer(profile).Get<DimensionPlayerSpawner>().TrySpawn(socket, profile, record, name);
     }
 
     private bool TryTravel(NetSocket socket)

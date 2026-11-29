@@ -8,7 +8,7 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
 
     public DimensionScope ForPlayer(Ent profile)
     {
-        if (profile != default)
+        if (profile.WorldDimension != default)
             return Get(profile.WorldDimension);
 
         return Get(definitions.Single(ent => ent.IsDimension && ent.IsPlayerStart));

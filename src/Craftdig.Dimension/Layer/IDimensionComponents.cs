@@ -10,8 +10,8 @@ public interface IDimensionComponents
     [Saved][Synced] Box3d HitBox { get; set; }
 
     // Player
-    [Saved][Synced][ComponentToString] bool IsPlayer { get; set; }
-    [Saved] EntMutIdx WorldPlayer { get; set; }
+    [Synced][ComponentToString] bool IsPlayer { get; set; }
+    EntMutIdx WorldPlayer { get; set; }
     [Saved][Synced(EntSyncAudience.Observers)] Vec3 LookAt { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.ArmorCount)] Ent[]? ArmorSlotEnts { get; set; }
     [Saved][Synced(EntSyncAudience.Owner, Slots.ArmorCount)] int[]? ArmorSlotCounts { get; set; }

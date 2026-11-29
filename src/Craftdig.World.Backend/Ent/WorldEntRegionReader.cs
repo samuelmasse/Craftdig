@@ -70,12 +70,9 @@ public class WorldEntRegionReader(
         var ent = arena.Alloc(id);
         ent.IsLoading = true;
         components.Read(ent, data[..size], Unsafe.SizeOf<Guid>(), true);
-        Loaded(ent);
         ent.Ploc = new(region.Rloc, (byte)bucket, slot, size);
         ent.IsLoading = false;
         region.FreeMap.Take(bucket, slot);
         region.Ents.Add(ent);
     }
-
-    protected virtual void Loaded(EntPtrIdx allocation) { }
 }

@@ -13,11 +13,9 @@ public class DimensionPlayerIndex(DimensionEntArena arena)
     public EntMutIdx Create(Guid id)
     {
         var body = arena.Alloc(id);
-        Track(body);
+        allocations.Add(body, body);
         return body;
     }
-
-    public void Track(EntPtrIdx body) => allocations.Add(body, body);
 
     public void Release(Guid id) => allocations[this[id]].Dispose();
 
@@ -31,8 +29,6 @@ public class DimensionPlayerIndex(DimensionEntArena arena)
 
         return dict.TryGetValue(id, out ent);
     }
-
-    public bool IsDuplicated(Guid id) => collisions.ContainsKey(id);
 
     public void UpdateId(EntMutIdx ent, in EntChange<Guid> change)
     {

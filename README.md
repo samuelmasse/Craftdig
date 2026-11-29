@@ -11,8 +11,15 @@ dimension and position. Multiplayer clients render the dimension assigned to the
 In the development client, press F6 to travel Overworld → Nether → Aether → Overworld. The development server enables
 this action for multiplayer. F3 shows the current dimension.
 
-Inventory slots now save module indices. Player records containing inventory arrays from the previous runtime-handle
-format require conversion before loading.
+New worlds store each player's dimension, position, and inventory together in `Players/<guid>.player`.
+Travel commits this record before the game switches dimensions. Ordinary movement and inventory changes save
+in the background. A damaged player record is restored from its previous valid copy in `.bak` when available.
+
+The world seed and ID tables have checksummed backup copies. Terrain workers publish each changed region index
+after flushing the new section data. When loading a damaged section, the game logs its coordinates and regenerates
+it from the seed. Edits in that section can be lost. Healthy sections in the same chunk keep their edits.
+
+This development save format requires a new world. Earlier saves lack the protected ID tables and player records.
 
 ## Scope lifetimes
 

@@ -3,7 +3,7 @@ namespace Craftdig;
 [Dimension]
 public class DimensionPlayerSpawner(
     Log log,
-    WorldPlayerProfiles profiles,
+    DimensionPlayerBodies bodies,
     WorldIndicesWrapper indicesWrapper,
     WorldModuleIndices indices,
     WorldPlayerSockets playerSockets,
@@ -11,12 +11,9 @@ public class DimensionPlayerSpawner(
     DimensionScope scope,
     DimensionEnt dimension,
     DimensionPlayerSpawn spawn,
-    DimensionEntIndex entIndex,
-    DimensionPlayerIndex playerIndex,
-    DimensionEntRegionStates entRegionStates,
     DimensionSockets sockets)
 {
-    public bool TrySpawn(NetSocket ns, Guid profileId, byte[]? developmentName)
+    public bool TrySpawn(NetSocket ns, EntMutIdx worldPlayer, byte[]? record, byte[]? developmentName)
     {
         if (!ns.Connected)
             return true;
@@ -28,7 +25,7 @@ public class DimensionPlayerSpawner(
             return true;
         }
 
-        if (ResolvePlayer(profileId, out var worldPlayer, out var player) is { } conflict)
+        if (bodies.Open(worldPlayer, record, out var player) is { } conflict)
         {
             log.Error("Refusing to spawn player {0}: {1}", ns.Tag, conflict);
             ns.Disconnect();
@@ -39,7 +36,7 @@ public class DimensionPlayerSpawner(
         {
             if (HasConnectedSession(worldPlayer))
             {
-                log.Warn("Player ID {0} tried to connect more than once", profileId);
+                log.Warn("Player ID {0} tried to connect more than once", worldPlayer.Id);
                 ns.Disconnect();
                 return true;
             }
@@ -67,49 +64,6 @@ public class DimensionPlayerSpawner(
         }
 
         return false;
-    }
-
-    private string? ResolvePlayer(Guid profileId, out EntMutIdx worldPlayer, out EntMutIdx player)
-    {
-        player = default;
-        if (profiles.GetOrCreate(profileId, out worldPlayer, out bool created) is { } conflict)
-            return conflict;
-
-        return created ? Create(worldPlayer, out player) : Find(profileId, worldPlayer, out player);
-    }
-
-    private string? Find(Guid profileId, EntMutIdx worldPlayer, out EntMutIdx player)
-    {
-        if (playerIndex.TryGet(profileId, out player))
-            return RequirePlayerId(profileId, player);
-
-        if (playerIndex.IsDuplicated(profileId))
-            return $"player ID {profileId} has multiple saved player Ents";
-
-        var rloc = worldPlayer.WorldPosition.ToLoc().Xy.ToCloc().ToRloc();
-        entRegionStates.EnsureLoaded(rloc);
-
-        if (entIndex.IsDuplicated(profileId))
-            return $"player ID {profileId} collides with multiple dimension Ents";
-        if (!playerIndex.TryGet(profileId, out player))
-            return $"player ID {profileId} has no dimension player Ent after loading its region";
-        return RequirePlayerId(profileId, player);
-    }
-
-    private static string? RequirePlayerId(Guid profileId, EntMutIdx player) =>
-        player.Id == profileId
-            ? null
-            : $"player {profileId} uses a pre-Identity dimension Ent ID; start this protocol with a clean world";
-
-    private string? Create(EntMutIdx worldPlayer, out EntMutIdx player)
-    {
-        player = default;
-        if (entIndex.Contains(worldPlayer.Id))
-            return $"player ID {worldPlayer.Id} is already used by a dimension Ent";
-
-        player = playerIndex.Create(worldPlayer.Id);
-        spawn.Initialize(player);
-        return null;
     }
 
     public void Prepare(NetSocket ns, EntMutIdx player)
