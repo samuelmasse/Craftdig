@@ -14,7 +14,7 @@ public class PlayerMovement(
         if (doublePress.IsDoublePressed(Keys.W))
             movement.Sprint = MovementAction.Start;
 
-        if (doublePress.IsDoublePressed(Keys.Space))
+        if (ent.IsCreativePlayer && doublePress.IsDoublePressed(Keys.Space))
             movement.Fly = MovementAction.Toggle;
 
         ent.Movement = movement;

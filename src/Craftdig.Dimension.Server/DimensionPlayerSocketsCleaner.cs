@@ -29,7 +29,6 @@ public class DimensionPlayerSocketsCleaner(
             player.PendingMovementWait = 0;
             player.Movement = default;
             player.Construction = default;
-            player.Drop = default;
 
             ns.PlayerSpawnPhase = PlayerSpawnPhase.None;
             ns.TerrainLoadCenter = default;

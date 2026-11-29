@@ -11,7 +11,6 @@ public class DimensionServer(
     DimensionChunkStreamerRequester chunkStreamerRequester,
     DimensionSectionUpdateStreamer sectionUpdateStreamer,
     DimensionLightUpdateStreamer lightUpdateStreamer,
-    DimensionSectionReminder sectionReminder,
     DimensionRigidBag rigidBag,
     DimensionPlayerSocketsCleaner playerSocketsCleaner)
 {
@@ -36,7 +35,6 @@ public class DimensionServer(
         chunkStreamerRequester.Tick();
         sectionUpdateStreamer.Tick();
         lightUpdateStreamer.Tick();
-        sectionReminder.Tick();
         positionStreamer.Tick();
     }
 }

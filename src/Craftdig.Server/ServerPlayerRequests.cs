@@ -38,7 +38,8 @@ public class ServerPlayerRequests(
         if (socket.AwaitingDimensionReady)
             return true;
         if (command.Type == Commands.DevCycleDimension)
-            return !defaults.EnableDevTravel || socket.PlayerSpawnPhase != PlayerSpawnPhase.Active || TryTravel(socket);
+            return !defaults.EnableDevTravel || socket.PlayerSpawnPhase != PlayerSpawnPhase.Active ||
+                !socket.SocketPlayer.IsCreativePlayer || TryTravel(socket);
 
         if (socket.PlayerSpawnPhase != PlayerSpawnPhase.Active)
         {
@@ -57,10 +58,7 @@ public class ServerPlayerRequests(
                 dimension.Get<DimensionInventoryActions>().Apply(socket, command.Inventory);
                 break;
             case Commands.ForgetChunk:
-                dimension.Get<DimensionChunkStreamerRequester>().Forget(socket, command.Location.Xy);
-                break;
-            case Commands.ForgetSection:
-                dimension.Get<DimensionSectionReminder>().Forget(socket, command.Location);
+                dimension.Get<DimensionChunkStreamerRequester>().Forget(socket, command.ChunkLocation);
                 break;
         }
         return true;

@@ -61,9 +61,9 @@ public class PlayerMultiplayerState(
         client.Sync();
 
         int ticks = Math.Min(tick.Update(time), 8);
-        if (keyboard.IsKeyPressed(Keys.L))
+        if (ent.IsCreativePlayer && keyboard.IsKeyPressed(Keys.L))
             ticks++;
-        if (keyboard.IsKeyPressed(Keys.K))
+        if (ent.IsCreativePlayer && keyboard.IsKeyPressed(Keys.K))
             delay++;
 
         while (delay > 0 && ticks > 0)

@@ -30,8 +30,7 @@ public class ServerRegisterHandlersAction(
         RegisterPlayer<DimensionReadyCommand>(_ => new(Commands.DimensionReady));
         RegisterPlayer<MovePlayerCommand>(cmd => new(Commands.MovePlayer) { Movement = cmd });
         RegisterPlayer<InventoryActionCommand>(cmd => new(Commands.InventoryAction) { Inventory = cmd });
-        RegisterPlayer<ForgetChunkCommand>(cmd => new(Commands.ForgetChunk) { Location = new(cmd.Cloc.X, cmd.Cloc.Y, 0) });
-        RegisterPlayer<ForgetSectionCommand>(cmd => new(Commands.ForgetSection) { Location = cmd.Sloc });
+        RegisterPlayer<ForgetChunkCommand>(cmd => new(Commands.ForgetChunk) { ChunkLocation = cmd.Cloc });
     }
 
     private void RegisterPlayer<C>(Func<C, ServerPlayerCommand> command) where C : unmanaged, ICommand =>

@@ -14,7 +14,6 @@ public enum Commands : ushort
     SpawnPlayer = 20005,
     MovePlayer = 20006,
     ForgetChunk = 20007,
-    ForgetSection = 20008,
     InventoryAction = 20009,
     ServerStatus = 20010,
     PresenceChallenge = 20011,

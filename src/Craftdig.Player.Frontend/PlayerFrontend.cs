@@ -74,6 +74,7 @@ public class PlayerFrontend(
             ent.HotBarIndex = index;
             inventoryActions.Submit(InventoryOperation.SelectHotBar(index));
         }
-        teleporter.Update();
+        if (ent.IsCreativePlayer)
+            teleporter.Update();
     }
 }

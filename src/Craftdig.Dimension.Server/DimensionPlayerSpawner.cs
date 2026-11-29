@@ -80,7 +80,6 @@ public class DimensionPlayerSpawner(
         player.CollisionNormal = default;
         player.Movement = default;
         player.Construction = default;
-        player.Drop = default;
         player.PendingMovement = [];
         player.PendingMovementWait = 0;
         ns.LastInventoryActionSequence = 0;
@@ -93,8 +92,6 @@ public class DimensionPlayerSpawner(
         ns.IsWorldSyncReady = false;
         ns.AwaitingDimensionReady = true;
         ns.CrouchHeld = false;
-        ns.SocketForgottenSections?.Clear();
-        ns.SocketForgottenSectionQueue?.Clear();
         ns.PlayerSpawnPhase = PlayerSpawnPhase.LoadingTerrain;
         ns.TerrainLoadCenter = player.Position.ToLoc().Xy.ToCloc();
         ns.TerrainLoadSideLength = terrainSideLength;

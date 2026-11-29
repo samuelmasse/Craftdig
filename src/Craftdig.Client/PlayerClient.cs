@@ -9,14 +9,9 @@ public class PlayerClient(
     PlayerChunks chunks,
     PlayerEntSync entSync,
     PlayerInventoryClient inventory,
-    PlayerSections sections,
-    PlayerAheadSections aheadSections)
+    PlayerSections sections)
 {
-    public void Tick()
-    {
-        position.Tick();
-        aheadSections.Tick();
-    }
+    public void Tick() => position.Tick();
 
     public void Sync()
     {

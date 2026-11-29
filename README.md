@@ -8,8 +8,13 @@ One save contains every registered dimension. Singleplayer and dedicated servers
 loaded chunks in every dimension, including the area around each arrival point. Each player profile saves its own
 dimension and position. Multiplayer clients render the dimension assigned to them by the server.
 
-In the development client, press F6 to travel Overworld → Nether → Aether → Overworld. The development server enables
-this action for multiplayer. F3 shows the current dimension.
+In Survival, hold the primary mouse button on a block to mine it. Cracks show progress. Loose items spin and bob,
+then fly into your inventory when you are close enough and have room. Grass drops dirt. Press Q to toss one item
+from the selected hotbar slot, or hover over a carried item in the inventory and press Q. Other players can pick
+up your toss before you can reclaim it. In Creative, blocks break instantly and players can fly.
+
+In a Creative world in the development client, press F6 to travel Overworld → Nether → Aether → Overworld.
+The development server also supports this action in Creative. F3 shows the current dimension.
 
 New worlds store each player's dimension, position, and inventory together in `Players/<guid>.player`.
 Travel commits this record before the game switches dimensions. Ordinary movement and inventory changes save

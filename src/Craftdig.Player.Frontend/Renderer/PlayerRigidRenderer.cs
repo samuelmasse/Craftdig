@@ -9,7 +9,9 @@ public class PlayerRigidRenderer(
     DimensionGl gl,
     DimensionSectionSharedVertexArray sectionSharedVertexArray,
     DimensionChunkRigids chunkRigids,
-    PlayerTestCubeMesher testCubeMesher,
+    PlayerBlockCubeMesher cubeMesher,
+    PlayerDroppedItemMesher droppedItems,
+    PlayerMiningCracks cracks,
     PlayerBodyMesher playerBodyMesher,
     PlayerBlockParticleMesher blockParticleMesher)
 {
@@ -24,7 +26,9 @@ public class PlayerRigidRenderer(
                 continue;
 
             bool remotePlayer = rigid.IsRemote && rigid.IsPlayer;
-            if (!remotePlayer && !rigid.IsTestCube)
+            if (rigid.IsPlayer && rigid.CrackStage > 0)
+                cracks.Mesh(vertices, rigid, origin);
+            if (!remotePlayer && !rigid.IsTestCube && rigid.DroppedItem == default)
                 continue;
 
             var worldPosition = rigid.IsRemote
@@ -39,9 +43,13 @@ public class PlayerRigidRenderer(
                     remoteInterpolation.LookAt(rigid),
                     (Vec3)origin);
             }
+            else if (rigid.DroppedItem != default)
+            {
+                droppedItems.Mesh(vertices, rigid, worldPosition, origin);
+            }
             else
             {
-                testCubeMesher.Mesh(
+                cubeMesher.Mesh(
                     vertices,
                     worldPosition,
                     origin,

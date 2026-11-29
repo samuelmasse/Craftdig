@@ -8,6 +8,9 @@ public class PlayerCommonState(
     AppMenuVisibility visibility,
     RootKeyboard keyboard,
     AppDevTravel devTravel,
+    PlayerEnt player,
+    PlayerControls controls,
+    PlayerInventoryActions inventoryActions,
     RootSprites sprites,
     DimensionContext dimension,
     DimensionFrontend dimensionFrontend,
@@ -50,7 +53,7 @@ public class PlayerCommonState(
     public EntMut Overlay => overlay;
     public bool Paused => paused;
     public bool Playing => !visibility.Hidden && !paused && !inv;
-    public bool CycleDimensionPressed => Playing && devTravel.Enabled && keyboard.IsKeyPressed(Keys.F6);
+    public bool CycleDimensionPressed => Playing && devTravel.Enabled && player.IsCreativePlayer && keyboard.IsKeyPressed(Keys.F6);
     public bool ShowNameplates => !visibility.Hidden && !inv;
 
     public override void Load()
@@ -72,12 +75,31 @@ public class PlayerCommonState(
     public override void Update(double time)
     {
         if (!visibility.Hidden)
+        {
             UpdateMenus();
+
+            if (!paused && controls.DropItem.Run())
+                DropItem();
+        }
 
         SetMouseTracking(Playing);
         if (Playing)
             ui.Focus.Focus(default, false);
         else construction.Reject();
+    }
+
+    private void DropItem()
+    {
+        if (!inv)
+        {
+            inventoryActions.Submit(InventoryOperation.ClickSlot(InventoryContainer.HotBar, player.HotBarIndex, InventoryClick.DropOne));
+            return;
+        }
+
+        var slot = ui.Mouse.Hovered.SlotFV.Resolve();
+
+        if (slot != default && slot.SetSlotValueFV.Resolve() != null)
+            slot.InventoryClickFV.Resolve()?.Invoke(InventoryClick.DropOne);
     }
 
     private void SetMouseTracking(bool tracking)
@@ -103,6 +125,8 @@ public class PlayerCommonState(
 
         foreach (var key in keyMenus.Keys)
         {
+            if (key == Keys.G && !player.IsCreativePlayer)
+                continue;
             if (keyboard.IsKeyPressed(key))
             {
                 if (NodeStackCount(menus) > 0)

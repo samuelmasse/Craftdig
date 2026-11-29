@@ -19,32 +19,13 @@ public class DimensionPendingMovement(Log log, DimensionSockets sockets)
         if (pending == null)
             return;
 
-        int ahead = pending.Count;
-        while (ahead > 12)
-        {
-            pending.TryDequeue(out _);
-            ahead--;
-        }
-
-        log.Debug("{0} ahead by {1}", ent.Tag, ahead);
-
-        if (ahead > 2)
-        {
-            if (ent.PendingMovementWait > Wait(ahead))
-            {
-                ns.Send<SlowTickCommand>();
-                ent.PendingMovementWait = 0;
-            }
-
-            ent.PendingMovementWait++;
-        }
-        else ent.PendingMovementWait = 0;
-
+        PaceInput(ns, pending);
         var mov = ent.Movement;
-        var constr = ent.Construction;
-        var drop = ent.Drop;
+        ConstructionStep constr = default;
 
-        if (pending.TryDequeue(out var cmd))
+        bool hasCommand = pending.TryDequeue(out var cmd);
+        ent.AwaitingConstructionInput = !hasCommand;
+        if (hasCommand)
         {
             var cmov = cmd.Movement;
 
@@ -67,14 +48,34 @@ public class DimensionPendingMovement(Log log, DimensionSockets sockets)
             }
 
             constr = cmd.Construction;
-            drop = cmd.Drop;
         }
 
         // A tick without a movement command must preserve the last held crouch input.
         mov.Crouch = ns.CrouchHeld;
         ent.Movement = mov;
-        ent.Drop = drop;
         ent.Construction = constr;
+    }
+
+    private void PaceInput(NetSocket ns, Queue<MovePlayerCommand> pending)
+    {
+        while (pending.Count > 12)
+            pending.Dequeue();
+
+        int ahead = pending.Count;
+        var ent = ns.SocketPlayer;
+        log.Debug("{0} ahead by {1}", ent.Tag, ahead);
+        if (ahead <= 2)
+        {
+            ent.PendingMovementWait = 0;
+            return;
+        }
+
+        if (ent.PendingMovementWait > Wait(ahead))
+        {
+            ns.Send<SlowTickCommand>();
+            ent.PendingMovementWait = 0;
+        }
+        ent.PendingMovementWait++;
     }
 
     private int Wait(int ahead) => ahead switch

@@ -3,8 +3,10 @@ namespace Craftdig;
 [Dimension]
 public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
 {
-    public InventoryApplyResult Apply(IEntMut ent, in InventoryOperation operation)
+    public InventoryApplyResult Apply(IEntMut ent, in InventoryOperation operation, out Ent dropped)
     {
+        dropped = default;
+
         if (operation.Kind == InventoryActionKind.SelectHotBar)
             return SelectHotBar(ent, operation.Slot);
 
@@ -13,6 +15,16 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
 
         if (operation.Kind != InventoryActionKind.Click || !TryGetSlot(ent, operation.Container, operation.Slot, out var slot))
             return InventoryApplyResult.Rejected;
+
+        if (operation.Click == InventoryClick.DropOne)
+        {
+            if (slot == default || !IsValid(slot))
+                return InventoryApplyResult.Rejected;
+
+            dropped = slot.Item;
+            SetSlot(ent, operation.Container, operation.Slot, slot.Count == 1 ? default : new(slot.Item, slot.Count - 1));
+            return InventoryApplyResult.Changed;
+        }
 
         var cursor = ent.Offhand;
         if (!IsValid(slot) || !IsValid(cursor))
@@ -41,7 +53,7 @@ public class DimensionInventoryOperations(WorldModuleIndices moduleIndices)
         int moduleIndex,
         InventoryClick click)
     {
-        if (!moduleIndices.Contains(moduleIndex))
+        if (!ent.IsCreativePlayer || !moduleIndices.Contains(moduleIndex))
             return InventoryApplyResult.Rejected;
 
         var item = moduleIndices[moduleIndex];

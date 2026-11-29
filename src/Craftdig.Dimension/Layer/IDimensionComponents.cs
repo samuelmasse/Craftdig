@@ -33,6 +33,9 @@ public interface IDimensionComponents
     [Saved][Synced] float TestCubeSize { get; set; }
     [Saved] bool IsProjectile { get; set; }
 
+    [Saved][Synced] Ent DroppedItem { get; set; }
+    [Synced] ItemPickup Pickup { get; set; }
+
     // Chunk
     [ComponentToString] bool IsChunk { get; set; }
     [ComponentToString] Vec2i Cloc { get; set; }
@@ -44,10 +47,13 @@ public interface IDimensionComponents
     Vec3d PrevPosition { get; set; }
     Vec3i CollisionNormal { get; set; }
 
-    // Playera action state
+    // Player action state
     MovementStep Movement { get; set; }
     ConstructionStep Construction { get; set; }
-    DropStep Drop { get; set; }
+    [Synced] Vec3i MiningLocation { get; set; }
+    [Synced] int CrackStage { get; set; }
+    Ent MiningBlock { get; set; }
+    int MiningTicks { get; set; }
 
     // Player selection state
     BlockSelection? BlockSelection { get; set; }
@@ -55,7 +61,7 @@ public interface IDimensionComponents
     long BlockSelectionLastComputed { get; set; }
 
     // Player movement permissions
-    [Synced(EntSyncAudience.Owner)] bool CanFly { get; set; }
+    [Synced(EntSyncAudience.Owner)] bool IsCreativePlayer { get; set; }
     [Synced(EntSyncAudience.Owner)] bool CanSprint { get; set; }
     [Synced(EntSyncAudience.Owner)] bool CanJump { get; set; }
     [Synced(EntSyncAudience.Owner)] bool CanMove { get; set; }

@@ -43,6 +43,7 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
 
         m.CreativeGameMode.Mutate()
             .IsGameMode(true)
+            .GrantsCreativeAbilities(true)
             .Name("Creative")
             .Order(1);
 
@@ -82,25 +83,28 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
             .Name("Air")
             .IsBlock(true);
 
-        Solid(m.GrassBlock, "Grass");
-        Solid(m.DirtBlock, "Dirt");
-        Solid(m.StoneBlock, "Stone");
-        Solid(m.GlowstoneBlock, "Glowstone");
+        Solid(m.GrassBlock, "Grass", 12);
+        m.GrassBlock.Mutate().BreakDrop(m.DirtBlock);
+        Solid(m.DirtBlock, "Dirt", 12);
+        Solid(m.StoneBlock, "Stone", 54);
+        Solid(m.GlowstoneBlock, "Glowstone", 18);
         m.GlowstoneBlock.Mutate().LightEmission(LightLevel.Max);
 
-        Solid(m.ScoriaBlock, "Scoria");
-        Solid(m.BasaltBlock, "Basalt");
-        Solid(m.EmberstoneBlock, "Emberstone");
+        Solid(m.ScoriaBlock, "Scoria", 32);
+        Solid(m.BasaltBlock, "Basalt", 60);
+        Solid(m.EmberstoneBlock, "Emberstone", 40);
         m.EmberstoneBlock.Mutate().LightEmission(13);
 
-        Solid(m.CloudLimestoneBlock, "Cloud Limestone");
-        Solid(m.CloudgrassBlock, "Cloudgrass");
-        Solid(m.SilverwoodBlock, "Silverwood");
-        Solid(m.SunLeavesBlock, "Sun Leaves");
+        Solid(m.CloudLimestoneBlock, "Cloud Limestone", 36);
+        Solid(m.CloudgrassBlock, "Cloudgrass", 12);
+        Solid(m.SilverwoodBlock, "Silverwood", 40);
+        Solid(m.SunLeavesBlock, "Sun Leaves", 6);
     }
 
-    private void Solid(EntMut block, string name) => block.Mutate()
+    private void Solid(EntMut block, string name, int breakTicks) => block.Mutate()
         .Name(name)
+        .BreakTicks(breakTicks)
+        .BreakDrop(block)
         .MaxStack(64)
         .IsBlock(true)
         .IsSolid(true)

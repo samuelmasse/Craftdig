@@ -44,5 +44,8 @@ void main()
     lightColor = clamp(lightColor, 0.0, 1.0);
 
     lightColor = mix(lightColor, notGamma(lightColor), 0.5);
-    outColor = texture(samplerTexture, fragTexCoord) * vec4(lightColor * fragLighting.x, 1.0);
+    vec4 surface = texture(samplerTexture, fragTexCoord);
+    if (surface.a < 0.5)
+        discard;
+    outColor = surface * vec4(lightColor * fragLighting.x, 1.0);
 }

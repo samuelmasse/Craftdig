@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionPlayerSpawn(DimensionEnt dimension)
+public class DimensionPlayerSpawn(DimensionEnt dimension, WorldMeta world)
 {
     public void Initialize(EntMutIdx player)
     {
@@ -9,13 +9,17 @@ public class DimensionPlayerSpawn(DimensionEnt dimension)
         player.Position = dimension.Arrival;
         player.LookAt = (0, -1, 0);
         player.IsRigid = true;
-        player.IsFlying = true;
+        player.IsFlying = world.GameMode.GrantsCreativeAbilities;
         player.IsPlayer = true;
     }
 
     public void Prepare(EntMutIdx player)
     {
-        player.CanFly = true;
+        player.IsCreativePlayer = world.GameMode.GrantsCreativeAbilities;
+        if (!player.IsCreativePlayer)
+            player.IsFlying = false;
+        player.MiningTicks = 0;
+        player.CrackStage = 0;
         player.CanMove = true;
         player.CanSprint = true;
         player.CanJump = true;

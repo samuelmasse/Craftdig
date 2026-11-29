@@ -14,6 +14,7 @@ public interface IModuleComponents
 
     // Game mode
     [ComponentToString] bool IsGameMode { get; set; }
+    bool GrantsCreativeAbilities { get; set; }
     Ent LockedDifficulty { get; set; }
 
     // Dimension
@@ -33,4 +34,6 @@ public interface IModuleComponents
     byte LightEmission { get; set; }
     byte LightOpacity { get; set; }
     int MaxStack { get; set; }
+    int BreakTicks { get; set; }
+    Ent BreakDrop { get; set; }
 }

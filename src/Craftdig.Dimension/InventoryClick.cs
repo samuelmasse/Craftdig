@@ -4,4 +4,5 @@ public enum InventoryClick : byte
 {
     Primary,
     Secondary,
+    DropOne,
 }

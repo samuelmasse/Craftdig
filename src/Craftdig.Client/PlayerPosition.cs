@@ -86,12 +86,11 @@ public class PlayerPosition(
         if (listen > 0)
         {
             ent.Movement = new() { LookAt = ent.LookAt, Crouch = ent.Movement.Crouch };
-            ent.Construction = default;
             listen--;
         }
 
-        socket.Send(new MovePlayerCommand() { Movement = ent.Movement, Construction = ent.Construction, Drop = ent.Drop });
-        ent.Drop = default;
+        socket.Send(new MovePlayerCommand() { Movement = ent.Movement, Construction = ent.Construction });
+        ent.Construction = default;
     }
 
     private bool HasMatchingCommand()

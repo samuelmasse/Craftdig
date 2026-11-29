@@ -7,11 +7,15 @@ public class DimensionBackend(
     DimensionChunkReceiver chunkReceiver,
     DimensionRegionReceiver regionReceiver,
     DimensionRegionInvalidation regionInvalidation,
-    DimensionDropBackend drop)
+    DimensionConstruction construction,
+    DimensionLighting lighting,
+    DimensionItemDrops itemDrops)
 {
     public void Tick()
     {
-        drop.Tick();
+        construction.Tick();
+        lighting.Tick();
+        itemDrops.Collect();
     }
 
     public void Frame()

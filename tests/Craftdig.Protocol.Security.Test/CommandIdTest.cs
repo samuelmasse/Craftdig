@@ -19,7 +19,6 @@ public sealed class CommandIdTest
             (nameof(Commands.SpawnPlayer), 20005),
             (nameof(Commands.MovePlayer), 20006),
             (nameof(Commands.ForgetChunk), 20007),
-            (nameof(Commands.ForgetSection), 20008),
             (nameof(Commands.InventoryAction), 20009),
             (nameof(Commands.ServerStatus), 20010),
             (nameof(Commands.PresenceChallenge), 20011),

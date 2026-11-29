@@ -6,16 +6,12 @@ public class DimensionContext(
     DimensionMovement movement,
     DimensionBlockChanges blockChanges,
     DimensionLightChanges lightChanges,
-    DimensionLighting lighting,
     DimensionChunkCollector chunkCollector,
-    DimensionSelected selected,
-    DimensionConstruction construction)
+    DimensionSelected selected)
 {
     public void Tick()
     {
         selected.Tick();
-        construction.Tick();
-        lighting.Tick();
         movement.Tick();
         rigids.Tick();
     }

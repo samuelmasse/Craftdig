@@ -7,4 +7,12 @@ public class DimensionEntRegionReader(
     DimensionIndexedComponents indexed,
     WorldSavedComponents components,
     WorldEntRegionBuckets buckets,
-    DimensionEntRegionFileHandles handles) : WorldEntRegionReader(log, arena, indexed, components, buckets, handles);
+    DimensionEntRegionFileHandles handles,
+    DimensionItemDrops drops) : WorldEntRegionReader(log, arena, indexed, components, buckets, handles)
+{
+    protected override void OnLoaded(EntPtrIdx ent)
+    {
+        if (ent.DroppedItem != default)
+            drops.Track(ent);
+    }
+}

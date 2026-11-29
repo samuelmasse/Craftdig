@@ -33,7 +33,7 @@ public class PlayerMultiplayerDebugMenu(
             .IsDisabledV(true)
             .OnUpdateF(() =>
             {
-                if (keyboard.IsKeyPressed(Keys.F2))
+                if (playerEnt.IsCreativePlayer && keyboard.IsKeyPressed(Keys.F2))
                     playerPosition.Correcting = !playerPosition.Correcting;
             });
         {

@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionInventoryActions(DimensionInventoryOperations operations)
+public class DimensionInventoryActions(DimensionInventoryBackend inventory)
 {
     public void Apply(NetSocket socket, InventoryActionCommand command)
     {
@@ -21,9 +21,7 @@ public class DimensionInventoryActions(DimensionInventoryOperations operations)
         }
 
         var player = socket.SocketPlayer;
-        var result = operations.Apply(player, command.Operation);
-        if (result == InventoryApplyResult.Changed)
-            player.InventoryRevision++;
+        var result = inventory.Apply(player, command.Operation);
 
         var status = result == InventoryApplyResult.Rejected
             ? InventoryActionStatus.Rejected

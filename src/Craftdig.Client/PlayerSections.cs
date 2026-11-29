@@ -5,8 +5,7 @@ public class PlayerSections(
     DimensionBlocksRaw blocksRaw,
     DimensionBlockChanges blockChanges,
     PlayerSectionUpdateReceiver sectionUpdateReceiver,
-    PlayerSectionUpdateQueue sectionUpdateQueue,
-    PlayerAheadSections aheadSections)
+    PlayerSectionUpdateQueue sectionUpdateQueue)
 {
     public void Frame()
     {
@@ -38,7 +37,6 @@ public class PlayerSections(
             }
 
             sectionUpdateReceiver.Return(blocks);
-            aheadSections.Remove(sloc);
 
             count--;
         }

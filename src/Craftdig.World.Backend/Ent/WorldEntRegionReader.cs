@@ -74,5 +74,8 @@ public class WorldEntRegionReader(
         ent.IsLoading = false;
         region.FreeMap.Take(bucket, slot);
         region.Ents.Add(ent);
+        OnLoaded(ent);
     }
+
+    protected virtual void OnLoaded(EntPtrIdx ent) { }
 }

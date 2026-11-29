@@ -39,7 +39,7 @@ public class DimensionMovement(DimensionPlayerBag bag)
 
     private void Fly(EntMutIdx ent)
     {
-        if (!ent.CanFly)
+        if (!ent.IsCreativePlayer)
         {
             ent.IsFlying = false;
             return;
