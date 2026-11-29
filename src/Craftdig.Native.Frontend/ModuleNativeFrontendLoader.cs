@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleFaceAtlas atlas, ModuleFaceTextures textures) : IModLoader
+public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleFaceAtlas atlas) : IModLoader
 {
     public void Load()
     {
@@ -37,6 +37,5 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
     private void Faces(EntMut item, FaceImage side, FaceImage top, FaceImage bottom)
     {
         item.Faces = new(atlas[side]) { Top = atlas[top], Bottom = atlas[bottom] };
-        item.ItemTexture = textures[side];
     }
 }

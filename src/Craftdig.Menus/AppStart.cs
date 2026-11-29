@@ -70,7 +70,11 @@ public class AppStart(
             });
         });
 
-        graph.Run<ModuleLoaderScope>(module, "Module load", loader => loader.Get<ModuleLoader>().Run());
+        graph.Run<ModuleLoaderScope>(module, "Module load", loader =>
+        {
+            loader.Get<ModuleLoader>().Run();
+            loader.Get<ModuleItemIcons>().Run();
+        });
         returnToMenu.Run();
     }
 }

@@ -15,17 +15,19 @@ public partial class AppStyle
         {
             NodesClear(ent);
 
-            Node(ent)
+            Node(ent, out var icon)
                 .OffsetV((ItemSpacingXS, ItemSpacingXS))
                 .SizeV((-ItemSpacingXS * 2, -ItemSpacingXS * 2))
-                .TextureF(() =>
+                .OnDrawF(() =>
                 {
                     var c = ent.GetSlotValueFV.Resolve()?.Invoke() ?? default;
 
-                    if (c.Item != default)
-                        return c.Item.ItemTexture;
+                    if (c.Item == default || icon.SizeR.X <= 0 || icon.SizeR.Y <= 0)
+                        return;
 
-                    return null;
+                    if (c.Item.ItemTexture is { } texture)
+                        ui.Sprites.Draw(texture, icon.PositionR, icon.SizeR);
+                    else c.Item.BlockItemIcon?.Draw(ui.Sprites, icon.PositionR, icon.SizeR);
                 });
 
             Node(ent)
