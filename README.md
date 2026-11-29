@@ -13,6 +13,8 @@ then fly into your inventory when you are close enough and have room. Grass drop
 from the selected hotbar slot, or hover over a carried item in the inventory and press Q. Other players can pick
 up your toss before you can reclaim it. In Creative, blocks break instantly and players can fly.
 
+Oak and birch trees grow in newly generated Overworld terrain. Silverwood grows in the Aether.
+
 In a Creative world in the development client, press F6 to travel Overworld → Nether → Aether → Overworld.
 The development server also supports this action in Creative. F3 shows the current dimension.
 

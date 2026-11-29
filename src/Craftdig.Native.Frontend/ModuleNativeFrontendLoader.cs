@@ -25,6 +25,16 @@ public class ModuleNativeFrontendLoader(ModuleNative m) : IModLoader
         var end = Face(m.SilverwoodEndFace, "SilverwoodEnd");
         m.SilverwoodBlock.Mutate().Faces(new(Face(m.SilverwoodFace, "Silverwood")) { Top = end, Bottom = end });
         m.SunLeavesBlock.Mutate().Faces(new(Face(m.SunLeavesFace, "SunLeaves")));
+        Log(m.OakLogBlock, m.OakLogFace, m.OakEndFace, "Oak");
+        Log(m.BirchLogBlock, m.BirchLogFace, m.BirchEndFace, "Birch");
+        m.OakLeavesBlock.Mutate().Faces(new(Face(m.OakLeavesFace, "OakLeaves")));
+        m.BirchLeavesBlock.Mutate().Faces(new(Face(m.BirchLeavesFace, "BirchLeaves")));
+    }
+
+    private void Log(EntMut log, EntMut bark, EntMut end, string name)
+    {
+        var cap = Face(end, name + "End");
+        log.Mutate().Faces(new(Face(bark, name + "Log")) { Top = cap, Bottom = cap });
     }
 
     private Ent Face(EntMut face, string file)

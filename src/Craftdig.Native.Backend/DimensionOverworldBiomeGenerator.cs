@@ -1,10 +1,12 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionOverworldBiomeGenerator(ModuleNative blocks) : IBiomeGenerator
+public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTreeGenerator trees) : IBiomeGenerator
 {
     public void Generate(ChunkBlocks chunk, Vec2i cloc)
     {
+        Span<int> surface = stackalloc int[SectionSize * SectionSize];
+        surface.Fill(-1);
         int topSection = SectionHeight - 1;
 
         while (topSection >= 0 && chunk.TryGetUniform(topSection, out var uniform) && !uniform.IsSolid)
@@ -24,6 +26,11 @@ public class DimensionOverworldBiomeGenerator(ModuleNative blocks) : IBiomeGener
 
                     if (solid && wasAir)
                     {
+                        ref int ground = ref surface[y * SectionSize + x];
+
+                        if (ground < 0)
+                            ground = z;
+
                         chunk[(x, y, z)] = blocks.GrassBlock;
 
                         for (int depth = 1; depth <= 2 && depth <= z; depth++)
@@ -34,5 +41,7 @@ public class DimensionOverworldBiomeGenerator(ModuleNative blocks) : IBiomeGener
                 }
             }
         }
+
+        trees.Generate(chunk, cloc, surface, overworld: true);
     }
 }

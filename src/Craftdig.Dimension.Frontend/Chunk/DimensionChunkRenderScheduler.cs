@@ -59,23 +59,23 @@ public class DimensionChunkRenderScheduler(DimensionChunks chunks, DimensionBloc
         if (!uniform.IsSolid)
             return false;
 
-        if (sz == 0 || sz == SectionHeight - 1 ||
-            !IsUniformSolid(blocks, sz - 1) ||
-            !IsUniformSolid(blocks, sz + 1))
+        if (uniform.LightOpacity < LightLevel.Max || sz == 0 || sz == SectionHeight - 1 ||
+            !IsUniformOpaque(blocks, sz - 1) ||
+            !IsUniformOpaque(blocks, sz + 1))
             return true;
 
-        return !IsUniformSolid(cloc + (1, 0), sz) ||
-               !IsUniformSolid(cloc + (-1, 0), sz) ||
-               !IsUniformSolid(cloc + (0, 1), sz) ||
-               !IsUniformSolid(cloc + (0, -1), sz);
+        return !IsUniformOpaque(cloc + (1, 0), sz) ||
+               !IsUniformOpaque(cloc + (-1, 0), sz) ||
+               !IsUniformOpaque(cloc + (0, 1), sz) ||
+               !IsUniformOpaque(cloc + (0, -1), sz);
     }
 
-    private bool IsUniformSolid(Vec2i cloc, int sz) =>
-        blocksRaw.TryGetChunkBlocks(cloc, out var blocks) && IsUniformSolid(blocks, sz);
+    private bool IsUniformOpaque(Vec2i cloc, int sz) =>
+        blocksRaw.TryGetChunkBlocks(cloc, out var blocks) && IsUniformOpaque(blocks, sz);
 
-    private bool IsUniformSolid(ChunkBlocks blocks, int sz)
+    private bool IsUniformOpaque(ChunkBlocks blocks, int sz)
     {
-        return blocks.TryGetUniform(sz, out var uniform) && uniform.IsSolid;
+        return blocks.TryGetUniform(sz, out var uniform) && uniform.LightOpacity >= LightLevel.Max;
     }
 
     private bool IsUnavailable(Vec2i cloc) =>

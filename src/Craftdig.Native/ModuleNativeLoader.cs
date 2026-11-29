@@ -32,6 +32,10 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
         LoadGameModes();
         LoadDifficulties();
         LoadBlocks();
+        Solid(m.OakLogBlock, "Oak Log", 40);
+        Solid(m.BirchLogBlock, "Birch Log", 40);
+        Leaves(m.OakLeavesBlock, "Oak Leaves");
+        Leaves(m.BirchLeavesBlock, "Birch Leaves");
     }
 
     private void LoadGameModes()
@@ -98,16 +102,18 @@ public class ModuleNativeLoader(ModuleNative m) : IModLoader
         Solid(m.CloudLimestoneBlock, "Cloud Limestone", 36);
         Solid(m.CloudgrassBlock, "Cloudgrass", 12);
         Solid(m.SilverwoodBlock, "Silverwood", 40);
-        Solid(m.SunLeavesBlock, "Sun Leaves", 6);
+        Leaves(m.SunLeavesBlock, "Sun Leaves");
     }
 
-    private void Solid(EntMut block, string name, int breakTicks) => block.Mutate()
+    private void Leaves(EntMut block, string name) => Solid(block, name, 6, lightOpacity: 1);
+
+    private void Solid(EntMut block, string name, int breakTicks, byte lightOpacity = LightLevel.Max) => block.Mutate()
         .Name(name)
         .BreakTicks(breakTicks)
         .BreakDrop(block)
         .MaxStack(64)
         .IsBlock(true)
         .IsSolid(true)
-        .LightOpacity(LightLevel.Max)
+        .LightOpacity(lightOpacity)
         .IsBuildable(true);
 }

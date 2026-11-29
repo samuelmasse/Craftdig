@@ -43,4 +43,15 @@ public record class ModuleNative(
     EntMut CloudLimestoneBlock,
     EntMut CloudgrassBlock,
     EntMut SilverwoodBlock,
-    EntMut SunLeavesBlock) : EntMutList;
+    EntMut SunLeavesBlock,
+
+    EntMut OakLogBlock,
+    EntMut OakLogFace,
+    EntMut OakEndFace,
+    EntMut OakLeavesBlock,
+    EntMut OakLeavesFace,
+    EntMut BirchLogBlock,
+    EntMut BirchLogFace,
+    EntMut BirchEndFace,
+    EntMut BirchLeavesBlock,
+    EntMut BirchLeavesFace) : EntMutList;

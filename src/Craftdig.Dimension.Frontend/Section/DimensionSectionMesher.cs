@@ -52,17 +52,17 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
         var rloc = new Vec3i(x, z, y);
         var faces = block.Faces;
 
-        if (!blockSamples[SampleIndex(x, y + 1, z)].IsSolid)
+        if (!Occludes(new(x, y + 1, z)))
             AddQuad(cube.Front.Quad, 0.8f, faces.Front.FaceIndex, (0, 1, 0), (0, 0, 1), (1, 0, 0));
-        if (!blockSamples[SampleIndex(x, y - 1, z)].IsSolid)
+        if (!Occludes(new(x, y - 1, z)))
             AddQuad(cube.Back.Quad, 0.8f, faces.Back.FaceIndex, (0, -1, 0), (0, 0, 1), (-1, 0, 0));
-        if (!blockSamples[SampleIndex(x - 1, y, z)].IsSolid)
+        if (!Occludes(new(x - 1, y, z)))
             AddQuad(cube.Left.Quad, 0.6f, faces.Left.FaceIndex, (-1, 0, 0), (0, 0, 1), (0, 1, 0));
-        if (!blockSamples[SampleIndex(x + 1, y, z)].IsSolid)
+        if (!Occludes(new(x + 1, y, z)))
             AddQuad(cube.Right.Quad, 0.6f, faces.Right.FaceIndex, (1, 0, 0), (0, 0, 1), (0, -1, 0));
-        if (!blockSamples[SampleIndex(x, y, z + 1)].IsSolid)
+        if (!Occludes(new(x, y, z + 1)))
             AddQuad(cube.Top.Quad, 1f, faces.Top.FaceIndex, (0, 0, 1), (0, -1, 0), (1, 0, 0));
-        if (!blockSamples[SampleIndex(x, y, z - 1)].IsSolid)
+        if (!Occludes(new(x, y, z - 1)))
             AddQuad(cube.Bottom.Quad, 0.5f, faces.Bottom.FaceIndex, (0, 0, -1), (0, 1, 0), (1, 0, 0));
 
         void AddQuad(Quad3 quad, float shadow, int texture, Vec3i normal, Vec3i up, Vec3i right)
@@ -123,10 +123,11 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
                 return (new(position + rloc, (shadow * ambientFactor, sky, blockLight), texCoord), ambientOcclusion);
             }
 
-            bool Occludes(Vec3i sample) =>
-                blockSamples[SampleIndex(sample.X, sample.Y, sample.Z)].LightOpacity >= LightLevel.Max;
             LightLevels Light(Vec3i sample) => lightSamples[SampleIndex(sample.X, sample.Y, sample.Z)];
         }
+
+        bool Occludes(Vec3i sample) =>
+            blockSamples[SampleIndex(sample.X, sample.Y, sample.Z)].LightOpacity >= LightLevel.Max;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
