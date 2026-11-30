@@ -7,7 +7,7 @@ public class PlayerCreativeInventoryMenu(
     WorldModuleIndices moduleIndices,
     PlayerEnt player,
     PlayerInventoryGestures gestures,
-    PlayerInventoryActions inventoryActions)
+    IPlayerInventoryActions inventoryActions)
 {
     public void Create(EntMut root)
     {

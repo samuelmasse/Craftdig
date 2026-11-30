@@ -1,10 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
-        <ProjectReference Include="$(AlvorKitRoot)src/AlvorKit.ECS.Generator/AlvorKit.ECS.Generator.csproj"
-            OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <Using Include="Tomlyn" />
+        <Using Include="Tomlyn.Model" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Tomlyn" Version="0.19.0" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Craftdig.World\Craftdig.World.csproj" />
-        <PackageReference Include="System.IO.Hashing" Version="10.0.5" />
     </ItemGroup>
 
 </Project>

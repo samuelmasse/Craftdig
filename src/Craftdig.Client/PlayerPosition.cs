@@ -96,7 +96,6 @@ public class PlayerPosition(
     private bool HasMatchingCommand()
     {
         double min = double.PositiveInfinity;
-        double max = 0;
 
         foreach (var command in received)
         {
@@ -105,8 +104,6 @@ public class PlayerPosition(
                 var dist = Vec3d.Distance(command.Position, ex.Position);
                 if (dist < min)
                     min = dist;
-                if (dist > max)
-                    max = dist;
             }
         }
 

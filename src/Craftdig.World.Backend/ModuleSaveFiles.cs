@@ -27,7 +27,7 @@ public class ModuleSaveFiles(Log log)
         var bytes = new byte[HeaderSize + Encoding.UTF8.GetByteCount(text)];
         var payload = bytes.AsSpan(HeaderSize);
         Encoding.UTF8.GetBytes(text, payload);
-        ulong hash = System.IO.Hashing.XxHash3.HashToUInt64(payload);
+        ulong hash = XxHash3.HashToUInt64(payload);
         Encoding.ASCII.GetBytes($"# {hash:X16}\n", bytes);
 
         // Both copies must contain every published index before records can use new IDs.
@@ -82,6 +82,6 @@ public class ModuleSaveFiles(Log log)
         if (!ulong.TryParse(bytes.AsSpan(2, HashDigits), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong expected))
             return null;
 
-        return System.IO.Hashing.XxHash3.HashToUInt64(bytes.AsSpan(HeaderSize)) == expected ? bytes : null;
+        return XxHash3.HashToUInt64(bytes.AsSpan(HeaderSize)) == expected ? bytes : null;
     }
 }

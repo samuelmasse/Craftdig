@@ -17,10 +17,6 @@ public interface IDimensionFrontendComponents
     Vec2 BlockParticleUvMin { get; set; }
     Vec2 BlockParticleUvMax { get; set; }
 
-    // Remote rigid presentation
-    RemotePositionInterpolation RemotePosition { get; set; }
-    RemoteLookAtInterpolation RemoteLookAt { get; set; }
-
     // Chunk
     Memory<EntPtrIdx> Sections { get; set; }
     SortedList<int, int> Unrendered { get; set; }

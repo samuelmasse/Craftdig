@@ -26,7 +26,6 @@ public enum Commands : ushort
     ChunkUpdate = 30002,
     WorldIndicesUpdate = 30003,
     PositionUpdate = 30004,
-    SlowDown = 30005,
     SlowTick = 30006,
     SectionUpdate = 30007,
     EntUpdate = 30008,

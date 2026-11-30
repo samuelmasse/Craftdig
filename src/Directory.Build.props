@@ -29,6 +29,7 @@
         <Using Include="System.Diagnostics.CodeAnalysis" />
         <Using Include="System.Globalization" />
         <Using Include="System.IO.Compression" />
+        <Using Include="System.IO.Hashing" />
         <Using Include="System.Net" />
         <Using Include="System.Net.Security" />
         <Using Include="System.Net.Sockets" />
@@ -44,9 +45,12 @@
         <Using Include="System.Text.Json" />
         <Using Include="System.Text.Json.Serialization" />
         <Using Include="System.Text.RegularExpressions" />
-        <Using Include="Tomlyn" />
-        <Using Include="Tomlyn.Model" />
-        <Using Include="Tomlyn.Syntax" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(MSBuildProjectName)' != 'Craftdig' and '$(MSBuildProjectName)' != 'Craftdig.Server.Cli'">
+        <ProjectReference
+            Include="$(AlvorKitRoot)src\AlvorKit.ECS.Generator\AlvorKit.ECS.Generator.csproj"
+            OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
     <Target Name="EnsureAlvorKitSibling" BeforeTargets="ResolveProjectReferences">

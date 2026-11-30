@@ -130,8 +130,7 @@ public class DimensionMovement(DimensionPlayerBag bag)
         if (!ent.CanMove)
             return;
 
-        if (!ent.CanMoveVertically)
-            ent.Movement = ent.Movement with { Vector = ent.Movement.Vector with { Z = 0 } };
+        ent.Movement = ent.Movement with { Vector = ent.Movement.Vector with { Z = 0 } };
 
         float speed = ent.IsFlying ? 0.05f : 0.1f;
         if (ent.IsSprinting)

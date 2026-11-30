@@ -1,11 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<ItemGroup>
-        <PackageReference Include="Tomlyn" Version="0.19.0" />
+
+    <ItemGroup>
+        <PackageReference Include="System.IO.Hashing" Version="10.0.5" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.ECS.Generator\AlvorKit.ECS.Generator.csproj"
-            OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Root\AlvorKit.Engine.Root.csproj" />
     </ItemGroup>
 

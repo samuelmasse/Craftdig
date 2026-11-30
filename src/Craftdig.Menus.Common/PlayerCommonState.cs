@@ -10,7 +10,7 @@ public class PlayerCommonState(
     AppDevTravel devTravel,
     PlayerEnt player,
     PlayerControls controls,
-    PlayerInventoryActions inventoryActions,
+    IPlayerInventoryActions inventoryActions,
     PlayerInventoryGestures gestures,
     RootSprites sprites,
     DimensionContext dimension,

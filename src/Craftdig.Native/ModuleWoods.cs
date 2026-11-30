@@ -1,23 +1,37 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleWoods(ModuleEntsMut ents)
+public class ModuleWoods
 {
     private readonly List<WoodFamily> families = [];
 
     public ReadOnlySpan<WoodFamily> All => CollectionsMarshal.AsSpan(families);
 
-    public WoodFamily Register(string name, Ent dimension, int treeWeight)
-    {
-        var wood = new WoodFamily(name, dimension, treeWeight, ents.GetOrAdd(name + "LogBlock"), ents.GetOrAdd(name + "LeavesBlock"),
-            ents.GetOrAdd(name + "PlanksBlock"), ents.GetOrAdd(name + "StickItem"), ents.GetOrAdd(name + "CraftingTableBlock"));
-        families.Add(wood);
-        return wood;
-    }
+    public void Add(WoodFamily wood) => families.Add(wood);
 
     public (WoodFamily[] Species, int TotalWeight) ForDimension(Ent dimension)
     {
-        var species = families.Where(wood => wood.Dimension == dimension).ToArray();
-        return (species, species.Sum(wood => wood.TreeWeight));
+        int count = 0;
+        int totalWeight = 0;
+
+        foreach (var wood in families)
+        {
+            if (wood.Dimension != dimension)
+                continue;
+
+            count++;
+            totalWeight += wood.TreeWeight;
+        }
+
+        var species = new WoodFamily[count];
+        int index = 0;
+
+        foreach (var wood in families)
+        {
+            if (wood.Dimension == dimension)
+                species[index++] = wood;
+        }
+
+        return (species, totalWeight);
     }
 }

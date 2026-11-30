@@ -16,7 +16,12 @@ public class WorldSingleplayerUnloadAction(
             return;
 
         playerScope.Get<PlayerMetrics>().Stop();
-        graph.End(playerScope, ending => ending.Scope<PlayerLoaderScope>().Get<PlayerFrontendUnloader>().Run());
+        graph.End(playerScope, ending =>
+        {
+            var loader = ending.Scope<PlayerLoaderScope>();
+            loader.Get<PlayerFrontendUnloader>().Run();
+            loader.Get<PlayerUnloader>().Run();
+        });
         playerScope = null;
     }
 

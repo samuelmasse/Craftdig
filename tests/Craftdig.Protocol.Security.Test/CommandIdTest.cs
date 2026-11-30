@@ -30,7 +30,6 @@ public sealed class CommandIdTest
             (nameof(Commands.ChunkUpdate), 30002),
             (nameof(Commands.WorldIndicesUpdate), 30003),
             (nameof(Commands.PositionUpdate), 30004),
-            (nameof(Commands.SlowDown), 30005),
             (nameof(Commands.SlowTick), 30006),
             (nameof(Commands.SectionUpdate), 30007),
             (nameof(Commands.EntUpdate), 30008),

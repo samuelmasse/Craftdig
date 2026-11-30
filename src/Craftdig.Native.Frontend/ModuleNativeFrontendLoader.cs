@@ -1,8 +1,13 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleTools tools,
-    ModuleEntsMut ents, ModuleFaceAtlas atlas) : IModLoader
+public class ModuleNativeFrontendLoader(
+    ModuleEntsMut ents,
+    ModuleFaceAtlas atlas,
+    ModuleNative m,
+    ModuleWoods woods,
+    ModuleMining mining,
+    ModuleTools tools) : IModLoader
 {
     public void Load()
     {
@@ -38,9 +43,19 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
             Faces(ore.Resource, item);
         }
 
-        foreach (var (palette, item) in tools.All)
-            Faces(item, new FaceImage($"Mining/{item.ToolKind}Head", $"Mining/{palette}Palette", "Mining/ToolHandle"));
+        foreach (var tool in tools.All)
+        {
+            string palette = ToolPalette(tool.Material);
+            Faces(tool.Item, new FaceImage($"Mining/{tool.Item.ToolKind}Head", $"Mining/{palette}Palette", "Mining/ToolHandle"));
+        }
     }
+
+    private string ToolPalette(string material) => material switch
+    {
+        "Wooden" => "Wood",
+        "Golden" => "Gold",
+        _ => material,
+    };
 
     private void Station(EntMut block, string front, string side, string top)
     {
@@ -61,6 +76,11 @@ public class ModuleNativeFrontendLoader(ModuleNative m, ModuleWoods woods, Modul
         Faces(wood.Stick, new FaceImage("Wood/Stick", palette));
         Faces(wood.CraftingTable, new("Wood/Table", palette), new("Wood/TableTop", palette), planks);
     }
+
+    private void Faces(Ent item, FaceImage all) => Faces(ents[item.ModuleName], all, all, all);
+
+    private void Faces(Ent item, FaceImage side, FaceImage top, FaceImage bottom) =>
+        Faces(ents[item.ModuleName], side, top, bottom);
 
     private void Faces(EntMut item, FaceImage all) => Faces(item, all, all, all);
 

@@ -48,6 +48,8 @@ public interface IDimensionComponents
     [Saved] int BurnRemaining { get; set; }
     [Saved] int BurnDuration { get; set; }
     [Saved] int CookTicks { get; set; }
+
+    // Player inventory and movement state
     [Saved][Synced(EntSyncAudience.Owner)] Ent OffhandEnt { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int OffhandCount { get; set; }
     [Saved][Synced(EntSyncAudience.Owner)] int OffhandDamage { get; set; }
@@ -57,10 +59,6 @@ public interface IDimensionComponents
     [Saved] bool IsSprinting { get; set; }
     [Synced(EntSyncAudience.Observers)] bool IsCrouching { get; set; }
 
-    // Test cube
-    [Saved][Synced][ComponentToString] bool IsTestCube { get; set; }
-    [Saved][Synced] Ent TestCubeMaterial { get; set; }
-    [Saved][Synced] float TestCubeSize { get; set; }
     [Saved] bool IsProjectile { get; set; }
 
     [Saved][Synced] Ent DroppedItem { get; set; }
@@ -99,10 +97,11 @@ public interface IDimensionComponents
     [Synced(EntSyncAudience.Owner)] bool CanSprint { get; set; }
     [Synced(EntSyncAudience.Owner)] bool CanJump { get; set; }
     [Synced(EntSyncAudience.Owner)] bool CanMove { get; set; }
-    [Synced(EntSyncAudience.Owner)] bool CanMoveVertically { get; set; }
 
     // Networking
     bool IsRemote { get; set; }
+    RemotePositionInterpolation RemotePosition { get; set; }
+    RemoteLookAtInterpolation RemoteLookAt { get; set; }
 
     // Controls chunk loading
     bool IsSeer { get; set; }

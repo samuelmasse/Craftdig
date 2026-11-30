@@ -1,9 +1,13 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining mining, ModuleTools tools,
+public class ModuleNativeLoader(
     ModuleEntsMut ents,
-    ModuleCraftingRecipes recipes) : IModLoader
+    ModuleCraftingRecipes recipes,
+    ModuleNative m,
+    ModuleWoods woods,
+    ModuleMining mining,
+    ModuleTools tools) : IModLoader
 {
     public void Load()
     {
@@ -134,41 +138,66 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
 
     private void Wood(string name, Ent dimension, int treeWeight, string logName, string leafName)
     {
-        var wood = woods.Register(name, dimension, treeWeight);
-        Solid(wood.Log, logName, 40);
-        Solid(wood.Leaves, leafName, 6, lightOpacity: 1);
-        wood.Leaves.Mutate().SupportsAttachments(false);
-        Solid(wood.Planks, name + " Planks", 24);
-        Solid(wood.CraftingTable, name + " Crafting Table", 30);
-        wood.Log.Mutate().EffectiveTool(ToolKind.Axe).FuelTicks(300);
-        wood.Planks.Mutate().EffectiveTool(ToolKind.Axe).IngredientGroup(m.PlankGroup).FuelTicks(300);
-        wood.CraftingTable.Mutate().EffectiveTool(ToolKind.Axe).IsCraftingTable(true).FuelTicks(300);
-        wood.Stick.Mutate().Name(name + " Stick").MaxStack(64).IngredientGroup(m.StickGroup).FuelTicks(100);
-        recipes.AddShapeless([wood.Log], wood.Planks, 4);
-        recipes.AddShaped((1, 2), [wood.Planks, m.PlankGroup], wood.Stick, 4);
-        recipes.AddShaped((2, 2), [wood.Planks, m.PlankGroup, m.PlankGroup, m.PlankGroup], wood.CraftingTable, 1);
+        var log = ents.GetOrAdd(name + "LogBlock");
+        var leaves = ents.GetOrAdd(name + "LeavesBlock");
+        var planks = ents.GetOrAdd(name + "PlanksBlock");
+        var stick = ents.GetOrAdd(name + "StickItem");
+        var craftingTable = ents.GetOrAdd(name + "CraftingTableBlock");
+        Solid(log, logName, 40);
+        Solid(leaves, leafName, 6, lightOpacity: 1);
+        leaves.Mutate().SupportsAttachments(false);
+        Solid(planks, name + " Planks", 24);
+        Solid(craftingTable, name + " Crafting Table", 30);
+        log.Mutate().EffectiveTool(ToolKind.Axe).FuelTicks(300);
+        planks.Mutate().EffectiveTool(ToolKind.Axe).IngredientGroup(m.PlankGroup).FuelTicks(300);
+        craftingTable.Mutate().EffectiveTool(ToolKind.Axe).IsCraftingTable(true).FuelTicks(300);
+        stick.Mutate().Name(name + " Stick").MaxStack(64).IngredientGroup(m.StickGroup).FuelTicks(100);
+        recipes.AddShapeless([log], planks, 4);
+        recipes.AddShaped((1, 2), [planks, m.PlankGroup], stick, 4);
+        recipes.AddShaped((2, 2), [planks, m.PlankGroup, m.PlankGroup, m.PlankGroup], craftingTable, 1);
+        woods.Add(new(name, dimension, treeWeight, log, leaves, planks, stick, craftingTable));
     }
 
     private void LoadMining()
     {
-        var coal = Ore("Coal", "Coal", "Coal", PickaxeTier.Wood, 128, 12, 1.32f);
-        var iron = Ore("Iron", "IronIngot", "Iron Ingot", PickaxeTier.Stone, 64, 7, 1.0f);
-        var gold = Ore("Gold", "GoldIngot", "Gold Ingot", PickaxeTier.Iron, 32, 1, 0.94f);
-        var redstone = Ore("Redstone", "RedstoneDust", "Redstone Dust", PickaxeTier.Iron, 16, 3, 0.97f);
-        var diamond = Ore("Diamond", "Diamond", "Diamond", PickaxeTier.Iron, 16, 1, 0.71f);
-        coal.Block.Mutate().BreakDrop(coal.Resource);
-        coal.Resource.Mutate().FuelTicks(1600);
-        LoadTorches(coal.Resource);
-        iron.Block.Mutate().SmeltsInto(iron.Resource);
-        gold.Block.Mutate().SmeltsInto(gold.Resource);
-        redstone.Block.Mutate().BreakDrop(redstone.Resource).MinDropCount(4).MaxDropCount(5);
-        diamond.Block.Mutate().BreakDrop(diamond.Resource);
+        var (coalBlock, coal) = Ore("Coal", "Coal", "Coal", PickaxeTier.Wood, 128, 12, 1.32f);
+        var (ironBlock, iron) = Ore("Iron", "IronIngot", "Iron Ingot", PickaxeTier.Stone, 64, 7, 1.0f);
+        var (goldBlock, gold) = Ore("Gold", "GoldIngot", "Gold Ingot", PickaxeTier.Iron, 32, 1, 0.94f);
+        var (redstoneBlock, redstone) = Ore("Redstone", "RedstoneDust", "Redstone Dust", PickaxeTier.Iron, 16, 3, 0.97f);
+        var (diamondBlock, diamond) = Ore("Diamond", "Diamond", "Diamond", PickaxeTier.Iron, 16, 1, 0.71f);
+        coalBlock.Mutate().BreakDrop(coal);
+        coal.Mutate().FuelTicks(1600);
+        LoadTorches(coal);
+        ironBlock.Mutate().SmeltsInto(iron);
+        goldBlock.Mutate().SmeltsInto(gold);
+        redstoneBlock.Mutate().BreakDrop(redstone).MinDropCount(4).MaxDropCount(5);
+        diamondBlock.Mutate().BreakDrop(diamond);
 
-        tools.Register("Wooden", "Wood", m.PlankGroup, PickaxeTier.Wood, 2, 33, 33);
-        tools.Register("Stone", "Stone", m.CobblestoneBlock, PickaxeTier.Stone, 4, 65, 65);
-        tools.Register("Iron", "Iron", iron.Resource, PickaxeTier.Iron, 6, 129, 129);
-        tools.Register("Golden", "Gold", gold.Resource, PickaxeTier.Wood, 2, 33, 65);
-        tools.Register("Diamond", "Diamond", diamond.Resource, PickaxeTier.Diamond, 8, 1025, 257);
+        ToolSet("Wooden", m.PlankGroup, PickaxeTier.Wood, 2, 33, 33);
+        ToolSet("Stone", m.CobblestoneBlock, PickaxeTier.Stone, 4, 65, 65);
+        ToolSet("Iron", iron, PickaxeTier.Iron, 6, 129, 129);
+        ToolSet("Golden", gold, PickaxeTier.Wood, 2, 33, 65);
+        ToolSet("Diamond", diamond, PickaxeTier.Diamond, 8, 1025, 257);
+    }
+
+    private void ToolSet(string material, Ent head, PickaxeTier tier, int speed, int durability, int hoeDurability)
+    {
+        var stick = m.StickGroup;
+        var pick = Tool(ToolKind.Pickaxe, speed, durability);
+        pick.PickaxeTier = tier;
+        recipes.AddShaped((3, 3), [head, head, head, default, stick, default, default, stick, default], pick, 1);
+        recipes.AddShaped((2, 3), [head, head, head, stick, default, stick], Tool(ToolKind.Axe, speed, durability), 1, allowMirror: true);
+        recipes.AddShaped((1, 3), [head, stick, stick], Tool(ToolKind.Shovel, speed, durability), 1);
+        recipes.AddShaped((2, 3), [head, head, default, stick, default, stick], Tool(ToolKind.Hoe, 1, hoeDurability), 1, allowMirror: true);
+        recipes.AddShaped((1, 3), [head, head, stick], Tool(ToolKind.Sword, 1.5f, durability), 1);
+
+        EntMut Tool(ToolKind kind, float miningSpeed, int uses)
+        {
+            var item = ents.GetOrAdd(material + kind + "Item");
+            item.Mutate().Name(material + " " + kind).ToolKind(kind).MiningSpeed(miningSpeed).Durability(uses).MaxStack(1);
+            tools.Add(new(material, item));
+            return item;
+        }
     }
 
     private void LoadTorches(Ent coal)
@@ -191,13 +220,16 @@ public class ModuleNativeLoader(ModuleNative m, ModuleWoods woods, ModuleMining 
         }
     }
 
-    private OreDeposit Ore(string name, string resource, string label, PickaxeTier tier, int ceiling, int attempts, float radius)
+    private (EntMut Block, EntMut Resource) Ore(string name, string resource, string label, PickaxeTier tier,
+        int ceiling, int attempts, float radius)
     {
-        var ore = mining.Ore(name, resource, ceiling, attempts, radius);
-        Solid(ore.Block, name + " Ore", 90);
-        ore.Block.Mutate().RequiredPickaxe(tier);
-        ore.Resource.Mutate().Name(label).MaxStack(64);
-        return ore;
+        var block = ents.GetOrAdd(name + "OreBlock");
+        var item = ents.GetOrAdd(resource + "Item");
+        Solid(block, name + " Ore", 90);
+        block.Mutate().RequiredPickaxe(tier);
+        item.Mutate().Name(label).MaxStack(64);
+        mining.Add(new(name, block, item, ceiling, attempts, radius));
+        return (block, item);
     }
 
     private void Solid(EntMut block, string name, int breakTicks) => Solid(block, name, breakTicks, LightLevel.Max);

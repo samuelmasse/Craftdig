@@ -3,11 +3,18 @@ namespace Craftdig;
 [Module]
 public class ModuleItemSprites
 {
+    private readonly RootCube cube;
     private readonly Dictionary<int, ItemSpriteQuad[]> meshes = [];
-    public int MaxVertexCount { get; }
+    private readonly int maxVertexCount;
 
-    public ModuleItemSprites(ModuleEnts items, ModuleFaceAtlas atlas, RootCube cube)
+    public int MaxVertexCount => maxVertexCount;
+
+    public ReadOnlySpan<ItemSpriteQuad> this[int layer] => meshes[layer];
+
+    public ModuleItemSprites(RootCube cube, ModuleEnts items, ModuleFaceAtlas atlas)
     {
+        this.cube = cube;
+
         foreach (var item in items.Span)
         {
             if (item.IsBlock || item.MaxStack <= 0)
@@ -18,15 +25,13 @@ public class ModuleItemSprites
             if (meshes.ContainsKey(layer))
                 continue;
 
-            var mesh = Build(cube, atlas.Image(layer));
+            var mesh = Build(atlas.Image(layer));
             meshes.Add(layer, mesh);
-            MaxVertexCount = Math.Max(MaxVertexCount, mesh.Length * 4);
+            maxVertexCount = Math.Max(maxVertexCount, mesh.Length * 4);
         }
     }
 
-    public ReadOnlySpan<ItemSpriteQuad> this[int layer] => meshes[layer];
-
-    private static ItemSpriteQuad[] Build(RootCube cube, ImageData image)
+    private ItemSpriteQuad[] Build(ImageData image)
     {
         Vec2 pixel = Vec2.One / (Vec2)image.Size;
         float depth = pixel.X;
@@ -70,7 +75,7 @@ public class ModuleItemSprites
             var corners = new Quad3(Point(q.TopLeft), Point(q.TopRight), Point(q.BottomLeft), Point(q.BottomRight));
             quads.Add(new(corners, face.Normal, edgeUv));
 
-            Vec3 Point(Vec3 corner) => min + corner * scale;
+            Vec3 Point(Vec3 point) => min + point * scale;
         }
     }
 }

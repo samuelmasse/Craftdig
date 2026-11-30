@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [ModuleLoader]
-public class ModuleItemIcons(ModuleEntsMut items, ModuleFaceAtlas atlas, ModuleGl gl, RootCube cube)
+public class ModuleItemIcons(RootCube cube, ModuleEntsMut items, ModuleFaceAtlas atlas, ModuleGl gl)
 {
     private readonly Dictionary<int, Texture2D> textures = [];
 
@@ -9,14 +9,19 @@ public class ModuleItemIcons(ModuleEntsMut items, ModuleFaceAtlas atlas, ModuleG
     {
         foreach (var item in items.Span)
         {
-            if (item.MaxStack <= 0 || item.ItemTexture is not null)
+            if (item.MaxStack <= 0 || item.ItemTexture != null)
                 continue;
 
             var entry = items[item.ModuleName];
             var faces = item.Faces;
 
             if (item.IsBlock)
-                entry.BlockItemIcon = new(cube, Texture(faces.Top), Texture(faces.Left), Texture(faces.Front));
+            {
+                entry.BlockItemIcon = new(
+                    cube.Top.Quad, Texture(faces.Top),
+                    cube.Left.Quad, Texture(faces.Left),
+                    cube.Front.Quad, Texture(faces.Front));
+            }
             else entry.ItemTexture = Texture(faces.Front);
         }
     }

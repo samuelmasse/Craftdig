@@ -3,7 +3,7 @@ namespace Craftdig;
 [Player]
 public class PlayerChunks(
     DimensionChunks chunks,
-    DimensionChunkFrontendReceiver chunkReceiverHandler,
+    DimensionChunkReceiverHandlers chunkReceiverHandlers,
     DimensionLightChanges lightChanges,
     PlayerChunkUpdateQueue chunkUpdateQueue,
     PlayerChunkLightUpdateQueue lightUpdateQueue,
@@ -85,7 +85,7 @@ public class PlayerChunks(
         chunk.ChunkLight = update.Light;
         chunk.IsLoaded = true;
         chunk.IsLightReady = true;
-        chunkReceiverHandler.Receive(chunk);
+        chunkReceiverHandlers.Run(chunk);
         entSync.ChunkLoaded(cloc);
         return true;
     }

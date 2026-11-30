@@ -5,9 +5,9 @@ public class PlayerInventoryGestures(
     RootUi ui,
     RootMouse mouse,
     RootKeyboard keyboard,
+    WorldModuleIndices modules,
     PlayerEnt player,
-    PlayerInventoryActions actions,
-    WorldModuleIndices modules)
+    IPlayerInventoryActions actions)
 {
     private readonly Dictionary<EntMut, InventorySlot> slots = [];
     private EntMut resultSlot;

@@ -10,7 +10,6 @@ public class PlayerSingleplayerState(
     DimensionInventoryBackend inventory,
     PlayerMetrics playerMetrics,
     PlayerFrontend player,
-    PlayerInventoryActions inventoryActions,
     PlayerEnt ent,
     PlayerCamera camera,
     PlayerCommonState commonState,
@@ -22,20 +21,17 @@ public class PlayerSingleplayerState(
     public override void Load()
     {
         camera.SetLookAt(ent.LookAt.Swizzle());
-        inventoryActions.LocalApply = operation => inventory.Apply(ent, operation);
-
         commonState.Load();
     }
 
     public override void Unload()
     {
         if (!traveling)
+        {
             inventory.Close(ent);
-
-        inventoryActions.LocalApply = null;
-
-        if (!traveling)
             screenshot.Run();
+        }
+
         commonState.Unload();
     }
 

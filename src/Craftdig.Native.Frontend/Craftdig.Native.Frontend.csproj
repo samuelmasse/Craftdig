@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Craftdig.Module.Frontend\Craftdig.Module.Frontend.csproj" />
         <ProjectReference Include="..\Craftdig.Native\Craftdig.Native.csproj" />
     </ItemGroup>

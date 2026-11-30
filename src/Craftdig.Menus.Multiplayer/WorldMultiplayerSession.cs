@@ -52,13 +52,18 @@ public class WorldMultiplayerSession(
             loader.Get<DimensionLoader>().Run();
             loader.Get<DimensionFrontendLoader>().Run(meshPoolCount: 1);
         });
-        var nextPlayer = graph.Scope<PlayerScope>(nextView, "Multiplayer player");
-        var body = nextView.Get<DimensionEntArena>().Alloc();
-        graph.Run<PlayerLoaderScope>(nextPlayer, "Player load", loader => loader.Get<PlayerFrontendLoader>().Run(body));
+        var nextPlayer = graph.Scope<PlayerScope>(nextView, "Multiplayer player")
+            .With(new PlayerEnt(nextView.Get<DimensionEntArena>().Alloc()))
+            .Run(x => x.Bind<PlayerInventoryActions>());
+        graph.Run<PlayerLoaderScope>(nextPlayer, "Player load", loader =>
+        {
+            loader.Get<PlayerLoader>().Run();
+            loader.Get<PlayerFrontendLoader>().Run();
+        });
+        nextView.Get<DimensionChunkReceiverHandlers>().Add(nextView.Get<DimensionChunkFrontendReceiver>().Receive);
         var unload = nextView.Get<DimensionChunkUnloaderHandlers>();
         unload.Add(nextView.Get<DimensionChunkFrontendUnloader>().Unload);
         unload.Add(nextPlayer.Get<PlayerChunkClientUnloader>().Unload);
-        nextPlayer.Get<PlayerInventoryActions>().Enable();
         nextPlayer.Get<PlayerDimensionReceivers>().Bind();
         nextPlayer.New<PlayerMultiplayerLoadingState>().Open(new(arrival.CenterCloc, arrival.SideLength));
         CloseView();
@@ -91,7 +96,12 @@ public class WorldMultiplayerSession(
 
         player.Get<PlayerEntUpdateQueue>().Clear();
         player.Get<PlayerEntReplicas>().Clear();
-        graph.End(player, ending => ending.Scope<PlayerLoaderScope>().Get<PlayerFrontendUnloader>().Run());
+        graph.End(player, ending =>
+        {
+            var loader = ending.Scope<PlayerLoaderScope>();
+            loader.Get<PlayerFrontendUnloader>().Run();
+            loader.Get<PlayerUnloader>().Run();
+        });
         graph.End(view, ending =>
         {
             var loader = ending.Scope<DimensionLoaderScope>();

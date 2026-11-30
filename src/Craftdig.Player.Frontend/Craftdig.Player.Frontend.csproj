@@ -7,8 +7,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference
-            Include="..\Craftdig.Dimension.Frontend\Craftdig.Dimension.Frontend.csproj" />
+        <ProjectReference Include="..\Craftdig.Dimension.Frontend\Craftdig.Dimension.Frontend.csproj" />
+        <ProjectReference Include="..\Craftdig.Player\Craftdig.Player.csproj" />
     </ItemGroup>
 
 </Project>

@@ -120,7 +120,7 @@ public class DimensionBlockParticleSpawner(
 
     private double NextSample()
     {
-        ulong bits = System.IO.Hashing.XxHash3.HashToUInt64(burstKey, sampleIndex++);
+        ulong bits = XxHash3.HashToUInt64(burstKey, sampleIndex++);
         return (bits >> 11) * (1.0 / (1UL << 53));
     }
 }

@@ -10,8 +10,14 @@ public class DimensionSingleplayerEnterWorldAction(
     public void Run(EntMutIdx playerEnt)
     {
         playerEnt.IsLoaded = true;
-        var player = graph.Scope<PlayerScope>(scope, "Singleplayer player");
-        graph.Run<PlayerLoaderScope>(player, "Player load", loader => loader.Get<PlayerFrontendLoader>().Run(playerEnt));
+        var player = graph.Scope<PlayerScope>(scope, "Singleplayer player")
+            .With(new PlayerEnt(playerEnt))
+            .Run(x => x.Bind<PlayerSingleplayerInventoryActions>());
+        graph.Run<PlayerLoaderScope>(player, "Player load", loader =>
+        {
+            loader.Get<PlayerLoader>().Run();
+            loader.Get<PlayerFrontendLoader>().Run();
+        });
         unload.Attach(player);
         player.Get<PlayerMetrics>().Start();
         state.Current = player.New<PlayerSingleplayerState>();

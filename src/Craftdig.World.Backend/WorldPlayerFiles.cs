@@ -67,7 +67,7 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
 
         var data = bytes.AsSpan(0, bytes.Length - sizeof(ulong));
         ulong expected = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(data.Length));
-        return System.IO.Hashing.XxHash3.HashToUInt64(data) == expected ? bytes : null;
+        return XxHash3.HashToUInt64(data) == expected ? bytes : null;
     }
 
     public void Schedule(Guid id, byte[] record)
@@ -132,7 +132,7 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
     private void Publish(Guid id, Span<byte> record)
     {
         var data = record[..^sizeof(ulong)];
-        BinaryPrimitives.WriteUInt64LittleEndian(record[data.Length..], System.IO.Hashing.XxHash3.HashToUInt64(data));
+        BinaryPrimitives.WriteUInt64LittleEndian(record[data.Length..], XxHash3.HashToUInt64(data));
         var path = PathFor(id);
         files.Replace(path, record, path + ".bak");
     }

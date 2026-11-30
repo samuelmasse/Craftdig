@@ -1,16 +1,15 @@
 namespace Craftdig;
 
-using BigGustave;
-
 [Module]
-public class ModuleMultiplayerServerIcons(ModuleGl gl)
+public class ModuleMultiplayerServerIcons(RootPngs pngs, ModuleGl gl)
 {
-    private readonly Dictionary<byte[], Texture?> textures = [];
+    private readonly Dictionary<ulong, Texture?> textures = [];
 
     public void Clear()
     {
         foreach (var texture in textures.Values)
             texture?.Dispose();
+
         textures.Clear();
     }
 
@@ -18,10 +17,12 @@ public class ModuleMultiplayerServerIcons(ModuleGl gl)
     {
         get
         {
-            if (!textures.TryGetValue(bytes, out var texture))
+            ulong key = XxHash3.HashToUInt64(bytes);
+
+            if (!textures.TryGetValue(key, out var texture))
             {
                 texture = Load(bytes);
-                textures[bytes] = texture;
+                textures[key] = texture;
             }
 
             return texture;
@@ -30,14 +31,17 @@ public class ModuleMultiplayerServerIcons(ModuleGl gl)
 
     private Texture? Load(byte[] bytes)
     {
+        if (!IsPngSignature(bytes))
+            return null;
+
         try
         {
-            var png = Png.Open(bytes);
-            var pixels = GetPixels(png);
+            using var stream = new MemoryStream(bytes, writable: false);
+            var image = pngs.Read(stream);
 
-            return new Texture2D(gl, ((uint)png.Width, (uint)png.Height))
+            return new Texture2D(gl, (Vec2u)image.Size)
             {
-                PixelsMipmap = pixels,
+                PixelsMipmap = image.Pixels.Span,
                 MagFilter = GlTextureMagFilter.Nearest,
                 MinFilter = GlTextureMinFilter.NearestMipmapLinear
             };
@@ -48,18 +52,6 @@ public class ModuleMultiplayerServerIcons(ModuleGl gl)
         }
     }
 
-    private Vec4u8[] GetPixels(Png image)
-    {
-        Vec4u8[] array = new Vec4u8[image.Width * image.Height];
-        for (int i = 0; i < image.Height; i++)
-        {
-            for (int j = 0; j < image.Width; j++)
-            {
-                Pixel pixel = image.GetPixel(j, i);
-                array[(image.Height - 1 - i) * image.Width + j] = (pixel.R, pixel.G, pixel.B, pixel.A);
-            }
-        }
-
-        return array;
-    }
+    private bool IsPngSignature(ReadOnlySpan<byte> bytes) =>
+        bytes.Length >= 8 && bytes[..8].SequenceEqual("\x89PNG\r\n\x1a\n"u8);
 }

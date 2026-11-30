@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [PlayerLoader]
-public class PlayerFrontendLoader(PlayerScope player)
+public class PlayerFrontendLoader
 {
-    public void Run(EntMutIdx body) => player.Add(new PlayerEnt(body));
+    public void Run() { }
 }

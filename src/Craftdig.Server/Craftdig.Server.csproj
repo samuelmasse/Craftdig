@@ -8,8 +8,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="$(AlvorKitRoot)src/AlvorKit.ECS.Generator/AlvorKit.ECS.Generator.csproj"
-            OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\Craftdig.Dimension.Server\Craftdig.Dimension.Server.csproj" />
         <ProjectReference Include="..\Craftdig.Identity\Craftdig.Identity.csproj" />
     </ItemGroup>

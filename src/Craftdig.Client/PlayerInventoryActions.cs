@@ -3,54 +3,33 @@ namespace Craftdig;
 [Player]
 public class PlayerInventoryActions(
     DimensionInventoryOperations operations,
-    PlayerEnt player)
+    PlayerEnt player) : IPlayerInventoryActions
 {
     private const int Capacity = 64;
 
-    private readonly PendingInventoryAction[] pending = new PendingInventoryAction[Capacity];
+    private readonly PendingAction[] pending = new PendingAction[Capacity];
     private readonly PlayerInventorySnapshot authoritative = new();
-    private int start;
-    private int count;
-    private uint nextSequence = 1;
-    private bool enabled;
-    private bool initialized;
-
-    public Action<InventoryOperation>? LocalApply { private get; set; }
-
-    public void Enable()
-    {
-        enabled = true;
-        initialized = false;
-        start = 0;
-        count = 0;
-        nextSequence = 1;
-    }
+    private QueueState queue = new() { NextSequence = 1 };
 
     public void Submit(InventoryOperation operation)
     {
-        if (!enabled)
+        if (!queue.Initialized || queue.Count == Capacity)
+            return;
+
+        pending[(queue.Start + queue.Count) % Capacity] = new()
         {
-            LocalApply?.Invoke(operation);
-            return;
-        }
-
-        if (!initialized)
-            return;
-
-        if (count == Capacity)
-            return;
-
-        pending[(start + count) % Capacity] = new(nextSequence++, operation);
-        count++;
+            Sequence = queue.NextSequence++,
+            Operation = operation,
+        };
+        queue.Count++;
         operations.Apply(player, operation, out _);
     }
 
     public bool TryTakeUnsent(out uint sequence, out InventoryOperation operation)
     {
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < queue.Count; i++)
         {
-            int index = (start + i) % Capacity;
-            ref var action = ref pending[index];
+            ref var action = ref pending[(queue.Start + i) % Capacity];
             if (action.Sent || action.Status == PendingInventoryActionStatus.Rejected)
                 continue;
 
@@ -67,15 +46,13 @@ public class PlayerInventoryActions(
 
     public void Acknowledge(uint sequence, bool accepted, long revision)
     {
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < queue.Count; i++)
         {
-            ref var action = ref pending[(start + i) % Capacity];
+            ref var action = ref pending[(queue.Start + i) % Capacity];
             if (action.Sequence != sequence)
                 continue;
 
-            action.Status = accepted
-                ? PendingInventoryActionStatus.Accepted
-                : PendingInventoryActionStatus.Rejected;
+            action.Status = accepted ? PendingInventoryActionStatus.Accepted : PendingInventoryActionStatus.Rejected;
             action.Revision = revision;
             Reconcile();
             return;
@@ -84,30 +61,28 @@ public class PlayerInventoryActions(
 
     public void BeginAuthoritativeUpdate()
     {
-        if (enabled && initialized)
+        if (queue.Initialized)
             authoritative.Restore(player);
     }
 
     public void EndAuthoritativeUpdate()
     {
-        if (!enabled)
-            return;
-
         authoritative.Capture(player);
-        initialized = true;
+        queue.Initialized = true;
         Reconcile();
     }
 
     private void Reconcile()
     {
-        if (!initialized)
+        if (!queue.Initialized)
             return;
 
         authoritative.Restore(player);
         DropCompleted();
-        for (int i = 0; i < count; i++)
+
+        for (int i = 0; i < queue.Count; i++)
         {
-            ref var action = ref pending[(start + i) % Capacity];
+            ref var action = ref pending[(queue.Start + i) % Capacity];
             if (action.Status != PendingInventoryActionStatus.Rejected)
                 operations.Apply(player, action.Operation, out _);
         }
@@ -115,18 +90,36 @@ public class PlayerInventoryActions(
 
     private void DropCompleted()
     {
-        while (count > 0)
+        while (queue.Count > 0)
         {
-            ref var action = ref pending[start];
+            ref var action = ref pending[queue.Start];
+            bool accepted = action.Status == PendingInventoryActionStatus.Accepted;
             bool completed = action.Status == PendingInventoryActionStatus.Rejected ||
-                action.Status == PendingInventoryActionStatus.Accepted &&
-                authoritative.Revision >= action.Revision;
+                accepted && authoritative.Revision >= action.Revision;
+
             if (!completed)
                 return;
 
             action = default;
-            start = (start + 1) % Capacity;
-            count--;
+            queue.Start = (queue.Start + 1) % Capacity;
+            queue.Count--;
         }
+    }
+
+    private struct QueueState
+    {
+        public int Start;
+        public int Count;
+        public uint NextSequence;
+        public bool Initialized;
+    }
+
+    private struct PendingAction
+    {
+        public uint Sequence;
+        public InventoryOperation Operation;
+        public bool Sent;
+        public PendingInventoryActionStatus Status;
+        public long Revision;
     }
 }

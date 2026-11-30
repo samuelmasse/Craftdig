@@ -6,6 +6,7 @@
         <ApplicationIcon>..\..\res\Icons\Server.ico</ApplicationIcon>
         <AssemblyTitle>Craftdig Server</AssemblyTitle>
         <Product>Craftdig Server</Product>
+        <ServerGarbageCollection>true</ServerGarbageCollection>
     </PropertyGroup>
 
     <ItemGroup>

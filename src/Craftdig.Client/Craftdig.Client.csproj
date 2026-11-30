@@ -9,7 +9,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Craftdig.Identity\Craftdig.Identity.csproj" />
-        <ProjectReference Include="..\Craftdig.Player.Frontend\Craftdig.Player.Frontend.csproj" />
+        <ProjectReference Include="..\Craftdig.Player\Craftdig.Player.csproj" />
     </ItemGroup>
 
     <ItemGroup>

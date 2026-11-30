@@ -3,10 +3,10 @@ namespace Craftdig;
 [Player]
 public class PlayerConstruction(
     RootMouse mouse,
-    PlayerEnt ent,
-    DimensionSelected selected,
     DimensionBlocks blocks,
-    PlayerInventoryActions inventory,
+    DimensionSelected selected,
+    PlayerEnt ent,
+    IPlayerInventoryActions inventory,
     PlayerViewModelAnimation viewModelAnimation)
 {
     private bool reject = true;
