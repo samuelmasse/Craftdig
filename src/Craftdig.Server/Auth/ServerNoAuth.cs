@@ -9,42 +9,8 @@ public class ServerNoAuth(
 {
     public void Authenticate(NetSocket socket, ReadOnlySpan<byte> data)
     {
-        ServerPresenceRegistration registration;
-        lock (guards.AdmissionGate)
-        {
-            if (socket.IsAuthenticated)
-            {
-                Reject(socket, "tried to re-authenticate");
-                return;
-            }
-
-            string? name = DevelopmentPlayerName.Decode(data);
-
-            if (name == null)
-            {
-                Reject(socket, "sent an invalid no-auth development name");
-                return;
-            }
-
-            string uid = $"#{name}#";
-            guards.DisconnectSocketsWithSameUid(uid);
-            if (guards.GuardMaxPlayers(socket))
-                return;
-            if (!identitySessionEvents.TryPublishUnverified(socket, out registration))
-            {
-                Reject(socket, "could not register its unverified session with presence");
-                return;
-            }
-
-            socket.IdentitySession = null;
-            socket.PresenceConnection = registration.Connection;
-            socket.AuthenticatedUid = uid;
-            socket.AuthenticatedUsername = name;
-            socket.IsAuthenticated = true;
-            socket.AuthChallenge = null;
-            socket.Tag = uid;
-            log.Info("Socket {0} no-auth authenticated as an unverified player", socket.Tag);
-        }
+        if (Admit(socket, data) is not { } registration)
+            return;
 
         if (!socket.TrySendRaw<ResultAuthCommand>([]))
         {
@@ -57,15 +23,61 @@ public class ServerNoAuth(
         clientLimits.Pulse();
     }
 
-    private void RollBack(NetSocket socket, ServerPresenceRegistration registration)
+    private ServerPresenceRegistration? Admit(NetSocket socket, ReadOnlySpan<byte> data)
     {
+        var state = socket.ServerState;
+
         lock (guards.AdmissionGate)
         {
-            socket.IdentitySession = null;
-            socket.IsAuthenticated = false;
-            socket.AuthChallenge = null;
-            socket.AuthenticatedUid = null;
-            socket.AuthenticatedUsername = null;
+            if (state.IsAuthenticated)
+            {
+                Reject(socket, "tried to re-authenticate");
+                return null;
+            }
+
+            string? name = DevelopmentPlayerName.Decode(data);
+
+            if (name == null)
+            {
+                Reject(socket, "sent an invalid no-auth development name");
+                return null;
+            }
+
+            string uid = $"#{name}#";
+            guards.DisconnectSocketsWithSameUid(uid);
+
+            if (guards.GuardMaxPlayers(socket))
+                return null;
+
+            if (!identitySessionEvents.TryPublishUnverified(socket, out var registration))
+            {
+                Reject(socket, "could not register its unverified session with presence");
+                return null;
+            }
+
+            state.IdentitySession = null;
+            state.PresenceConnection = registration.Connection;
+            state.AuthenticatedUid = uid;
+            state.AuthenticatedUsername = name;
+            state.IsAuthenticated = true;
+            state.AuthChallenge = null;
+            socket.Tag = uid;
+            log.Info("Socket {0} no-auth authenticated as an unverified player", socket.Tag);
+            return registration;
+        }
+    }
+
+    private void RollBack(NetSocket socket, ServerPresenceRegistration registration)
+    {
+        var state = socket.ServerState;
+
+        lock (guards.AdmissionGate)
+        {
+            state.IdentitySession = null;
+            state.IsAuthenticated = false;
+            state.AuthChallenge = null;
+            state.AuthenticatedUid = null;
+            state.AuthenticatedUsername = null;
         }
 
         registration.Connection.Cancel();

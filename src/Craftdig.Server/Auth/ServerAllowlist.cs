@@ -3,6 +3,7 @@ namespace Craftdig;
 [Server]
 public class ServerAllowlist(ServerDefaults defaults, ServerConfig config)
 {
+    private readonly Lock gate = new();
     private readonly string file = Path.Join(config.RootPath, "Allowlist.txt");
     private HashSet<string>? set;
 
@@ -11,7 +12,7 @@ public class ServerAllowlist(ServerDefaults defaults, ServerConfig config)
         if (config.PublicServer)
             return true;
 
-        lock (this)
+        lock (gate)
         {
             if (set == null)
                 Read();
@@ -26,7 +27,6 @@ public class ServerAllowlist(ServerDefaults defaults, ServerConfig config)
             Persist();
 
         var lines = File.ReadAllLines(file);
-
         set = [];
 
         foreach (var line in lines)
@@ -43,12 +43,13 @@ public class ServerAllowlist(ServerDefaults defaults, ServerConfig config)
         if (set == null)
         {
             set = [];
+
             foreach (var item in defaults.Allowlist)
                 set.Add(item);
         }
 
-        var arr = set.ToArray();
-        Array.Sort(arr);
+        string[] arr = [.. set];
+        arr.AsSpan().Sort(StringComparer.Ordinal);
         File.WriteAllLines(file, arr);
     }
 }

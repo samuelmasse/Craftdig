@@ -3,16 +3,21 @@ namespace Craftdig;
 [Player]
 public class PlayerScreenshot(WorldPaths paths, PlayerGl gl, PlayerRenderer renderer)
 {
+    private const int Size = 512;
+
     public void Run()
     {
-        var size = new Vec2u(512, 512);
-        var (width, height) = ((int)size.X, (int)size.Y);
-        var pixels = new Vec4u8[width * height];
+        var pixels = CapturePixels(new(Size, Size));
+        SavePng(pixels, Size, Size);
+    }
 
+    private Vec4u8[] CapturePixels(Vec2u size)
+    {
+        var pixels = new Vec4u8[(int)size.X * (int)size.Y];
         var framebuffer = gl.GenFramebuffer();
         gl.BindFramebuffer(GlFramebufferTarget.Framebuffer, framebuffer);
 
-        var texture = new Texture2D(gl, size)
+        using var texture = new Texture2D(gl, size)
         {
             Pixels = pixels,
             MinFilter = GlTextureMinFilter.Linear,
@@ -20,18 +25,27 @@ public class PlayerScreenshot(WorldPaths paths, PlayerGl gl, PlayerRenderer rend
         };
         gl.ActiveTexture(GlTextureUnit.Texture0);
         gl.BindTexture(GlTextureTarget.Texture2D, texture.Id);
-        gl.FramebufferTexture2D(GlFramebufferTarget.Framebuffer, GlFramebufferAttachment.ColorAttachment0, GlTextureTarget.Texture2D, texture.Id, 0);
+        gl.FramebufferTexture2D(
+            GlFramebufferTarget.Framebuffer,
+            GlFramebufferAttachment.ColorAttachment0,
+            GlTextureTarget.Texture2D,
+            texture.Id,
+            0);
         gl.UnbindTexture(GlTextureTarget.Texture2D);
         gl.ResetActiveTexture();
 
         var depth = gl.GenRenderbuffer();
         gl.BindRenderbuffer(GlRenderbufferTarget.Renderbuffer, depth);
         gl.RenderbufferStorage(GlRenderbufferTarget.Renderbuffer, GlInternalFormat.DepthComponent24, size);
-        gl.FramebufferRenderbuffer(GlFramebufferTarget.Framebuffer, GlFramebufferAttachment.DepthAttachment, GlRenderbufferTarget.Renderbuffer, depth);
+        gl.FramebufferRenderbuffer(
+            GlFramebufferTarget.Framebuffer,
+            GlFramebufferAttachment.DepthAttachment,
+            GlRenderbufferTarget.Renderbuffer,
+            depth);
         gl.UnbindRenderbuffer(GlRenderbufferTarget.Renderbuffer);
 
         gl.DrawBuffers([GlDrawBufferMode.ColorAttachment0]);
-        renderer.Render(size);
+        renderer.Render(size, null);
         gl.ResetDrawBuffers();
 
         gl.PixelStorei(GlPixelStoreParameter.PackAlignment, 1);
@@ -41,12 +55,15 @@ public class PlayerScreenshot(WorldPaths paths, PlayerGl gl, PlayerRenderer rend
         gl.ResetPixelStore(GlPixelStoreParameter.PackAlignment);
 
         gl.UnbindFramebuffer(GlFramebufferTarget.Framebuffer);
-
         gl.DeleteFramebuffer(framebuffer);
         gl.DeleteRenderbuffer(depth);
-        texture.Dispose();
+        return pixels;
+    }
 
+    private void SavePng(Vec4u8[] pixels, int width, int height)
+    {
         var png = PngBuilder.Create(width, height, true);
+
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)

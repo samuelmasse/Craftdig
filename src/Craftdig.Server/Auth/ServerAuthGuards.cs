@@ -3,16 +3,13 @@ namespace Craftdig;
 [Server]
 public class ServerAuthGuards(Log log, ServerConfig config, ServerSockets sockets, ServerAllowlist allowlist)
 {
-    public readonly object AdmissionGate = new();
+    private readonly Lock admissionGate = new();
+
+    public Lock AdmissionGate => admissionGate;
 
     public bool GuardMaxPlayers(NetSocket socket)
     {
-        int count = 0;
-        sockets.ForEach(candidate =>
-        {
-            if (candidate.Connected && candidate.IsAuthenticated)
-                count++;
-        });
+        int count = sockets.CountAuthenticated();
 
         if (count < config.MaxPlayers)
             return false;
@@ -37,8 +34,10 @@ public class ServerAuthGuards(Log log, ServerConfig config, ServerSockets socket
         bool duplicate = false;
         sockets.ForEach(candidate =>
         {
-            if (!ReferenceEquals(candidate, socket) && candidate.Connected && candidate.IsAuthenticated &&
-                candidate.IdentitySession?.Ticket.PlayerId == playerId)
+            var state = candidate.ServerState;
+
+            if (!ReferenceEquals(candidate, socket) && candidate.Connected && state.IsAuthenticated &&
+                state.IdentitySession?.Ticket.PlayerId == playerId)
                 duplicate = true;
         });
 
@@ -54,7 +53,7 @@ public class ServerAuthGuards(Log log, ServerConfig config, ServerSockets socket
     {
         sockets.ForEach(socket =>
         {
-            if (socket.AuthenticatedUid == uid)
+            if (socket.ServerState.AuthenticatedUid == uid)
             {
                 socket.Disconnect();
                 log.Info("Socket {0} kicked due to a no-auth uid conflict", socket.Tag);

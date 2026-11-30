@@ -3,6 +3,7 @@ namespace Craftdig;
 [Module]
 public class ModuleMultiplayerConnectMenu(
     AppStyle s,
+    AppTextbox textbox,
     AppClientOptions clientOptions,
     ModuleMultiplayerConnectAction multiplayerConnectAction,
     ModuleMultiplayerConnectingMenu multiplayerConnectingMenu)
@@ -27,7 +28,7 @@ public class ModuleMultiplayerConnectMenu(
                 .TextV("Server Address");
 
             Node(form)
-                .Mutate(s.Textbox)
+                .Mutate(textbox.Apply)
                 .TextboxMaxLengthV(120)
                 .TextboxStringBuilderV(address)
                 .IsInitialFocusV(true);

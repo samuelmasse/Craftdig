@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerOverlayMenu(AppStyle s, PlayerEnt ent)
+public class PlayerOverlayMenu(AppStyle s, AppSlot slot, PlayerEnt ent)
 {
     public void Create(EntMut root)
     {
@@ -12,12 +12,13 @@ public class PlayerOverlayMenu(AppStyle s, PlayerEnt ent)
             .OffsetV((0, s.ItemSpacingXS))
             .SizeInnerMaxRelativeV(s.Vertical)
             .AlignmentV(Alignment.Bottom | Alignment.Horizontal);
+
         for (int i = 0; i < Slots.HotBarCount; i++)
         {
             int k = i;
 
-            Node(bar, out var square)
-                .Mutate(s.Slot)
+            Node(bar)
+                .Mutate(slot.Slot)
                 .GetSlotValueF(() => Slots.Read(ent.HotBarSlots, k));
         }
 
@@ -28,23 +29,23 @@ public class PlayerOverlayMenu(AppStyle s, PlayerEnt ent)
         {
             var color = new Vec4(0.35f, 0.35f, 0.35f, 1);
 
-            Node(puck, out var puckTop)
+            Node(puck)
                 .SizeRelativeV(s.Horizontal)
                 .SizeV((0, s.ItemSpacingS))
                 .ColorV(color);
 
-            Node(puck, out var puckBottom)
+            Node(puck)
                 .AlignmentV(Alignment.Bottom)
                 .SizeRelativeV(s.Horizontal)
                 .SizeV((0, s.ItemSpacingS))
                 .ColorV(color);
 
-            Node(puck, out var puckLeft)
+            Node(puck)
                 .SizeRelativeV(s.Vertical)
                 .SizeV((s.ItemSpacingS, 0))
                 .ColorV(color);
 
-            Node(puck, out var puckRight)
+            Node(puck)
                 .AlignmentV(Alignment.Right)
                 .SizeRelativeV(s.Vertical)
                 .SizeV((s.ItemSpacingS, 0))
@@ -55,23 +56,22 @@ public class PlayerOverlayMenu(AppStyle s, PlayerEnt ent)
         Ent lastSelected = default;
         Vec4 Multiplier() => (1, 1, 1, Math.Clamp(3 - (float)sw.Elapsed.TotalSeconds * 4, 0, 1));
 
-        Node(root, out var itemTooltip)
+        Node(root)
             .Mutate(s.Label)
             .AlignmentV(Alignment.Horizontal)
             .OffsetF(() => (0, bar.OffsetR.Y - s.ItemHeight))
             .SizeTextRelativeV(s.Horizontal + s.Vertical * 2)
-            .TextF(() =>
+            .OnUpdateF(() =>
             {
-                var selected = Slots.Read(ent.HotBarSlots, ent.HotBarIndex);
+                var selected = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
 
-                if (lastSelected != selected.Item)
+                if (lastSelected != selected)
                 {
-                    lastSelected = selected.Item;
+                    lastSelected = selected;
                     sw.Restart();
                 }
-
-                return selected.Item.Name ?? string.Empty;
             })
+            .TextF(() => lastSelected.Name ?? string.Empty)
             .TextColorF(() => s.TextColor * Multiplier())
             .TextShadowColorF(() => s.TextShadowColor * Multiplier());
     }

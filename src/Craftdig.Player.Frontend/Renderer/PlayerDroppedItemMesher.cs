@@ -25,7 +25,9 @@ public class PlayerDroppedItemMesher(
                 if (player.Id != pickup.PlayerId)
                     continue;
 
-                var target = player.IsRemote ? remote.Position(player) : Vec3d.Lerp(player.PrevPosition, player.Position, (float)tick.Alpha);
+                var target = player.IsRemote
+                    ? remote.Position(player)
+                    : Vec3d.Lerp(player.PrevPosition, player.Position, (float)tick.Alpha);
                 target.Z -= player.IsCrouching ? 0.65 : 0.3;
                 float progress = (float)Math.Clamp((time - pickup.StartTick) / ItemPickup.Duration, 0, 1);
                 position = Vec3d.Lerp(position, target, progress);
@@ -38,7 +40,7 @@ public class PlayerDroppedItemMesher(
 
         if (item.IsBlock)
         {
-            cubes.Mesh(vertices, position, origin, item.Faces, size, yaw: yaw);
+            cubes.Mesh(vertices, position, origin, item.Faces, size, yaw);
             return;
         }
 

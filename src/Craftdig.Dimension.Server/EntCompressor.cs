@@ -3,38 +3,66 @@ namespace Craftdig;
 public class EntCompressor(WorldModuleIndices moduleIndices, int size)
 {
     private readonly ChunkUpdateBlockEntry[] buffer = new ChunkUpdateBlockEntry[size];
-    private readonly byte[] data = new byte[size * Marshal.SizeOf<ChunkUpdateBlockEntry>()];
+    private readonly byte[] data = new byte[BrotliEncoder.GetMaxCompressedLength(size * ChunkUpdateBlockEntry.Size)];
 
-    public Span<byte> Compress(ReadOnlySpan<Ent> blocks)
+    public bool TryCompress(ReadOnlySpan<Ent> blocks, out ReadOnlySpan<byte> compressed)
     {
         int count = 0;
-        Ent prev = default;
-        int run = 0;
+        AppendRuns(blocks, ref count);
+        return TryFinish(count, out compressed);
+    }
 
-        foreach (var block in blocks)
+    public bool TryCompress(ChunkBlocks blocks, out ReadOnlySpan<byte> compressed)
+    {
+        int count = 0;
+
+        for (int sz = 0; sz < SectionHeight; sz++)
         {
-            if (block != prev)
+            var section = blocks.ReadSection(sz, out var uniform);
+
+            if (section.IsEmpty)
+                buffer[count++] = new() { Value = moduleIndices[uniform], Count = SectionVolume };
+            else AppendRuns(section, ref count);
+        }
+
+        return TryFinish(count, out compressed);
+    }
+
+    private void AppendRuns(ReadOnlySpan<Ent> blocks, ref int count)
+    {
+        if (blocks.IsEmpty)
+            return;
+
+        Ent previous = blocks[0];
+        int run = 1;
+
+        for (int i = 1; i < blocks.Length; i++)
+        {
+            var block = blocks[i];
+
+            if (block == previous)
             {
-                Flush();
-                prev = block;
-                run = 1;
+                run++;
+                continue;
             }
-            else run++;
+
+            buffer[count++] = new() { Value = moduleIndices[previous], Count = run };
+            previous = block;
+            run = 1;
         }
 
-        Flush();
+        buffer[count++] = new() { Value = moduleIndices[previous], Count = run };
+    }
 
-        BrotliEncoder.TryCompress(
-            MemoryMarshal.AsBytes(buffer.AsSpan()[..count]),
-            data,
-            out var compressedBytes);
-
-        return data.AsSpan()[..compressedBytes];
-
-        void Flush()
+    private bool TryFinish(int count, out ReadOnlySpan<byte> compressed)
+    {
+        if (!BrotliEncoder.TryCompress(MemoryMarshal.AsBytes(buffer.AsSpan(0, count)), data, out int compressedBytes))
         {
-            if (run > 0)
-                buffer[count++] = new() { Value = moduleIndices[prev], Count = run };
+            compressed = default;
+            return false;
         }
+
+        compressed = data.AsSpan(0, compressedBytes);
+        return true;
     }
 }

@@ -2,11 +2,12 @@ namespace Craftdig;
 
 [Player]
 public class PlayerCreativeInventoryMenu(
+    RootText text,
     AppStyle s,
     ModuleEnts ents,
     WorldModuleIndices moduleIndices,
-    PlayerEnt player,
     PlayerInventoryGestures gestures,
+    PlayerInventorySlot slot,
     IPlayerInventoryActions inventoryActions)
 {
     public void Create(EntMut root)
@@ -60,7 +61,7 @@ public class PlayerCreativeInventoryMenu(
 
                 Node(header)
                     .Mutate(s.LabelDark)
-                    .TextF(() => $"{page + 1}/{pages}");
+                    .TextF(() => text.Format("{0}/{1}", page + 1, pages));
 
                 Node(header)
                     .Mutate(s.Button)
@@ -74,6 +75,7 @@ public class PlayerCreativeInventoryMenu(
         Node(vert, out var blocksVert)
             .Mutate(s.VerticalList)
             .SizeInnerMaxRelativeV(s.Horizontal);
+
         for (int y = 0; y < rows; y++)
         {
             Node(blocksVert, out var blocksHor)
@@ -83,45 +85,24 @@ public class PlayerCreativeInventoryMenu(
             for (int x = 0; x < Slots.HotBarCount; x++)
             {
                 int index = y * Slots.HotBarCount + x;
-
-                Node(blocksHor, out var square)
-                    .Mutate(s.Button)
-                    .Mutate(s.Slot)
-                    .PlayerV(player)
-                    .GetSlotValueF(() => VisibleItem(index))
-                    .InventoryClickF(click =>
+                slot.BindCustom(
+                    blocksHor,
+                    () => VisibleItem(index),
+                    click =>
                     {
                         var item = VisibleItem(index).Item;
+
                         if (item != default && click is InventoryClick.Primary or InventoryClick.Secondary)
                             inventoryActions.Submit(InventoryOperation.ClickCreative(moduleIndices[item], click));
                     });
-                {
-                    Node(square)
-                        .Mutate(s.SlotButton)
-                        .Mutate(s.SlotTooltip)
-                        .SlotV(square);
-                }
             }
         }
 
         Node(vert, out var hotbar)
             .Mutate(s.HorizontalList)
             .SizeInnerMaxRelativeV(s.Vertical);
-        for (int x = 0; x < Slots.HotBarCount; x++)
-        {
-            int i = x;
 
-            Node(hotbar, out var square)
-                .Mutate(s.Button)
-                .Mutate(s.Slot)
-                .PlayerV(player);
-            gestures.Bind(square, new(InventoryContainer.HotBar, i));
-            {
-                Node(square)
-                    .Mutate(s.SlotButton)
-                    .Mutate(s.SlotTooltip)
-                    .SlotV(square);
-            }
-        }
+        for (int x = 0; x < Slots.HotBarCount; x++)
+            slot.Bind(hotbar, new(InventoryContainer.HotBar, x));
     }
 }

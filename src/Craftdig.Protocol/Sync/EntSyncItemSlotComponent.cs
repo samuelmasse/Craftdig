@@ -2,6 +2,7 @@ namespace Craftdig;
 
 public class EntSyncItemSlotComponent<N>(EntComponent component, ushort ordinal, EntSyncAudience audience, int maximumCount) :
     EntSyncComponent(component, ordinal, audience, maximumCount)
+    where N : IComponent
 {
     private const int SlotSize = sizeof(int) * 3;
 
@@ -43,4 +44,7 @@ public class EntSyncItemSlotComponent<N>(EntComponent component, ushort ordinal,
     }
 
     public override void Unset(EntMutIdx ent) => ent.Unset<ItemSlot, N>();
+
+    public override void RegisterTracking(EntIdxContext context, Action<EntMutIdx, int> mark) =>
+        context.OnChange<ItemSlot, N>((ent, in _) => mark(ent, Ordinal));
 }

@@ -7,16 +7,19 @@ public class DimensionPositionStreamer(DimensionSockets sockets)
     {
         foreach (var ns in sockets.Span)
         {
-            if (ns.PlayerSpawnPhase != PlayerSpawnPhase.Active)
+            var dimState = ns.DimensionState;
+
+            if (dimState.SpawnPhase != PlayerSpawnPhase.Active)
                 continue;
 
+            var player = dimState.Player;
             ns.Send(new PositionUpdateCommand()
             {
-                Position = ns.SocketPlayer.Position,
-                Velocity = ns.SocketPlayer.Velocity,
-                LookAt = ns.SocketPlayer.LookAt,
-                IsFlying = ns.SocketPlayer.IsFlying,
-                IsSprinting = ns.SocketPlayer.IsSprinting
+                Position = player.Position,
+                Velocity = player.Velocity,
+                LookAt = player.LookAt,
+                IsFlying = player.IsFlying,
+                IsSprinting = player.IsSprinting
             });
         }
     }

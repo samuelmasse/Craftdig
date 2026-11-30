@@ -1,7 +1,12 @@
 namespace Craftdig;
 
 [Server]
-public class ServerListener(Log log, ServerDefaults defaults, ServerConfig config, ServerListenerLoop listenerLoop)
+public class ServerListener(
+    Log log,
+    ServerDefaults defaults,
+    ServerConfig config,
+    ServerListenerLoop listenerLoop,
+    ServerClientLoop clientLoop)
 {
     private Thread? thread;
     private Action? stop;
@@ -12,8 +17,7 @@ public class ServerListener(Log log, ServerDefaults defaults, ServerConfig confi
             return;
 
         int port = 36677;
-
-        (thread, stop) = listenerLoop.Run(port, (tcp) => new(log, tcp, tcp.GetStream()));
+        (thread, stop) = listenerLoop.Run(port, (tcp, _) => clientLoop.Start(new(log, tcp, tcp.GetStream())));
         thread.Start();
 
         log.Info("Listening on port {0}...", port);

@@ -1,17 +1,9 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleMultiplayerServerIcons(RootPngs pngs, ModuleGl gl)
+public class ModuleMultiplayerServerIcons(Log log, RootPngs pngs, ModuleGl gl)
 {
     private readonly Dictionary<ulong, Texture?> textures = [];
-
-    public void Clear()
-    {
-        foreach (var texture in textures.Values)
-            texture?.Dispose();
-
-        textures.Clear();
-    }
 
     public Texture? this[byte[] bytes]
     {
@@ -27,6 +19,14 @@ public class ModuleMultiplayerServerIcons(RootPngs pngs, ModuleGl gl)
 
             return texture;
         }
+    }
+
+    public void Clear()
+    {
+        foreach (var texture in textures.Values)
+            texture?.Dispose();
+
+        textures.Clear();
     }
 
     private Texture? Load(byte[] bytes)
@@ -46,12 +46,13 @@ public class ModuleMultiplayerServerIcons(RootPngs pngs, ModuleGl gl)
                 MinFilter = GlTextureMinFilter.NearestMipmapLinear
             };
         }
-        catch
+        catch (Exception e) when (e is IOException or InvalidDataException)
         {
+            log.Warn("Could not decode multiplayer server icon: {0}", e.Message);
             return null;
         }
     }
 
-    private bool IsPngSignature(ReadOnlySpan<byte> bytes) =>
+    private static bool IsPngSignature(ReadOnlySpan<byte> bytes) =>
         bytes.Length >= 8 && bytes[..8].SequenceEqual("\x89PNG\r\n\x1a\n"u8);
 }

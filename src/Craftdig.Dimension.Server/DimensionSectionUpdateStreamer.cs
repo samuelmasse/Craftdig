@@ -3,9 +3,9 @@ namespace Craftdig;
 [Dimension]
 public class DimensionSectionUpdateStreamer(
     DimensionBlockChanges blockChanges,
+    DimensionBlocksRaw blocksRaw,
     DimensionSockets sockets,
-    DimensionSectionStreamer sectionStreamer,
-    DimensionBlocksRaw blocksRaw)
+    DimensionSectionStreamer sectionStreamer)
 {
     private readonly HashSet<Vec3i> slocs = [];
 
@@ -19,15 +19,13 @@ public class DimensionSectionUpdateStreamer(
             if (!blocksRaw.TryGetChunkBlocks(sloc.Xy, out var blocks))
                 continue;
 
-            var compressed = sectionStreamer.Command(sloc, blocks, out var cmd);
+            if (!sectionStreamer.TryCommand(sloc, blocks, out var cmd, out var compressed))
+                continue;
 
             foreach (var ns in sockets.Span)
             {
-                var streamedChunks = ns.SocketStreamedChunks;
-                if (streamedChunks == null || !streamedChunks.Contains(sloc.Xy))
-                    continue;
-
-                ns.Send(cmd, compressed);
+                if (ns.DimensionState.StreamedChunks.Contains(sloc.Xy))
+                    ns.Send(cmd, compressed);
             }
         }
 

@@ -4,7 +4,6 @@ namespace Craftdig;
 public class PlayerClient(
     DimensionRemoteInterpolation remoteInterpolation,
     PlayerPositionUpdateReceiver positionUpdateReceiver,
-    PlayerPings pings,
     PlayerPosition position,
     PlayerChunks chunks,
     PlayerEntSync entSync,
@@ -34,6 +33,5 @@ public class PlayerClient(
         remoteInterpolation.Frame();
         chunks.Frame();
         sections.Frame();
-        pings.Frame();
     }
 }

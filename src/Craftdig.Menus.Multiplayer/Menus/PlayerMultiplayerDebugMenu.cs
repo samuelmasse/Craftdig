@@ -5,7 +5,7 @@ public class PlayerMultiplayerDebugMenu(
     RootText text,
     RootKeyboard keyboard,
     AppStyle s,
-    WorldPongReceiver pongReceiver,
+    WorldPingReceiver pingReceiver,
     PlayerEnt playerEnt,
     PlayerPosition playerPosition,
     PlayerPositionUpdateReceiver playerPositionUpdateReceiver,
@@ -15,7 +15,7 @@ public class PlayerMultiplayerDebugMenu(
     {
         List<Func<ReadOnlySpan<char>>> lines =
         [
-            () => text.Format("Ping: {0} ms", pongReceiver.Latency),
+            () => text.Format("Ping: {0:0.0} ms", pingReceiver.Latency),
             () => text.Format("Tolerance: {0}", playerPosition.Tolerance),
             () => text.Format("Correcting: {0}", playerPosition.Correcting),
             () => text.Format("Matching: {0:0.0000}", playerPosition.Matching),
@@ -37,52 +37,49 @@ public class PlayerMultiplayerDebugMenu(
                     playerPosition.Correcting = !playerPosition.Correcting;
             });
         {
-            lines.ForEach(x => Node(list)
-                .Mutate(s.Label)
-                .ColorV((0.5f, 0.5f, 0.5f, 0.5f))
-                .TextF(x));
+            foreach (var line in lines)
+            {
+                Node(list)
+                    .Mutate(s.Label)
+                    .ColorV((0.5f, 0.5f, 0.5f, 0.5f))
+                    .TextF(line);
+            }
 
             for (int i = 0; i < playerPosition.Tolerance; i++)
             {
                 int t = i;
-
-                (PositionUpdateCommand, double) Process()
-                {
-                    var cmd = t < playerPosition.Expected.Length ? playerPosition.Expected[t] : default;
-
-                    double min = double.MaxValue;
-                    foreach (var r in playerPosition.Received)
-                    {
-                        var dist = Vec3d.Distance(r.Position, cmd.Position);
-                        if (dist < min)
-                            min = dist;
-                    }
-
-                    return (cmd, min);
-                }
+                PositionUpdateCommand cachedCmd = default;
+                double cachedDist = 0;
 
                 Node(list)
                     .Mutate(s.Label)
-                    .ColorF(() =>
+                    .OnUpdateF(() =>
                     {
-                        var (cmd, dist) = Process();
-                        if (dist > playerPosition.Matching)
-                            return (1, 0.5f, 0.5f, 0.5f);
+                        cachedCmd = t < playerPosition.Expected.Length ? playerPosition.Expected[t] : default;
+                        double min = double.MaxValue;
 
-                        return (0.5f, 0.5f, 0.5f, 0.5f);
+                        foreach (var r in playerPosition.Received)
+                        {
+                            var dist = Vec3d.Distance(r.Position, cachedCmd.Position);
+
+                            if (dist < min)
+                                min = dist;
+                        }
+
+                        cachedDist = min;
                     })
-                    .TextF(() =>
-                    {
-                        var (cmd, dist) = Process();
-                        return text.Format("{0:0.0000} : {1:0.00}", dist, cmd.Position);
-                    });
+                    .ColorF(() => cachedDist > playerPosition.Matching
+                        ? (1, 0.5f, 0.5f, 0.5f)
+                        : (0.5f, 0.5f, 0.5f, 0.5f))
+                    .TextF(() => text.Format("{0:0.0000} : {1:0.00}", cachedDist, cachedCmd.Position));
             }
         }
 
-        Node(root).OnUpdateF(() =>
-        {
-            if (keyboard.IsKeyPressed(Keys.F4))
-                list.IsDisabledFV = !list.IsDisabledFV.Resolve();
-        });
+        Node(root)
+            .OnUpdateF(() =>
+            {
+                if (keyboard.IsKeyPressed(Keys.F4))
+                    list.IsDisabledFV = !list.IsDisabledFV.Resolve();
+            });
     }
 }

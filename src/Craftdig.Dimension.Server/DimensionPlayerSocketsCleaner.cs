@@ -3,9 +3,11 @@ namespace Craftdig;
 [Dimension]
 public class DimensionPlayerSocketsCleaner(
     Log log,
+    WorldPlayerProfiles profiles,
     WorldPlayerSockets worldSockets,
-    WorldPlayerSlots playerSlots,
     DimensionInventoryBackend inventory,
+    DimensionPlayerRecords records,
+    DimensionPlayerIndex playerIndex,
     DimensionSockets sockets)
 {
     private readonly List<NetSocket> remove = [];
@@ -20,8 +22,11 @@ public class DimensionPlayerSocketsCleaner(
 
         foreach (var ns in remove)
         {
-            var tag = ns.SocketWorldPlayer.Tag;
-            var player = ns.SocketPlayer;
+            var worldState = ns.WorldState;
+            var dimState = ns.DimensionState;
+            var worldPlayer = worldState.WorldPlayer;
+            var player = dimState.Player;
+            var tag = worldPlayer.Tag;
 
             inventory.Close(player);
             player.IsSeer = false;
@@ -32,15 +37,20 @@ public class DimensionPlayerSocketsCleaner(
             player.Movement = default;
             player.Construction = default;
 
-            ns.PlayerSpawnPhase = PlayerSpawnPhase.None;
-            ns.TerrainLoadCenter = default;
-            ns.TerrainLoadSideLength = 0;
-            ns.SocketStreamedChunks?.Clear();
+            records.Commit(player);
 
-            playerSlots.Return(ns.PlayerSlot);
+            dimState.SpawnPhase = PlayerSpawnPhase.None;
+            dimState.TerrainLoadCenter = default;
+            dimState.TerrainLoadSideLength = 0;
+            dimState.StreamedChunks.Clear();
+            dimState.Player = default;
 
             worldSockets.Remove(ns);
             sockets.Remove(ns);
+
+            playerIndex.Release(player.Id);
+            profiles.Release(worldPlayer.Id);
+            worldState.WorldPlayer = default;
 
             log.Info("Player {0} left", tag);
         }

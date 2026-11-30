@@ -1,14 +1,13 @@
 namespace Craftdig;
 
 [App]
-public class AppSettingsMenu(RootText text, AppSettings settings, AppStyle s)
+public class AppSettingsMenu(RootText text, AppSettings settings, AppStyle s, AppSlider slider)
 {
     public void Create(EntMut root)
     {
         Node(root, out var list)
             .Mutate(s.VerticalList)
             .SizeV((s.ItemWidthL, 0))
-            .AlignmentV(Alignment.Horizontal)
             .InnerSpacingV(s.ItemSpacing)
             .PaddingV((s.ItemSpacing, s.ItemSpacing, s.ItemSpacing, s.ItemSpacing))
             .AlignmentV(Alignment.Center)
@@ -33,6 +32,7 @@ public class AppSettingsMenu(RootText text, AppSettings settings, AppStyle s)
                     .OnPressF(() =>
                     {
                         int zoom = (int)Math.Round(settings.Scale * 8);
+
                         if (zoom > 1)
                             settings.Scale = (zoom - 1) / 8f;
                     });
@@ -43,6 +43,7 @@ public class AppSettingsMenu(RootText text, AppSettings settings, AppStyle s)
                     .OnPressF(() =>
                     {
                         int zoom = (int)Math.Round(settings.Scale * 8);
+
                         if (zoom < 32)
                             settings.Scale = (zoom + 1) / 8f;
                     });
@@ -50,25 +51,25 @@ public class AppSettingsMenu(RootText text, AppSettings settings, AppStyle s)
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(() => settings.Vsync = !settings.Vsync)
-                .TextF(() => text.Format("VSync: {0}", settings.Vsync ? "On" : "Off"));
+                .TextF(() => text.Format("VSync: {0}", settings.Vsync ? "On" : "Off"))
+                .OnPressF(() => settings.Vsync = !settings.Vsync);
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(() => settings.Fullscreen = !settings.Fullscreen)
-                .TextF(() => text.Format("Fullscreen: {0}", settings.Fullscreen ? "On" : "Off"));
+                .TextF(() => text.Format("Fullscreen: {0}", settings.Fullscreen ? "On" : "Off"))
+                .OnPressF(() => settings.Fullscreen = !settings.Fullscreen);
 
             Node(list)
                 .Mutate(s.LabelDark)
                 .TextF(() => text.Format("Render Distance: {0}", settings.RenderDistance))
                 .AlignmentV(Alignment.Horizontal);
 
-            s.Slider(list, 8, 64, () => settings.RenderDistance, v => settings.RenderDistance = v);
+            slider.Create(list, 8, 64, () => settings.RenderDistance, v => settings.RenderDistance = v);
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(() => PopMenu(root))
-                .TextV("Back");
+                .TextV("Back")
+                .OnPressF(() => PopMenu(root));
         }
     }
 }

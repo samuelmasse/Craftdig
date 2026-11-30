@@ -3,8 +3,8 @@ namespace Craftdig;
 [Dimension]
 public class DimensionChunkStreamerRequester(
     AppRenderDistance renderDistance,
-    DimensionSockets sockets,
     DimensionChunks chunks,
+    DimensionSockets sockets,
     DimensionChunkStreamer chunkStreamer,
     DimensionEntStreamer entStreamer,
     DimensionPlayerSpawner playerSpawner)
@@ -14,7 +14,7 @@ public class DimensionChunkStreamerRequester(
 
     public void Forget(NetSocket socket, Vec2i cloc)
     {
-        if (socket.SocketStreamedChunks!.Remove(cloc))
+        if (socket.DimensionState.StreamedChunks.Remove(cloc))
             entStreamer.LeaveChunk(socket, cloc);
     }
 
@@ -24,6 +24,7 @@ public class DimensionChunkStreamerRequester(
             return;
 
         var sockSpan = sockets.Span;
+
         for (int i = 0; i < sockSpan.Length; i++)
         {
             if (next.Count <= i)
@@ -53,16 +54,19 @@ public class DimensionChunkStreamerRequester(
 
     private bool StreamNearestChunk(NetSocket ns)
     {
-        if (!ns.IsWorldSyncReady)
+        if (!ns.WorldState.IsWorldSyncReady)
             return false;
 
-        var streamed = ns.SocketStreamedChunks ??= [];
-        if (ns.PlayerSpawnPhase == PlayerSpawnPhase.LoadingTerrain)
-            return StreamTerrainLoad(ns, streamed);
-        if (ns.PlayerSpawnPhase != PlayerSpawnPhase.Active)
+        var dimState = ns.DimensionState;
+        var streamed = dimState.StreamedChunks;
+
+        if (dimState.SpawnPhase == PlayerSpawnPhase.LoadingTerrain)
+            return StreamTerrainLoad(ns, dimState, streamed);
+
+        if (dimState.SpawnPhase != PlayerSpawnPhase.Active)
             return false;
 
-        var cloc = ns.SocketPlayer.Position.ToLoc().ToSloc().Xy;
+        var cloc = dimState.Player.Position.ToLoc().ToSloc().Xy;
 
         if (!TryGetNearestNotStreamedChunk(cloc, streamed, out var nearest))
             return false;
@@ -72,13 +76,13 @@ public class DimensionChunkStreamerRequester(
 
         entStreamer.EnterChunk(ns, nearest);
         streamed.Add(nearest);
-
         return true;
     }
 
-    private bool StreamTerrainLoad(NetSocket ns, HashSet<Vec2i> streamed)
+    private bool StreamTerrainLoad(NetSocket ns, DimensionSocketState dimState, HashSet<Vec2i> streamed)
     {
-        var window = new TerrainLoadWindow(ns.TerrainLoadCenter, ns.TerrainLoadSideLength);
+        var window = new TerrainLoadWindow(dimState.TerrainLoadCenter, dimState.TerrainLoadSideLength);
+
         if (!TryGetNextTerrainChunk(window, streamed, out var cloc))
             return false;
 
@@ -108,6 +112,7 @@ public class DimensionChunkStreamerRequester(
         for (int i = 0; i < window.Count; i++)
         {
             var candidate = window[i];
+
             if (streamed.Contains(candidate) ||
                 !chunks.TryGet(candidate, out var chunk) ||
                 !chunk.IsLoaded ||
@@ -116,6 +121,7 @@ public class DimensionChunkStreamerRequester(
 
             var delta = candidate - window.Center;
             int distance = Math.Abs(delta.X) + Math.Abs(delta.Y);
+
             if (distance >= nearestDistance)
                 continue;
 
@@ -126,7 +132,7 @@ public class DimensionChunkStreamerRequester(
         return nearestDistance != int.MaxValue;
     }
 
-    private bool TerrainLoadComplete(TerrainLoadWindow window, HashSet<Vec2i> streamed)
+    private static bool TerrainLoadComplete(TerrainLoadWindow window, HashSet<Vec2i> streamed)
     {
         for (int i = 0; i < window.Count; i++)
         {

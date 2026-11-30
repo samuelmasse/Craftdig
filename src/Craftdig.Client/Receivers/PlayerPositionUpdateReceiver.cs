@@ -3,17 +3,23 @@ namespace Craftdig;
 [Player]
 public class PlayerPositionUpdateReceiver
 {
-    private readonly PositionUpdateCommand[] latest = new PositionUpdateCommand[64];
-    private int index;
+    private readonly Lock gate = new();
+    private PositionUpdateCommand latest;
     private int count;
 
-    public PositionUpdateCommand Latest => latest[index % latest.Length];
-    public int Count => count;
+    public PositionUpdateCommand Latest
+    {
+        get { lock (gate) return latest; }
+    }
+
+    public int Count => Volatile.Read(ref count);
 
     public void Receive(PositionUpdateCommand cmd)
     {
-        latest[(index + 1) % latest.Length] = cmd;
-        index++;
-        count++;
+        lock (gate)
+        {
+            latest = cmd;
+            Volatile.Write(ref count, count + 1);
+        }
     }
 }

@@ -5,9 +5,9 @@ public class DimensionSectionStreamer(WorldModuleIndices moduleIndices)
 {
     private readonly EntCompressor compressor = new(moduleIndices, SectionVolume);
 
-    public Span<byte> Command(Vec3i sloc, ChunkBlocks blocks, out SectionUpdateCommand cmd)
+    public bool TryCommand(Vec3i sloc, ChunkBlocks blocks, out SectionUpdateCommand cmd, out ReadOnlySpan<byte> compressed)
     {
         cmd = new SectionUpdateCommand() { Sloc = sloc };
-        return compressor.Compress(blocks.Slice(sloc.Z));
+        return compressor.TryCompress(blocks.Slice(sloc.Z), out compressed);
     }
 }

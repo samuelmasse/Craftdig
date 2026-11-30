@@ -16,32 +16,34 @@ public class ServerAuth(
             return;
         }
 
+        var state = socket.ServerState;
         Nonce256 nonce;
+
         lock (guards.AdmissionGate)
         {
             if (!socket.Connected)
                 return;
 
-            if (socket.IsAuthenticated && socket.IdentitySession == null)
+            if (state.IsAuthenticated && state.IdentitySession == null)
             {
                 Reject(socket, "tried to replace an unverified no-auth session");
                 return;
             }
 
-            if (socket.IdentitySession is { } current && current.Ticket.ExpiresAt <= DateTimeOffset.UtcNow)
+            if (state.IdentitySession is { } current && current.Ticket.ExpiresAt <= DateTimeOffset.UtcNow)
             {
                 Reject(socket, "tried to refresh an expired Identity session");
                 return;
             }
 
-            if (socket.AuthChallenge != null)
+            if (state.AuthChallenge != null)
             {
                 Reject(socket, "tried to get a second authentication nonce");
                 return;
             }
 
             nonce = Nonce256.CreateRandom();
-            socket.AuthChallenge = new(nonce);
+            state.AuthChallenge = new(nonce);
         }
 
         Span<byte> body = stackalloc byte[ReadyAuthCommandCodec.Size];
@@ -66,8 +68,10 @@ public class ServerAuth(
 
         if (CaptureChallenge(socket) is not { } exchange)
             return;
+
         if (ValidateTicket(socket, rawTicket, exchange.Challenge, signature) is not { } ticket)
             return;
+
         if (InstallSession(socket, ticket, exchange.Challenge, exchange.Previous) is not { } session)
             return;
 
@@ -79,27 +83,73 @@ public class ServerAuth(
 
         session.Registration.Activate();
         identitySessionEvents.Signal();
+
         if (!session.Refresh)
             clientLimits.Pulse();
     }
 
-    private (ServerAuthChallenge Challenge, ServerIdentitySessionSnapshot? Previous)? CaptureChallenge(NetSocket socket)
+    public bool AuthorizeGameplay(NetSocket socket)
     {
+        var state = socket.ServerState;
+        ServerIdentitySessionSnapshot expired;
+
         lock (guards.AdmissionGate)
         {
-            if (socket.AuthChallenge is not { } pending)
+            if (!state.IsAuthenticated)
+                return false;
+
+            if (state.IdentitySession is not { } identity || identity.Ticket.ExpiresAt > DateTimeOffset.UtcNow)
+                return true;
+
+            state.IsAuthenticated = false;
+            expired = identity;
+        }
+
+        log.Warn("Socket {0} Identity ticket revision {1} expired", socket.Tag, expired.TicketRevision);
+        socket.Disconnect();
+        return false;
+    }
+
+    public bool ExpireIdentitySession(
+        NetSocket socket,
+        ServerIdentitySessionSnapshot expected,
+        DateTimeOffset now)
+    {
+        var state = socket.ServerState;
+
+        lock (guards.AdmissionGate)
+        {
+            if (!state.IsAuthenticated || !ReferenceEquals(state.IdentitySession, expected) ||
+                expected.Ticket.ExpiresAt > now)
+                return false;
+
+            state.IsAuthenticated = false;
+        }
+
+        log.Warn("Socket {0} Identity ticket revision {1} expired", socket.Tag, expected.TicketRevision);
+        socket.Disconnect();
+        return true;
+    }
+
+    private (ServerAuthChallenge Challenge, ServerIdentitySessionSnapshot? Previous)? CaptureChallenge(NetSocket socket)
+    {
+        var state = socket.ServerState;
+
+        lock (guards.AdmissionGate)
+        {
+            if (state.AuthChallenge is not { } pending)
             {
                 Reject(socket, "tried to authenticate without a nonce");
                 return null;
             }
 
-            if (socket.IsAuthenticated && socket.IdentitySession == null)
+            if (state.IsAuthenticated && state.IdentitySession == null)
             {
                 Reject(socket, "tried to replace an unverified no-auth session");
                 return null;
             }
 
-            return (pending, socket.IdentitySession);
+            return (pending, state.IdentitySession);
         }
     }
 
@@ -110,6 +160,7 @@ public class ServerAuth(
         P256Signature signature)
     {
         var ticket = ticketValidator.Validate(rawTicket, out var validationFailure);
+
         if (ticket == null)
         {
             log.Warn("Socket {0} sent an invalid Identity ticket (stage={1})", socket.Tag, validationFailure);
@@ -132,16 +183,19 @@ public class ServerAuth(
         ServerAuthChallenge challenge,
         ServerIdentitySessionSnapshot? previous)
     {
+        var state = socket.ServerState;
+
         lock (guards.AdmissionGate)
         {
-            if (!socket.Connected || !ReferenceEquals(socket.AuthChallenge, challenge) ||
-                !ReferenceEquals(socket.IdentitySession, previous))
+            if (!socket.Connected || !ReferenceEquals(state.AuthChallenge, challenge) ||
+                !ReferenceEquals(state.IdentitySession, previous))
             {
                 Reject(socket, "authentication state changed before completion");
                 return null;
             }
 
             bool refresh = previous != null;
+
             if (refresh)
             {
                 if (!ValidRefresh(previous!, ticket, out string? refreshFailure))
@@ -150,73 +204,33 @@ public class ServerAuth(
                     return null;
                 }
             }
-            else if (socket.IsAuthenticated || guards.GuardAllowlist(socket, ticket) ||
+            else if (state.IsAuthenticated || guards.GuardAllowlist(socket, ticket) ||
                 guards.GuardDuplicatePlayer(socket, ticket.PlayerId) || guards.GuardMaxPlayers(socket))
-            {
                 return null;
-            }
 
             var installed = new ServerIdentitySessionSnapshot(
-                socket.ConnectionGeneration,
+                state.ConnectionGeneration,
                 previous == null ? 1 : previous.TicketRevision + 1,
                 ticket);
+
             if (!identitySessionEvents.TryPublishIdentity(socket, installed, refresh, out var registration))
             {
                 Reject(socket, "could not register its Identity session with presence");
                 return null;
             }
 
-            socket.IdentitySession = installed;
-            socket.PresenceConnection = registration.Connection;
-            socket.AuthenticatedUid = ticket.PlayerId.ToString("D");
-            socket.AuthenticatedUsername = ticket.Username;
-            socket.IsAuthenticated = true;
-            socket.AuthChallenge = null;
+            state.IdentitySession = installed;
+            state.PresenceConnection = registration.Connection;
+            state.AuthenticatedUid = ticket.PlayerId.ToString("D");
+            state.AuthenticatedUsername = ticket.Username;
+            state.IsAuthenticated = true;
+            state.AuthChallenge = null;
             socket.Tag = ticket.Username;
             return (installed, registration, refresh);
         }
     }
 
-    public bool AuthorizeGameplay(NetSocket socket)
-    {
-        ServerIdentitySessionSnapshot? expired = null;
-        lock (guards.AdmissionGate)
-        {
-            if (!socket.IsAuthenticated)
-                return false;
-
-            if (socket.IdentitySession is not { } identity || identity.Ticket.ExpiresAt > DateTimeOffset.UtcNow)
-                return true;
-
-            socket.IsAuthenticated = false;
-            expired = identity;
-        }
-
-        log.Warn("Socket {0} Identity ticket revision {1} expired", socket.Tag, expired.TicketRevision);
-        socket.Disconnect();
-        return false;
-    }
-
-    public bool ExpireIdentitySession(
-        NetSocket socket,
-        ServerIdentitySessionSnapshot expected,
-        DateTimeOffset now)
-    {
-        lock (guards.AdmissionGate)
-        {
-            if (!socket.IsAuthenticated || !ReferenceEquals(socket.IdentitySession, expected) ||
-                expected.Ticket.ExpiresAt > now)
-                return false;
-
-            socket.IsAuthenticated = false;
-        }
-
-        log.Warn("Socket {0} Identity ticket revision {1} expired", socket.Tag, expected.TicketRevision);
-        socket.Disconnect();
-        return true;
-    }
-
-    private bool VerifyProofOfPossession(
+    private static bool VerifyProofOfPossession(
         ValidatedIdentityTicket ticket,
         Nonce256 nonce,
         P256Signature signature)
@@ -226,22 +240,28 @@ public class ServerAuth(
         return signature.VerifyHash(publicKey, digest);
     }
 
-    private bool ValidRefresh(
+    private static bool ValidRefresh(
         ServerIdentitySessionSnapshot previous,
         ValidatedIdentityTicket replacement,
         [NotNullWhen(false)] out string? failure)
     {
         var current = previous.Ticket;
+
         if (current.ExpiresAt <= DateTimeOffset.UtcNow)
             return Invalid("current ticket expired", out failure);
+
         if (replacement.IssuedAt <= current.IssuedAt)
             return Invalid("replacement is not newer", out failure);
+
         if (replacement.PlayerId != current.PlayerId)
             return Invalid("player ID changed", out failure);
+
         if (replacement.SessionId != current.SessionId)
             return Invalid("session ID changed", out failure);
+
         if (replacement.PublicKey != current.PublicKey)
             return Invalid("proof key changed", out failure);
+
         if (replacement.ServerContext != current.ServerContext)
             return Invalid("server context changed", out failure);
 
@@ -261,17 +281,20 @@ public class ServerAuth(
         ServerIdentitySessionSnapshot? previous,
         ServerPresenceRegistration registration)
     {
+        var state = socket.ServerState;
+
         lock (guards.AdmissionGate)
         {
-            if (ReferenceEquals(socket.IdentitySession, installed))
+            if (ReferenceEquals(state.IdentitySession, installed))
             {
-                socket.IdentitySession = previous;
-                socket.IsAuthenticated = false;
-                socket.AuthChallenge = null;
+                state.IdentitySession = previous;
+                state.IsAuthenticated = false;
+                state.AuthChallenge = null;
+
                 if (previous == null)
                 {
-                    socket.AuthenticatedUid = null;
-                    socket.AuthenticatedUsername = null;
+                    state.AuthenticatedUid = null;
+                    state.AuthenticatedUsername = null;
                 }
             }
         }

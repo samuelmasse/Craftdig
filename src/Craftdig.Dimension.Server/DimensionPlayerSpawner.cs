@@ -3,13 +3,11 @@ namespace Craftdig;
 [Dimension]
 public class DimensionPlayerSpawner(
     Log log,
-    DimensionPlayerBodies bodies,
-    WorldIndicesWrapper indicesWrapper,
     WorldModuleIndices indices,
-    WorldPlayerSockets playerSockets,
-    WorldPlayerSlots playerSlots,
+    WorldPlayerSessionJoiner joiner,
     DimensionScope scope,
     DimensionEnt dimension,
+    DimensionPlayerBodies bodies,
     DimensionPlayerSpawn spawn,
     DimensionSockets sockets)
 {
@@ -18,7 +16,7 @@ public class DimensionPlayerSpawner(
         if (!ns.Connected)
             return true;
 
-        if (ns.SocketWorldPlayer != default)
+        if (ns.WorldState.WorldPlayer != default)
         {
             log.Warn("Player {0} tried to spawn again", ns.Tag);
             ns.Disconnect();
@@ -34,7 +32,7 @@ public class DimensionPlayerSpawner(
 
         if (player.IsLoaded || player.IsSpawnReserved)
         {
-            if (HasConnectedSession(worldPlayer))
+            if (joiner.HasConnectedSession(worldPlayer))
             {
                 log.Warn("Player ID {0} tried to connect more than once", worldPlayer.Id);
                 ns.Disconnect();
@@ -44,26 +42,9 @@ public class DimensionPlayerSpawner(
             return false;
         }
 
-        ns.SocketWorldPlayer = worldPlayer;
-        ns.SocketDevelopmentName = developmentName;
-        worldPlayer.Tag = ns.Tag;
-
-        ns.Send<WorldIndicesUpdateCommand, byte>(indicesWrapper.Wrap());
-        ns.PlayerSlot = playerSlots.Take();
-        playerSockets.Add(ns);
+        joiner.Attach(ns, worldPlayer, developmentName);
         Prepare(ns, player);
         return true;
-    }
-
-    private bool HasConnectedSession(EntMutIdx worldPlayer)
-    {
-        foreach (var socket in playerSockets.Span)
-        {
-            if (socket.Connected && socket.SocketWorldPlayer == worldPlayer)
-                return true;
-        }
-
-        return false;
     }
 
     public void Prepare(NetSocket ns, EntMutIdx player)
@@ -82,38 +63,43 @@ public class DimensionPlayerSpawner(
         player.Construction = default;
         player.PendingMovement = [];
         player.PendingMovementWait = 0;
-        ns.LastInventoryActionSequence = 0;
-        ns.LastInventoryActionStatus = default;
-        ns.LastInventoryActionRevision = player.InventoryRevision;
+
+        var worldState = ns.WorldState;
+        worldState.DimensionScope = scope;
+        worldState.LastInventoryActionSequence = 0;
+        worldState.LastInventoryActionStatus = default;
+        worldState.LastInventoryActionRevision = player.InventoryRevision;
+
+        var dimState = ns.DimensionState;
+        dimState.Player = player;
+        dimState.AwaitingDimensionReady = true;
+        dimState.CrouchHeld = false;
+        dimState.SpawnPhase = PlayerSpawnPhase.LoadingTerrain;
+        dimState.TerrainLoadCenter = player.Position.ToLoc().Xy.ToCloc();
+        dimState.TerrainLoadSideLength = terrainSideLength;
+        dimState.StreamedChunks.Clear();
 
         player.IsSpawnReserved = true;
-        ns.SocketPlayer = player;
-        ns.DimensionScope = scope;
-        ns.IsWorldSyncReady = false;
-        ns.AwaitingDimensionReady = true;
-        ns.CrouchHeld = false;
-        ns.PlayerSpawnPhase = PlayerSpawnPhase.LoadingTerrain;
-        ns.TerrainLoadCenter = player.Position.ToLoc().Xy.ToCloc();
-        ns.TerrainLoadSideLength = terrainSideLength;
-        ns.SocketStreamedChunks = [];
-
         sockets.Add(ns);
         player.IsLoaded = false;
+
         ns.Send(new BeginTerrainLoadCommand
         {
             DimensionIndex = indices[dimension],
-            CenterCloc = ns.TerrainLoadCenter,
-            SideLength = ns.TerrainLoadSideLength,
+            CenterCloc = dimState.TerrainLoadCenter,
+            SideLength = dimState.TerrainLoadSideLength,
         });
     }
 
     public void Activate(NetSocket ns)
     {
-        if (!ns.Connected || ns.PlayerSpawnPhase != PlayerSpawnPhase.LoadingTerrain)
+        var dimState = ns.DimensionState;
+
+        if (!ns.Connected || dimState.SpawnPhase != PlayerSpawnPhase.LoadingTerrain)
             return;
 
-        ns.PlayerSpawnPhase = PlayerSpawnPhase.Active;
-        var player = ns.SocketPlayer;
+        dimState.SpawnPhase = PlayerSpawnPhase.Active;
+        var player = dimState.Player;
         player.IsLoaded = true;
         log.Info("Player {0} finished loading terrain and spawned", ns.Tag);
     }

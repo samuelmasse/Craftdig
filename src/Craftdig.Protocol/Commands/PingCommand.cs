@@ -6,5 +6,5 @@ public struct PingCommand : ICommand
     public static ushort CommandId => (ushort)Commands.Ping;
 
     public long Timestamp;
-    public long Id;
+    public double Latency;
 }

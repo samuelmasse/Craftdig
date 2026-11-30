@@ -6,10 +6,10 @@ public abstract class EntSyncComponent(
     EntSyncAudience audience,
     int maximumCount)
 {
-    public EntComponent Component { get; } = component;
-    public ushort Ordinal { get; } = ordinal;
-    public EntSyncAudience Audience { get; } = audience;
-    public int MaximumCount { get; } = maximumCount;
+    public EntComponent Component => component;
+    public ushort Ordinal => ordinal;
+    public EntSyncAudience Audience => audience;
+    public int MaximumCount => maximumCount;
     public abstract int ElementSize { get; }
 
     public abstract bool Has(Ent ent);
@@ -21,6 +21,7 @@ public abstract class EntSyncComponent(
         out int size);
     public abstract int Read(EntMutIdx ent, ReadOnlySpan<byte> source, IEntSyncReadResolver resolver);
     public abstract void Unset(EntMutIdx ent);
+    public abstract void RegisterTracking(EntIdxContext context, Action<EntMutIdx, int> mark);
 
     protected bool TryMeasureArray(
         ReadOnlySpan<byte> source,
@@ -30,10 +31,12 @@ public abstract class EntSyncComponent(
     {
         count = 0;
         size = 0;
+
         if (source.Length < sizeof(int))
             return false;
 
         count = BinaryPrimitives.ReadInt32LittleEndian(source);
+
         if (count == -1)
         {
             size = sizeof(int);

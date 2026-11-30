@@ -2,17 +2,16 @@ namespace Craftdig;
 
 [Player]
 public class PlayerEntReplicas(
-    WorldEntArena worldArena,
+    WorldIdentityCache identityCache,
     DimensionEntArena dimensionArena,
     DimensionChunks chunks,
-    WorldIdentityCache identityCache,
     PlayerEnt player)
 {
     private readonly Dictionary<Guid, PlayerEntReplica> replicasById = [];
     private readonly Dictionary<Vec2i, HashSet<Guid>> replicaIdsByChunk = [];
+    private bool ownerReady;
 
-    public bool OwnerReady;
-
+    public bool OwnerReady => ownerReady;
     public PlayerEntReplica this[Guid id] => replicasById[id];
 
     public bool Contains(Guid id) => replicasById.ContainsKey(id);
@@ -21,22 +20,22 @@ public class PlayerEntReplicas(
 
     public EntMutIdx Ent(Guid id) => replicasById[id].Ent;
 
-    public void Create(uint scopeId, Guid id, bool isOwner)
+    public void Create(Guid id, bool isOwner)
     {
-        PlayerEntReplica replica;
-        if (scopeId == 0)
-            replica = AllocateWorldReplica(id, isOwner);
-        else if (isOwner)
-            replica = BindOwnedDimensionReplica(id);
-        else replica = AllocateRemoteDimensionReplica(id);
-
+        var replica = isOwner
+            ? BindOwnedDimensionReplica(id)
+            : AllocateRemoteDimensionReplica(id);
         replicasById.Add(id, replica);
     }
 
     public void Clear()
     {
-        foreach (var id in replicasById.Keys.ToArray())
-            Delete(id);
+        foreach (var (id, replica) in replicasById)
+            Release(id, replica);
+
+        replicasById.Clear();
+        replicaIdsByChunk.Clear();
+        ownerReady = false;
     }
 
     public void Delete(Guid id)
@@ -44,24 +43,31 @@ public class PlayerEntReplicas(
         var replica = replicasById[id];
         replicasById.Remove(id);
 
-        if (replica.Ent.IsPlayer)
-            identityCache.ForgetPlayerEnt(id);
-
         if (replica.Chunk != null)
             RemoveFromChunk(replica.Chunk.Value, id);
 
-        if (replica.IsBoundToPlayer)
-        {
-            // The player scope owns PlayerEnt; Ent synchronization only borrowed it.
-            SetLoaded(replica.Ent, false);
-        }
-        else replica.Allocation.Dispose();
+        Release(id, replica);
     }
 
     public void MarkOwnerReady(EntMutIdx ent)
     {
         SetLoaded(ent, true);
-        OwnerReady = true;
+        ownerReady = true;
+    }
+
+    public void UpdatePlayerObservation(Guid id, ref PlayerEntReplica replica)
+    {
+        bool isPlayer = replica.Ent.IsPlayer;
+
+        if (isPlayer == replica.IsObservedPlayer)
+            return;
+
+        if (isPlayer)
+            identityCache.ObservePlayerEnt(id);
+        else identityCache.ForgetPlayerEnt(id);
+
+        replica.IsObservedPlayer = isPlayer;
+        replicasById[id] = replica;
     }
 
     public void UpdateRemoteChunkMembership(Guid id, ref PlayerEntReplica replica)
@@ -76,6 +82,7 @@ public class PlayerEntReplicas(
         {
             if (replica.Chunk != null)
                 RemoveFromChunk(replica.Chunk.Value, id);
+
             if (currentChunk != null)
                 AddToChunk(currentChunk.Value, id);
 
@@ -93,6 +100,19 @@ public class PlayerEntReplicas(
 
     public void ChunkUnloaded(Vec2i chunk) => SetChunkLoaded(chunk, false);
 
+    private void Release(Guid id, PlayerEntReplica replica)
+    {
+        if (replica.IsObservedPlayer)
+            identityCache.ForgetPlayerEnt(id);
+
+        if (replica.IsBoundToPlayer)
+        {
+            // The player scope owns PlayerEnt; Ent synchronization only borrowed it.
+            SetLoaded(replica.Ent, false);
+        }
+        else replica.Allocation.Dispose();
+    }
+
     private PlayerEntReplica BindOwnedDimensionReplica(Guid id)
     {
         // Player systems already hold the injected PlayerEnt. Bind the server's persistent Id
@@ -108,14 +128,6 @@ public class PlayerEntReplicas(
         EntMutIdx ent = allocation;
         ent.IsRemote = true;
         return new(ent, allocation, false, false);
-    }
-
-    private PlayerEntReplica AllocateWorldReplica(Guid id, bool isOwner)
-    {
-        var allocation = worldArena.Alloc(id);
-        EntMutIdx ent = allocation;
-        ent.IsLoaded = true;
-        return new(ent, allocation, isOwner, false);
     }
 
     private void SetChunkLoaded(Vec2i chunk, bool loaded)
@@ -142,11 +154,12 @@ public class PlayerEntReplicas(
     {
         var ids = replicaIdsByChunk[chunk];
         ids.Remove(id);
+
         if (ids.Count == 0)
             replicaIdsByChunk.Remove(chunk);
     }
 
-    private void SetLoaded(EntMutIdx ent, bool loaded)
+    private static void SetLoaded(EntMutIdx ent, bool loaded)
     {
         if (ent.IsLoaded != loaded)
             ent.IsLoaded = loaded;

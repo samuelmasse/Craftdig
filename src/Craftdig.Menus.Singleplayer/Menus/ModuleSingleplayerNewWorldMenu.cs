@@ -4,16 +4,27 @@ namespace Craftdig;
 public class ModuleSingleplayerNewWorldMenu(
     RootText text,
     AppStyle s,
+    AppTextbox textbox,
     ModuleEnts ents,
     ModuleSingleplayerCreateWorldAction singleplayerCreateWorldAction,
     ModuleSingleplayerPrepareWorldAction singleplayerPrepareWorldAction)
 {
-    public void Create(EntMut root) => Create(root, null);
-
     public void Create(EntMut root, WorldMeta? template)
     {
-        var gameModes = ents.Where(x => x.IsGameMode).OrderBy(x => x.Order).ToList();
-        var difficulties = ents.Where(x => x.IsDifficulty).OrderBy(x => x.Order).ToList();
+        var gameModes = new List<Ent>();
+        var difficulties = new List<Ent>();
+
+        foreach (var ent in ents.Span)
+        {
+            if (ent.IsGameMode)
+                gameModes.Add(ent);
+
+            if (ent.IsDifficulty)
+                difficulties.Add(ent);
+        }
+
+        gameModes.Sort((a, b) => a.Order.CompareTo(b.Order));
+        difficulties.Sort((a, b) => a.Order.CompareTo(b.Order));
 
         string defaultName = "New World";
         var name = new StringBuilder(template?.Name ?? defaultName);
@@ -30,7 +41,7 @@ public class ModuleSingleplayerNewWorldMenu(
                 .TextV("World Name");
 
             Node(form)
-                .Mutate(s.Textbox)
+                .Mutate(textbox.Apply)
                 .TextboxMaxLengthV(29)
                 .TextboxStringBuilderV(name)
                 .IsInitialFocusV(true);
@@ -40,26 +51,28 @@ public class ModuleSingleplayerNewWorldMenu(
                 .TextV("Seed");
 
             Node(form)
-                .Mutate(s.Textbox)
+                .Mutate(textbox.Apply)
                 .TextboxMaxLengthV(29)
                 .TextboxStringBuilderV(seed);
 
             Node(form)
                 .Mutate(s.Button)
-                .OnPressF(() => gameModeIndex = (gameModeIndex + 1) % gameModes.Count)
-                .TextF(() => text.Format("Game Mode: {0}", gameModes[gameModeIndex].Name));
+                .TextF(() => text.Format("Game Mode: {0}", gameModes[gameModeIndex].Name))
+                .OnPressF(() => gameModeIndex = (gameModeIndex + 1) % gameModes.Count);
 
             Node(form)
                 .Mutate(s.Button)
+                .TextF(() => text.Format(
+                    "Difficulty: {0}",
+                    gameModes[gameModeIndex].LockedDifficulty == default
+                        ? difficulties[difficultyIndex].Name
+                        : gameModes[gameModeIndex].LockedDifficulty.Name))
+                .IsInputDisabledF(() => gameModes[gameModeIndex].LockedDifficulty != default)
                 .OnPressF(() =>
                 {
                     if (gameModes[gameModeIndex].LockedDifficulty == default)
                         difficultyIndex = (difficultyIndex + 1) % difficulties.Count;
-                })
-                .TextF(() => text.Format("Difficulty: {0}", gameModes[gameModeIndex].LockedDifficulty == default ?
-                    difficulties[difficultyIndex].Name :
-                    gameModes[gameModeIndex].LockedDifficulty.Name))
-                .IsInputDisabledF(() => gameModes[gameModeIndex].LockedDifficulty != default);
+                });
         }
 
         Node(root, out var bottomBar)
@@ -75,6 +88,8 @@ public class ModuleSingleplayerNewWorldMenu(
                     .InnerSpacingV(s.ItemSpacing);
                 {
                     Node(leftButtonsVertical)
+                        .Mutate(s.Button)
+                        .TextV("Create New World")
                         .OnPressF(() =>
                         {
                             string worldName = name.ToString();
@@ -91,7 +106,7 @@ public class ModuleSingleplayerNewWorldMenu(
                             if (!int.TryParse(worldSeed, out int numberSeed))
                             {
                                 if (string.IsNullOrEmpty(worldSeed))
-                                    numberSeed = new Random().Next();
+                                    numberSeed = Random.Shared.Next();
                                 else
                                 {
                                     Span<byte> bytes = stackalloc byte[Encoding.UTF8.GetByteCount(worldSeed)];
@@ -102,9 +117,7 @@ public class ModuleSingleplayerNewWorldMenu(
 
                             var paths = singleplayerCreateWorldAction.Run(new(worldName, numberSeed, gameMode, difficulty));
                             singleplayerPrepareWorldAction.Run(paths);
-                        })
-                        .TextV("Create New World")
-                        .Mutate(s.Button);
+                        });
                 }
 
                 Node(buttonsList, out var rightButtonsVertical)
@@ -113,9 +126,9 @@ public class ModuleSingleplayerNewWorldMenu(
                     .InnerSpacingV(s.ItemSpacing);
                 {
                     Node(rightButtonsVertical)
-                        .OnPressF(() => PopMenu(root))
+                        .Mutate(s.Button)
                         .TextV("Cancel")
-                        .Mutate(s.Button);
+                        .OnPressF(() => PopMenu(root));
                 }
             }
         }

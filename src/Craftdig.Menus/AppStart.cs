@@ -2,16 +2,14 @@ namespace Craftdig;
 
 [App]
 public class AppStart(
+    InjectorScopeGraph graph,
     RootState state,
     RootScripts scripts,
     RootUi ui,
-    AppMenuVisibility menus,
     RootUnload unload,
     AppScope scope,
-    InjectorScopeGraph graph,
-    AppTooltipMenu tooltipMenu,
-    AppZoomMenu zoomMenu,
-    AppFpsMenu fpsMenu)
+    AppMenuVisibility menus,
+    AppOverlayMenus overlayMenus)
 {
     public void Run(ReadOnlySpan<ModEntry> mods)
     {
@@ -28,15 +26,7 @@ public class AppStart(
             loader.Get<AppFrontendLoader>().Run();
         });
 
-        Node(menus.Root)
-            .OrderValueV(2)
-            .Mutate(tooltipMenu.Create);
-        Node(menus.Root)
-            .OrderValueV(5)
-            .Mutate(zoomMenu.Create);
-        Node(menus.Root)
-            .OrderValueV(5)
-            .Mutate(fpsMenu.Create);
+        overlayMenus.Attach(menus.Root);
 
         unload.Add(() => graph.End(scope, app =>
         {
@@ -51,7 +41,7 @@ public class AppStart(
     {
         var module = graph.Scope<ModuleScope>(scope, "Craftdig module")
             .With(new ModuleMods(mods));
-        var returnToMenu = new ModuleReturnToMenu(() =>
+        var returnToMenu = new ModuleReturnToMenuAction(() =>
         {
             state.Current = module.New<ModuleMenuState>();
             module.Get<ModuleWorldSession>().Unload();

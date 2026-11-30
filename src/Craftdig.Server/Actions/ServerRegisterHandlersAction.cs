@@ -8,17 +8,16 @@ public class ServerRegisterHandlersAction(
     ServerAuth auth,
     ServerAuthReceiver authReceiver,
     ServerPresenceReceiver presenceReceiver,
-    ServerPingReceiver pingReceiver,
     ServerStatusReceiver statusReceiver)
 {
     public void Run()
     {
-        loop.Register<PingCommand>(pingReceiver.Receive);
-        loop.Register<PongCommand>(static (socket, pong) => socket.PingProbe.Receive(pong));
+        loop.Register<PongCommand>(static (socket, pong) => socket.ServerState.PingProbe.Receive(pong));
         loop.Register<ServerStatusCommand>(statusReceiver.Receive);
 
         loop.RegisterRaw<BeginAuthCommand>(authReceiver.BeginAuth);
         loop.RegisterRaw<CompleteAuthCommand>(authReceiver.CompleteAuth);
+
         if (defaults.NoAuth)
             loop.Register<NoAuthCommand, byte>(authReceiver.NoAuth);
 
@@ -36,11 +35,20 @@ public class ServerRegisterHandlersAction(
     private void RegisterPlayer<C>(Func<C, ServerPlayerCommand> command) where C : unmanaged, ICommand =>
         loop.Register<C>((ns, cmd) =>
         {
-            if (auth.AuthorizeGameplay(ns))
-                ns.PlayerCommands.Enqueue(command(cmd));
-            else if (ns.Connected)
+            if (!auth.AuthorizeGameplay(ns))
             {
-                log.Warn("Socket {0} tried to perform an authenticated action before authenticating", ns.Tag);
+                if (ns.Connected)
+                {
+                    log.Warn("Socket {0} tried to perform an authenticated action before authenticating", ns.Tag);
+                    ns.Disconnect();
+                }
+
+                return;
+            }
+
+            if (!ns.ServerState.PlayerCommands.TryEnqueue(command(cmd)))
+            {
+                log.Warn("Socket {0} exceeded the pending player command limit; disconnecting", ns.Tag);
                 ns.Disconnect();
             }
         });

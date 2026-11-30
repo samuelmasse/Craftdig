@@ -1,59 +1,81 @@
 namespace Craftdig;
 
 [Server]
-public class ServerListenerLoop(Log log, ServerClientLoop clientLoop, ServerClientLimits clientLimits)
+public class ServerListenerLoop(Log log, ServerClientLimits clientLimits)
 {
-    public (Thread, Action) Run(int port, Func<TcpClient, NetSocket> handler)
+    public (Thread, Action) Run(int port, Action<TcpClient, CancellationToken> handler)
     {
         var listener = new TcpListener(IPAddress.Any, port);
         listener.Start(10);
-        var stop = false;
+        var state = new ListenerState(listener);
 
-        return (new Thread(() =>
+        var thread = new Thread(() => AcceptLoop(port, state, handler));
+        return (thread, state.Stop);
+    }
+
+    private void AcceptLoop(int port, ListenerState state, Action<TcpClient, CancellationToken> handler)
+    {
+        try
         {
-            while (true)
+            while (!state.IsStopped)
+                AcceptOne(port, state, handler);
+        }
+        finally
+        {
+            state.Dispose();
+        }
+    }
+
+    private void AcceptOne(int port, ListenerState state, Action<TcpClient, CancellationToken> handler)
+    {
+        TcpClient? tcp = null;
+
+        try
+        {
+            clientLimits.Wait();
+
+            if (state.IsStopped)
+                return;
+
+            log.Debug("Listener on port {0} accepting new connections", port);
+            tcp = state.Listener.AcceptTcpClient();
+            log.Debug("Listener on port {0} got a new connection {1}", port, tcp.Client.RemoteEndPoint);
+            tcp.NoDelay = true;
+            handler(tcp, state.StopToken);
+            tcp = null;
+        }
+        catch (Exception e)
+        {
+            if (state.IsStopped)
             {
-                TcpClient? tcp = null;
-
-                try
-                {
-                    clientLimits.Wait();
-                    log.Debug("Listener on port {0} accepting new connections", port);
-                    tcp = listener.AcceptTcpClient();
-                    log.Debug("Listener on port {0} got a new connection {1}", port, tcp.Client.RemoteEndPoint);
-                    tcp.NoDelay = true;
-                    clientLoop.Start(handler(tcp));
-                }
-                catch (AuthenticationException e)
-                {
-                    log.Warn(
-                        "Listener on port {0} failed the TLS handshake for socket {1}: {2}",
-                        port,
-                        tcp?.Client.RemoteEndPoint,
-                        e.Message);
-                    tcp?.Dispose();
-                }
-                catch (Exception e)
-                {
-                    if (stop)
-                    {
-                        tcp?.Dispose();
-                        return;
-                    }
-                    else
-                    {
-                        if (tcp == null)
-                            log.Error("Listener on port {0} encountered an error", port, e);
-                        else log.Error("Listener on port {0} encountered an error with socket {1}",
-                            port, tcp.Client.RemoteEndPoint, e);
-                    }
-                }
+                tcp?.Dispose();
+                return;
             }
-        }), () =>
+
+            if (tcp == null)
+                log.Error("Listener on port {0} encountered an error", port, e);
+            else log.Error("Listener on port {0} encountered an error with socket {1}", port, tcp.Client.RemoteEndPoint, e);
+
+            tcp?.Dispose();
+        }
+    }
+
+    private class ListenerState(TcpListener listener)
+    {
+        private readonly CancellationTokenSource stopCts = new();
+        private bool stopped;
+
+        public TcpListener Listener => listener;
+        public CancellationToken StopToken => stopCts.Token;
+        public bool IsStopped => Volatile.Read(ref stopped);
+
+        public void Stop()
         {
-            stop = true;
+            Volatile.Write(ref stopped, true);
+            stopCts.Cancel();
             listener.Dispose();
         }
-        );
+
+        public void Dispose() => stopCts.Dispose();
     }
 }

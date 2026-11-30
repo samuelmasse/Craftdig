@@ -3,11 +3,11 @@ namespace Craftdig;
 [Player]
 public class PlayerEntUpdateApplier(
     WorldEntSyncCatalog worldCatalog,
+    DimensionEntSyncCatalog dimensionCatalog,
     WorldModuleIndices moduleIndices,
     WorldUniverse universe,
-    DimensionEntSyncCatalog dimensionCatalog,
+    WorldEntReplicas worldReplicas,
     DimensionRemoteInterpolation remoteInterpolation,
-    WorldIdentityCache identityCache,
     PlayerEntReplicas replicas,
     PlayerInventoryActions inventory) : IEntSyncReadResolver
 {
@@ -19,19 +19,23 @@ public class PlayerEntUpdateApplier(
 
         ApplyCreateRecords(command.ScopeId, ref reader);
         ApplyStateRecords(command.ScopeId, catalog, ref reader);
-        ApplyDeleteRecords(ref reader);
+        ApplyDeleteRecords(command.ScopeId, ref reader);
     }
 
     Ent IEntSyncReadResolver.ModuleEnt(int index) => moduleIndices[index];
 
-    EntMutIdx IEntSyncReadResolver.Ent(Guid id) => replicas.Ent(id);
+    EntMutIdx IEntSyncReadResolver.Ent(Guid id) =>
+        worldReplicas.Contains(id) ? worldReplicas.Ent(id) : replicas.Ent(id);
 
     private void ApplyCreateRecords(uint scopeId, ref EntUpdateReader reader)
     {
         while (reader.TryReadCreate(out var record))
         {
             bool isOwner = (record.Flags & EntCreateFlags.Owner) != 0;
-            replicas.Create(scopeId, record.Id, isOwner);
+
+            if (scopeId == 0)
+                worldReplicas.Create(record.Id, isOwner);
+            else replicas.Create(record.Id, isOwner);
         }
     }
 
@@ -41,28 +45,55 @@ public class PlayerEntUpdateApplier(
         ref EntUpdateReader reader)
     {
         while (reader.TryReadState(out var record))
-            ApplyStateRecord(scopeId, catalog, record, ref reader);
+        {
+            if (scopeId == 0)
+                ApplyWorldStateRecord(catalog, record, ref reader);
+            else ApplyDimensionStateRecord(catalog, record, ref reader);
+        }
     }
 
-    private void ApplyDeleteRecords(ref EntUpdateReader reader)
+    private void ApplyDeleteRecords(uint scopeId, ref EntUpdateReader reader)
     {
         while (reader.TryReadDelete(out var record))
-            replicas.Delete(record.Id);
+        {
+            if (scopeId == 0)
+                worldReplicas.Delete(record.Id);
+            else replicas.Delete(record.Id);
+        }
     }
 
-    private void ApplyStateRecord(
-        uint scopeId,
+    private void ApplyWorldStateRecord(
+        EntSyncCatalog catalog,
+        EntStateRecord record,
+        ref EntUpdateReader reader)
+    {
+        var replica = worldReplicas[record.Id];
+        bool isFullState = (record.Flags & EntStateFlags.Full) != 0;
+        int pageCount = (catalog.Components.Length + EntSyncCatalog.ComponentsPerMask - 1) /
+            EntSyncCatalog.ComponentsPerMask;
+        Span<ulong> receivedComponents = stackalloc ulong[pageCount];
+        receivedComponents.Clear();
+
+        ApplyWorldStateComponents(catalog, replica.Ent, record.ComponentCount, receivedComponents, ref reader);
+
+        if (isFullState)
+            RemoveComponentsMissingFromFullState(catalog, replica.Ent, replica.IsOwner, receivedComponents);
+
+        if (replica.Ent.IsUniverse)
+            universe.Bind(replica.Ent);
+    }
+
+    private void ApplyDimensionStateRecord(
         EntSyncCatalog catalog,
         EntStateRecord record,
         ref EntUpdateReader reader)
     {
         var replica = replicas[record.Id];
         bool isFullState = (record.Flags & EntStateFlags.Full) != 0;
-        bool reconcilesInventory = scopeId != 0 && replica.IsOwner;
 
         // Remove replayed predictions before applying owner components. EndAuthoritativeUpdate
         // captures the new server state and replays actions the server has not incorporated yet.
-        if (reconcilesInventory)
+        if (replica.IsOwner)
             inventory.BeginAuthoritativeUpdate();
 
         int pageCount = (catalog.Components.Length + EntSyncCatalog.ComponentsPerMask - 1) /
@@ -70,8 +101,7 @@ public class PlayerEntUpdateApplier(
         Span<ulong> receivedComponents = stackalloc ulong[pageCount];
         receivedComponents.Clear();
 
-        ApplyStateComponents(
-            scopeId,
+        ApplyDimensionStateComponents(
             catalog,
             replica,
             record.ComponentCount,
@@ -80,16 +110,35 @@ public class PlayerEntUpdateApplier(
             ref reader);
 
         if (isFullState)
-            RemoveComponentsMissingFromFullState(catalog, replica, receivedComponents);
+            RemoveComponentsMissingFromFullState(catalog, replica.Ent, replica.IsOwner, receivedComponents);
 
-        FinalizeAppliedState(scopeId, record.Id, ref replica, isFullState);
+        FinalizeDimensionState(record.Id, ref replica, isFullState);
 
-        if (reconcilesInventory)
+        if (replica.IsOwner)
             inventory.EndAuthoritativeUpdate();
     }
 
-    private void ApplyStateComponents(
-        uint scopeId,
+    private void ApplyWorldStateComponents(
+        EntSyncCatalog catalog,
+        EntMutIdx ent,
+        ushort count,
+        scoped Span<ulong> receivedComponents,
+        ref EntUpdateReader reader)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var token = reader.ReadComponent();
+            var component = catalog[token.Ordinal];
+            receivedComponents[token.Ordinal / EntSyncCatalog.ComponentsPerMask] |=
+                1UL << (token.Ordinal % EntSyncCatalog.ComponentsPerMask);
+
+            if (token.IsPresent)
+                reader.ReadPresent(component, ent, this);
+            else component.Unset(ent);
+        }
+    }
+
+    private void ApplyDimensionStateComponents(
         EntSyncCatalog catalog,
         PlayerEntReplica replica,
         ushort count,
@@ -105,14 +154,15 @@ public class PlayerEntUpdateApplier(
                 1UL << (token.Ordinal % EntSyncCatalog.ComponentsPerMask);
 
             if (token.IsPresent)
-                ApplyPresentComponent(scopeId, component, replica, isFullState, ref reader);
+                ApplyDimensionPresentComponent(component, replica, isFullState, ref reader);
             else component.Unset(replica.Ent);
         }
     }
 
-    private void RemoveComponentsMissingFromFullState(
+    private static void RemoveComponentsMissingFromFullState(
         EntSyncCatalog catalog,
-        PlayerEntReplica replica,
+        EntMutIdx ent,
+        bool isOwner,
         ReadOnlySpan<ulong> receivedComponents)
     {
         // A full state is replacement state. Omitted receivable components must not survive
@@ -122,19 +172,19 @@ public class PlayerEntUpdateApplier(
             var component = catalog[ordinal];
             int page = ordinal / EntSyncCatalog.ComponentsPerMask;
             ulong bit = 1UL << (ordinal % EntSyncCatalog.ComponentsPerMask);
-            if (CanReceive(component, replica.IsOwner) && (receivedComponents[page] & bit) == 0)
-                component.Unset(replica.Ent);
+
+            if (CanReceive(component, isOwner) && (receivedComponents[page] & bit) == 0)
+                component.Unset(ent);
         }
     }
 
-    private void ApplyPresentComponent(
-        uint scopeId,
+    private void ApplyDimensionPresentComponent(
         EntSyncComponent component,
         PlayerEntReplica replica,
         bool isFullState,
         ref EntUpdateReader reader)
     {
-        if (scopeId == 0 || replica.IsOwner)
+        if (replica.IsOwner)
         {
             reader.ReadPresent(component, replica.Ent, this);
             return;
@@ -187,27 +237,15 @@ public class PlayerEntUpdateApplier(
         else remoteInterpolation.SnapLookAt(ent);
     }
 
-    private void FinalizeAppliedState(
-        uint scopeId,
-        Guid id,
-        ref PlayerEntReplica replica,
-        bool isFullState)
+    private void FinalizeDimensionState(Guid id, ref PlayerEntReplica replica, bool isFullState)
     {
-        if (scopeId == 0)
-        {
-            if (replica.Ent.IsUniverse)
-                universe.Bind(replica.Ent);
-            return;
-        }
-
-        if (replica.Ent.IsPlayer)
-            identityCache.ObservePlayerEnt(id);
-        else identityCache.ForgetPlayerEnt(id);
+        replicas.UpdatePlayerObservation(id, ref replica);
 
         if (replica.IsOwner)
         {
             if (isFullState)
                 replicas.MarkOwnerReady(replica.Ent);
+
             return;
         }
 
@@ -216,7 +254,7 @@ public class PlayerEntUpdateApplier(
 
     private EntSyncCatalog Catalog(uint scopeId) => scopeId == 0 ? worldCatalog : dimensionCatalog;
 
-    private bool CanReceive(EntSyncComponent component, bool isOwner) =>
+    private static bool CanReceive(EntSyncComponent component, bool isOwner) =>
         component.Audience == EntSyncAudience.Everyone ||
         component.Audience == (isOwner ? EntSyncAudience.Owner : EntSyncAudience.Observers);
 }

@@ -18,14 +18,16 @@ public class ServerRosterPings(WorldPlayerSockets players, ServerConfig config)
 
         foreach (var socket in players.Span)
         {
-            if (socket.Connected && socket.PingProbe.Read(now) is { } milliseconds)
-                samples[count++] = new(socket.SocketWorldPlayer.Id, milliseconds);
+            if (count < samples.Length &&
+                socket.Connected &&
+                socket.ServerState.PingProbe.Read(now) is { } milliseconds)
+                samples[count++] = new(socket.WorldState.WorldPlayer.Id, milliseconds);
         }
 
         foreach (var socket in players.Span)
         {
             if (socket.Connected)
-                socket.PingProbe.Send(socket, samples.AsSpan(0, count));
+                socket.ServerState.PingProbe.Send(socket, samples.AsSpan(0, count));
         }
     }
 }

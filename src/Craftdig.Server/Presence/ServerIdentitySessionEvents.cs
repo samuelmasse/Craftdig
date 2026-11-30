@@ -22,18 +22,19 @@ public class ServerIdentitySessionEvents(ServerConfig config)
         out ServerPresenceRegistration registration)
     {
         registration = null!;
+        var state = socket.ServerState;
         ServerPresenceConnection connection;
         if (refresh)
         {
-            connection = socket.PresenceConnection!;
+            connection = state.PresenceConnection!;
             if (connection == null || connection.IsCanceled ||
-                connection.Generation != socket.ConnectionGeneration ||
+                connection.Generation != state.ConnectionGeneration ||
                 connection.SessionId != identity.Ticket.SessionId)
                 return false;
         }
         else
         {
-            connection = new(socket, socket.ConnectionGeneration, identity.Ticket.SessionId);
+            connection = new(socket, state.ConnectionGeneration, identity.Ticket.SessionId);
         }
 
         var candidate = new ServerPresenceRegistration(connection, identity, refresh);
@@ -69,7 +70,7 @@ public class ServerIdentitySessionEvents(ServerConfig config)
             {
                 connection = new(
                     socket,
-                    socket.ConnectionGeneration,
+                    socket.ServerState.ConnectionGeneration,
                     SessionId.CreateRandom());
             }
             while (reservedSessionIds.Contains(connection.SessionId));
@@ -90,7 +91,7 @@ public class ServerIdentitySessionEvents(ServerConfig config)
 
     public void PublishDisconnected(NetSocket socket)
     {
-        if (socket.PresenceConnection is not { } connection)
+        if (socket.ServerState.PresenceConnection is not { } connection)
             return;
 
         connection.Cancel();

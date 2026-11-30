@@ -6,10 +6,14 @@ public class ServerListenerTls(
     ServerDefaults defaults,
     ServerConfig config,
     ServerListenerLoop listenerLoop,
+    ServerClientLoop clientLoop,
     ServerLoadCertificateAction loadCertificateAction)
 {
-    private Thread? thread;
-    private Action? stop;
+    private const int TlsPort = 36676;
+    private const int MaxPendingHandshakes = 32;
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
+
+    private RuntimeState state;
 
     public void Start()
     {
@@ -17,12 +21,48 @@ public class ServerListenerTls(
             return;
 
         var cert = loadCertificateAction.Run();
-        int port = 36676;
+        (state.Thread, state.Stop) = listenerLoop.Run(TlsPort, (tcp, stopToken) => BeginHandshake(tcp, cert, stopToken));
+        state.Thread.Start();
 
-        (thread, stop) = listenerLoop.Run(port, (tcp) =>
+        log.Info("Listening on TLS port {0}...", TlsPort);
+    }
+
+    public void Stop() => state.Stop?.Invoke();
+
+    public void Join()
+    {
+        state.Thread?.Join();
+        log.Info("Listener TLS stopped");
+    }
+
+    private void BeginHandshake(TcpClient tcp, X509Certificate2 cert, CancellationToken stopToken)
+    {
+        if (Interlocked.Increment(ref state.PendingHandshakes) > MaxPendingHandshakes)
         {
-            var ssl = new SslStream(tcp.GetStream(), false);
-            var opt = new SslServerAuthenticationOptions
+            Interlocked.Decrement(ref state.PendingHandshakes);
+            log.Warn("Rejecting TLS connection {0}: too many pending handshakes", tcp.Client.RemoteEndPoint);
+            tcp.Dispose();
+            return;
+        }
+
+        ThreadPool.QueueUserWorkItem(_ => CompleteHandshake(tcp, cert, stopToken));
+    }
+
+    private void CompleteHandshake(TcpClient tcp, X509Certificate2 cert, CancellationToken stopToken)
+    {
+        var remote = tcp.Client.RemoteEndPoint;
+        SslStream? ssl = null;
+
+        try
+        {
+            if (stopToken.IsCancellationRequested)
+            {
+                tcp.Dispose();
+                return;
+            }
+
+            ssl = new SslStream(tcp.GetStream(), false);
+            var options = new SslServerAuthenticationOptions
             {
                 ServerCertificate = cert,
                 EnabledSslProtocols = SslProtocols.Tls13,
@@ -30,28 +70,39 @@ public class ServerListenerTls(
                 CertificateRevocationCheckMode = X509RevocationMode.Online
             };
 
-            ssl.AuthenticateAsServer(opt);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(stopToken);
+            cts.CancelAfter(HandshakeTimeout);
+            ssl.AuthenticateAsServerAsync(options, cts.Token).GetAwaiter().GetResult();
+
             log.Info(
                 "TLS server handshake succeeded for socket {0}; protocol: {1}, cipher: {2}",
-                tcp.Client.RemoteEndPoint,
+                remote,
                 ssl.SslProtocol,
                 ssl.NegotiatedCipherSuite);
 
-            return new(log, tcp, ssl)
-            {
-                IsTransportSecure = true,
-            };
-        });
-        thread.Start();
+            var socket = new NetSocket(log, tcp, ssl) { IsTransportSecure = true };
+            ssl = null;
+            clientLoop.Start(socket);
+        }
+        catch (Exception e) when (e is AuthenticationException or OperationCanceledException or
+            IOException or SocketException or ObjectDisposedException)
+        {
+            if (!stopToken.IsCancellationRequested)
+                log.Warn("Listener on port {0} failed the TLS handshake for socket {1}: {2}", TlsPort, remote, e.Message);
 
-        log.Info("Listening on TLS port {0}...", port);
+            ssl?.Dispose();
+            tcp.Dispose();
+        }
+        finally
+        {
+            Interlocked.Decrement(ref state.PendingHandshakes);
+        }
     }
 
-    public void Stop() => stop?.Invoke();
-
-    public void Join()
+    private struct RuntimeState
     {
-        thread?.Join();
-        log.Info("Listener TLS stopped");
+        public Thread? Thread;
+        public Action? Stop;
+        public int PendingHandshakes;
     }
 }

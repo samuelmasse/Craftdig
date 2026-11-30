@@ -5,22 +5,26 @@ public class ModuleMultiplayerServerPinger
 {
     private readonly Log log;
     private readonly AppClientOptions clientOptions;
+    private readonly ModuleClientTls clientTls;
     private readonly ModuleMultiplayerServerCache serverCache;
     private readonly Dictionary<ServerAddress, ServerPingTask> tasks = [];
-
-    public ServerPingResult? this[ServerAddress address] => tasks[address].Result;
 
     public ModuleMultiplayerServerPinger(
         Log log,
         ModuleMenuUnload unload,
         AppClientOptions clientOptions,
+        ModuleClientTls clientTls,
         ModuleMultiplayerServerCache serverCache)
     {
         this.log = log;
         this.clientOptions = clientOptions;
+        this.clientTls = clientTls;
         this.serverCache = serverCache;
         unload.Add(CancelAll);
     }
+
+    public ServerPingResult? this[ServerAddress address] =>
+        tasks.TryGetValue(address, out var task) ? task.Result : null;
 
     public void PingAll(ReadOnlySpan<ServerEntry> servers)
     {
@@ -33,17 +37,7 @@ public class ModuleMultiplayerServerPinger
     private void CancelAll()
     {
         foreach (var task in tasks.Values)
-        {
-            task.Token.Cancel();
-            task.Socket?.Disconnect();
-            task.Tcp.Dispose();
-        }
-
-        foreach (var task in tasks.Values)
-        {
-            task.Thread?.Join();
-            task.Token.Dispose();
-        }
+            task.Cancel();
 
         tasks.Clear();
     }
@@ -54,74 +48,113 @@ public class ModuleMultiplayerServerPinger
             return;
 
         var task = new ServerPingTask(address);
-
-        task.Thread = new Thread(() => RunPingTask(task));
         tasks[address] = task;
-        task.Thread.Start();
+
+        var thread = new Thread(() => RunPingTask(task))
+        {
+            IsBackground = true,
+            Name = $"Craftdig ping {address}",
+        };
+        thread.Start();
     }
 
     private void RunPingTask(ServerPingTask task)
     {
-        NetSocket? socket = null;
         Thread? loopThread = null;
         Thread? pushThread = null;
         using var done = new ManualResetEventSlim(false);
 
         try
         {
-            socket = Connect(task);
-            task.Socket = socket;
+            var socket = Connect(task);
+            task.AttachSocket(socket);
             var result = new PingReply();
             var loop = CreateLoop(result, done);
-            loopThread = new Thread(() => { try { loop.Run(socket); } catch { } });
-            pushThread = new Thread(() => { try { socket.Push(task.Token.Token); } catch { } });
-            loopThread.Start();
-            pushThread.Start();
+            (loopThread, pushThread) = StartThreads(loop, socket, task.Cancellation);
 
             socket.Send(new ServerStatusCommand()
             {
-                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Timestamp = Stopwatch.GetTimestamp(),
                 DescriptionHash = serverCache.DescriptionHash(task.Address),
                 IconHash = serverCache.IconHash(task.Address)
             });
-            done.Wait(2000, task.Token.Token);
+            done.Wait(2000, task.Cancellation);
             task.Result = result.Snapshot();
             serverCache.Save(task.Address, task.Result);
         }
-        catch
+        catch (OperationCanceledException) when (task.Cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or SocketException or
+            AuthenticationException or ObjectDisposedException)
         {
             task.Result = new() { Success = false };
         }
+        finally
+        {
+            task.Cancel();
+            loopThread?.Join();
+            pushThread?.Join();
+            task.Complete();
+        }
+    }
 
-        socket?.Disconnect();
-        loopThread?.Join();
-        pushThread?.Join();
-        task.Socket = null;
-        socket?.ReleaseState();
-        task.Tcp.Dispose();
+    private static (Thread Loop, Thread Push) StartThreads(NetLoop loop, NetSocket socket, CancellationToken token)
+    {
+        var loopThread = new Thread(() =>
+        {
+            try
+            {
+                loop.Run(socket);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or SocketException or ObjectDisposedException)
+            {
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Craftdig ping receive",
+        };
+        var pushThread = new Thread(() =>
+        {
+            try
+            {
+                socket.Push(token);
+            }
+            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
+            {
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Craftdig ping send",
+        };
+        loopThread.Start();
+        pushThread.Start();
+        return (loopThread, pushThread);
     }
 
     private NetSocket Connect(ServerPingTask task)
     {
         var tcp = task.Tcp;
-        tcp.ConnectAsync(task.Address.Host, task.Address.Port, task.Token.Token).GetAwaiter().GetResult();
-        Stream stream = clientOptions.UseRawTcp ? tcp.GetStream() : ClientTls.Connect(log, tcp, task.Address.Host);
+        tcp.ConnectAsync(task.Address.Host, task.Address.Port, task.Cancellation).GetAwaiter().GetResult();
+        Stream stream = clientOptions.UseRawTcp ? tcp.GetStream() : clientTls.Connect(tcp, task.Address.Host);
         return new(log, tcp, stream);
     }
 
     private NetLoop CreateLoop(PingReply result, ManualResetEventSlim done)
     {
         var loop = new NetLoop(log);
-        loop.Register((NetSocket ns, PongCommand cmd) =>
-            result.Ping = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(cmd.Ping.Timestamp));
-        loop.Register((NetSocket ns, ServerPopulationCommand cmd) =>
+        loop.Register((NetSocket _, PongCommand cmd) =>
+            result.Ping = Stopwatch.GetElapsedTime(cmd.Ping.Timestamp));
+        loop.Register((NetSocket _, ServerPopulationCommand cmd) =>
         {
             result.MaxPlayers = cmd.MaxPlayers;
             result.CurrentPlayers = cmd.CurrentPlayers;
         });
-        loop.Register((NetSocket ns, ServerDescriptionCommand cmd, ReadOnlySpan<byte> data) =>
+        loop.Register((NetSocket _, ServerDescriptionCommand _, ReadOnlySpan<byte> data) =>
             result.Description = Encoding.UTF8.GetString(data));
-        loop.Register((NetSocket ns, ServerIconCommand cmd, ReadOnlySpan<byte> data) =>
+        loop.Register((NetSocket _, ServerIconCommand _, ReadOnlySpan<byte> data) =>
             result.IconData = data.ToArray());
         loop.Register<ServerStatusDoneCommand>(done.Set);
         return loop;

@@ -2,18 +2,18 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionEntStreamer(
+    DimensionEntSyncCatalog catalog,
     WorldEntSyncResolver resolver,
     DimensionSyncScope syncScope,
-    DimensionEntSyncCatalog catalog,
     DimensionScratchedBag scratchedBag,
     DimensionEntDisposals disposals,
     DimensionSyncChunks syncChunks,
     DimensionSockets sockets)
 {
-    private readonly byte[] buffer = new byte[
-        ProtocolLimits.MaxMessageSize - Unsafe.SizeOf<EntUpdateCommand>()];
+    private readonly EntUpdateEncoder encoder = new(catalog, resolver, syncScope.Id);
     private readonly List<EntMutIdx> scratched = [];
     private readonly List<DimensionEntDisposal> disposed = [];
+    private readonly List<(EntMutIdx Ent, ushort Count, int Bytes)> entering = [];
 
     public void Stream()
     {
@@ -21,14 +21,11 @@ public class DimensionEntStreamer(
             scratched.Add(ent);
 
         while (disposals.TryTake(out var entry))
-        {
-            if (entry.Id != Guid.Empty)
-                disposed.Add(entry);
-        }
+            disposed.Add(entry);
 
         foreach (var socket in sockets.Span)
         {
-            if (socket.IsWorldSyncReady)
+            if (socket.WorldState.IsWorldSyncReady)
                 Stream(socket);
         }
 
@@ -44,30 +41,31 @@ public class DimensionEntStreamer(
         if (!syncChunks.TryGet(cloc, out var ents))
             return;
 
-        var writer = new EntUpdateWriter(buffer);
+        entering.Clear();
+
         foreach (var ent in ents)
         {
-            if (IsOwner(socket, ent) || !TryMeasureFull(ent, false, out _, out _))
-                continue;
-
-            Guid id = ent.Id;
-            if (!writer.TryWriteCreate(id))
-            {
-                Flush(socket, ref writer);
-                writer.TryWriteCreate(id);
-            }
+            if (!IsOwner(socket, ent) && encoder.TryMeasureFull(ent, false, out ushort count, out int bytes))
+                entering.Add((ent, count, bytes));
         }
-        Flush(socket, ref writer);
 
-        writer = new(buffer);
-        foreach (var ent in ents)
-        {
-            if (IsOwner(socket, ent) || !TryMeasureFull(ent, false, out ushort count, out int bytes))
-                continue;
+        if (entering.Count == 0)
+            return;
 
-            WriteFull(socket, ref writer, ent, ent.Id, false, count, bytes);
-        }
-        Flush(socket, ref writer);
+        var writer = encoder.CreateWriter();
+
+        foreach (var (ent, _, _) in entering)
+            encoder.WriteCreate(socket, ref writer, ent.Id, EntCreateFlags.None);
+
+        encoder.Flush(socket, ref writer);
+
+        writer = encoder.CreateWriter();
+
+        foreach (var (ent, count, bytes) in entering)
+            encoder.WriteFull(socket, ref writer, ent, ent.Id, false, count, bytes);
+
+        encoder.Flush(socket, ref writer);
+        entering.Clear();
     }
 
     public void LeaveChunk(NetSocket socket, Vec2i cloc)
@@ -75,19 +73,15 @@ public class DimensionEntStreamer(
         if (!syncChunks.TryGet(cloc, out var ents))
             return;
 
-        var writer = new EntUpdateWriter(buffer);
+        var writer = encoder.CreateWriter();
+
         foreach (var ent in ents)
         {
-            if (IsOwner(socket, ent))
-                continue;
-
-            if (!writer.TryWriteDelete(ent.Id))
-            {
-                Flush(socket, ref writer);
-                writer.TryWriteDelete(ent.Id);
-            }
+            if (!IsOwner(socket, ent))
+                encoder.WriteDelete(socket, ref writer, ent.Id);
         }
-        Flush(socket, ref writer);
+
+        encoder.Flush(socket, ref writer);
     }
 
     private void Stream(NetSocket socket)
@@ -100,28 +94,26 @@ public class DimensionEntStreamer(
 
     private void WriteCreates(NetSocket socket)
     {
-        var writer = new EntUpdateWriter(buffer);
+        var writer = encoder.CreateWriter();
+
         foreach (var ent in scratched)
         {
             bool owner = IsOwner(socket, ent);
-            if (WasVisible(socket, ent) || !IsVisible(socket, ent) ||
-                !TryMeasureFull(ent, owner, out _, out _))
+
+            if (WasVisible(socket, ent) || !IsVisible(socket, ent))
                 continue;
 
-            Guid id = ent.Id;
             var flags = owner ? EntCreateFlags.Owner : EntCreateFlags.None;
-            if (!writer.TryWriteCreate(id, flags))
-            {
-                Flush(socket, ref writer);
-                writer.TryWriteCreate(id, flags);
-            }
+            encoder.WriteCreate(socket, ref writer, ent.Id, flags);
         }
-        Flush(socket, ref writer);
+
+        encoder.Flush(socket, ref writer);
     }
 
     private void WriteStates(NetSocket socket)
     {
-        var writer = new EntUpdateWriter(buffer);
+        var writer = encoder.CreateWriter();
+
         foreach (var ent in scratched)
         {
             bool owner = IsOwner(socket, ent);
@@ -131,178 +123,66 @@ public class DimensionEntStreamer(
             if (!isVisible)
                 continue;
 
-            Guid id = ent.Id;
             if (!wasVisible)
-            {
-                if (TryMeasureFull(ent, owner, out ushort count, out int bytes))
-                    WriteFull(socket, ref writer, ent, id, owner, count, bytes);
-            }
-            else if (TryMeasureDiff(ent, owner, out ushort count, out int bytes))
-                WriteDiff(socket, ref writer, ent, id, owner, count, bytes);
+                encoder.WriteFull(socket, ref writer, ent, ent.Id, owner);
+            else encoder.WriteDiff(socket, ref writer, ent, ent.Id, owner);
         }
-        Flush(socket, ref writer);
+
+        encoder.Flush(socket, ref writer);
     }
 
     private void WriteDeletes(NetSocket socket)
     {
-        var writer = new EntUpdateWriter(buffer);
+        var writer = encoder.CreateWriter();
+
         foreach (var ent in scratched)
         {
-            if (!WasVisible(socket, ent) || IsVisible(socket, ent))
-                continue;
-
-            WriteDelete(socket, ref writer, ent.Id);
+            if (WasVisible(socket, ent) && !IsVisible(socket, ent))
+                encoder.WriteDelete(socket, ref writer, ent.Id);
         }
 
-        var streamed = socket.SocketStreamedChunks;
+        var streamed = socket.DimensionState.StreamedChunks;
+
         foreach (var entry in disposed)
         {
             if (entry.Owner == socket ||
-                entry.Cloc != null && streamed?.Contains(entry.Cloc.Value) == true)
-                WriteDelete(socket, ref writer, entry.Id);
-        }
-        Flush(socket, ref writer);
-    }
-
-    private void WriteFull(NetSocket socket, ref EntUpdateWriter writer, EntMutIdx ent,
-        Guid id, bool owner, ushort count, int bytes)
-    {
-        if (!writer.TryStartState(id, EntStateFlags.Full, count, bytes))
-        {
-            Flush(socket, ref writer);
-            writer.TryStartState(id, EntStateFlags.Full, count, bytes);
+                entry.Cloc != null && streamed.Contains(entry.Cloc.Value))
+                encoder.WriteDelete(socket, ref writer, entry.Id);
         }
 
-        foreach (var component in catalog.Components)
-        {
-            if (CanSend(component, owner) && component.Has(ent))
-                writer.WritePresent(component, ent, resolver);
-        }
-    }
-
-    private void WriteDiff(NetSocket socket, ref EntUpdateWriter writer, EntMutIdx ent,
-        Guid id, bool owner, ushort count, int bytes)
-    {
-        if (!writer.TryStartState(id, EntStateFlags.None, count, bytes))
-        {
-            Flush(socket, ref writer);
-            writer.TryStartState(id, EntStateFlags.None, count, bytes);
-        }
-
-        var changed = ent.ScratchedComponents;
-        if (changed == null)
-            return;
-
-        for (int page = 0; page < changed.Length; page++)
-        {
-            ulong bits = changed[page];
-            while (bits != 0)
-            {
-                int bit = BitOperations.TrailingZeroCount(bits);
-                int ordinal = page * EntSyncCatalog.ComponentsPerMask + bit;
-                bits &= bits - 1;
-
-                if (ordinal >= catalog.Components.Length)
-                    continue;
-
-                var component = catalog[ordinal];
-                if (!CanSend(component, owner))
-                    continue;
-
-                if (component.Has(ent))
-                    writer.WritePresent(component, ent, resolver);
-                else writer.WriteAbsent(component.Ordinal);
-            }
-        }
-    }
-
-    private void WriteDelete(NetSocket socket, ref EntUpdateWriter writer, Guid id)
-    {
-        if (!writer.TryWriteDelete(id))
-        {
-            Flush(socket, ref writer);
-            writer.TryWriteDelete(id);
-        }
-    }
-
-    private bool TryMeasureFull(EntMutIdx ent, bool owner, out ushort count, out int bytes)
-    {
-        count = 0;
-        bytes = 0;
-        foreach (var component in catalog.Components)
-        {
-            if (!CanSend(component, owner) || !component.Has(ent))
-                continue;
-
-            count++;
-            bytes += sizeof(ushort) + component.Measure(ent);
-        }
-        return count != 0;
-    }
-
-    private bool TryMeasureDiff(EntMutIdx ent, bool owner, out ushort count, out int bytes)
-    {
-        count = 0;
-        bytes = 0;
-        var changed = ent.ScratchedComponents;
-        if (changed == null)
-            return false;
-
-        for (int page = 0; page < changed.Length; page++)
-        {
-            ulong bits = changed[page];
-            while (bits != 0)
-            {
-                int bit = BitOperations.TrailingZeroCount(bits);
-                int ordinal = page * EntSyncCatalog.ComponentsPerMask + bit;
-                bits &= bits - 1;
-
-                if (ordinal >= catalog.Components.Length)
-                    continue;
-
-                var component = catalog[ordinal];
-                if (!CanSend(component, owner))
-                    continue;
-
-                count++;
-                bytes += sizeof(ushort);
-                if (component.Has(ent))
-                    bytes += component.Measure(ent);
-            }
-        }
-        return count != 0;
+        encoder.Flush(socket, ref writer);
     }
 
     private bool WasVisible(NetSocket socket, EntMutIdx ent)
     {
-        var cloc = ent.SyncCloc;
-        if (cloc == null)
-            return false;
         if (IsOwner(socket, ent))
-            return true;
+            return ent.IsOwnerSyncPublished;
 
-        return socket.SocketStreamedChunks?.Contains(cloc.Value) == true;
+        var cloc = ent.SyncCloc;
+        return cloc != null && socket.DimensionState.StreamedChunks.Contains(cloc.Value);
     }
 
     private bool IsVisible(NetSocket socket, EntMutIdx ent)
     {
         bool owner = IsOwner(socket, ent);
+
         if (!ent.IsLoaded ||
             !ent.Has<Vec3d, DimensionComponents.Position>() ||
-            !HasSyncedComponents(ent, owner))
+            !encoder.HasSyncedComponents(ent, owner))
             return false;
+
         if (owner)
             return true;
 
-        return socket.SocketStreamedChunks?.Contains(Cloc(ent)) == true;
+        return socket.DimensionState.StreamedChunks.Contains(Cloc(ent));
     }
 
     private void Finish(EntMutIdx ent)
     {
         var previous = ent.SyncCloc;
-        if (ent.IsLoaded &&
-            ent.Has<Vec3d, DimensionComponents.Position>() &&
-            HasSyncedComponents(ent, false))
+        bool hasPosition = ent.IsLoaded && ent.Has<Vec3d, DimensionComponents.Position>();
+
+        if (hasPosition && encoder.HasSyncedComponents(ent, false))
         {
             var current = Cloc(ent);
             syncChunks.Move(ent, previous, current);
@@ -314,32 +194,10 @@ public class DimensionEntStreamer(
             ent.SyncCloc = null;
         }
 
-        ent.IsScratched = false;
-        var changed = ent.ScratchedComponents;
-        if (changed != null)
-            Array.Clear(changed);
+        ent.IsOwnerSyncPublished = hasPosition && encoder.HasSyncedComponents(ent, true);
+        encoder.ClearScratched(ent);
     }
 
-    private bool HasSyncedComponents(EntMutIdx ent, bool owner)
-    {
-        foreach (var component in catalog.Components)
-            if (CanSend(component, owner) && component.Has(ent))
-                return true;
-        return false;
-    }
-
-    private void Flush(NetSocket socket, ref EntUpdateWriter writer)
-    {
-        if (writer.Length == 0)
-            return;
-
-        socket.Send(writer.Command(syncScope.Id), buffer.AsSpan(0, writer.Length));
-        writer = new(buffer);
-    }
-
-    private bool IsOwner(NetSocket socket, EntMutIdx ent) => (Ent)socket.SocketPlayer == ent;
-    private bool CanSend(EntSyncComponent component, bool owner) =>
-        component.Audience == EntSyncAudience.Everyone ||
-        (owner ? component.Audience == EntSyncAudience.Owner : component.Audience == EntSyncAudience.Observers);
-    private Vec2i Cloc(EntMutIdx ent) => ent.Position.ToLoc().Xy.ToCloc();
+    private static bool IsOwner(NetSocket socket, EntMutIdx ent) => (Ent)socket.DimensionState.Player == ent;
+    private static Vec2i Cloc(EntMutIdx ent) => ent.Position.ToLoc().Xy.ToCloc();
 }

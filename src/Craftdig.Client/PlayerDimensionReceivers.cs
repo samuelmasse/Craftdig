@@ -17,7 +17,6 @@ public class PlayerDimensionReceivers(
         loop.Register<ChunkUpdateCommand, byte>(chunkUpdateReceiver.Receive);
         loop.Register<ChunkLightUpdateCommand, byte>(chunkLightUpdateReceiver.Receive);
         loop.Register<SectionUpdateCommand, byte>(sectionUpdateReceiver.Receive);
-        loop.Register<EntSyncSchemaCommand>(entUpdateReceiver.Receive);
         loop.Register<EntUpdateCommand, byte>(entUpdateReceiver.Receive);
         loop.Register<InventoryActionResultCommand>(inventory.Receive);
         loop.Register<SlowTickCommand>(slowTickReceiver.Receive);

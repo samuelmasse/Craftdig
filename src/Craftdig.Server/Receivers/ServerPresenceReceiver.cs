@@ -10,7 +10,10 @@ public class ServerPresenceReceiver(
     {
         if (!TryGetConnection(socket, out var connection))
         {
-            Reject(socket, "sent a presence challenge without an active authenticated presence connection", metrics.RecordChallengeRejected);
+            Reject(
+                socket,
+                "sent a presence challenge without an active authenticated presence connection",
+                metrics.RecordChallengeRejected);
             return;
         }
 
@@ -32,7 +35,7 @@ public class ServerPresenceReceiver(
             return;
         }
 
-        if (socket.IdentitySession == null)
+        if (socket.ServerState.IdentitySession == null)
         {
             Reject(socket, "sent a presence proof from an unverified no-auth session", metrics.RecordProofRejected);
             return;
@@ -48,13 +51,14 @@ public class ServerPresenceReceiver(
             Reject(socket, "overflowed the presence proof inbox", metrics.RecordProofRejected);
     }
 
-    private bool TryGetConnection(
+    private static bool TryGetConnection(
         NetSocket socket,
         [NotNullWhen(true)] out ServerPresenceConnection? connection)
     {
-        connection = socket.PresenceConnection;
-        return socket.IsAuthenticated && connection is { IsCanceled: false } &&
-            connection.Generation == socket.ConnectionGeneration;
+        var state = socket.ServerState;
+        connection = state.PresenceConnection;
+        return state.IsAuthenticated && connection is { IsCanceled: false } &&
+            connection.Generation == state.ConnectionGeneration;
     }
 
     private void Reject(NetSocket socket, string reason, Action recordRejection)

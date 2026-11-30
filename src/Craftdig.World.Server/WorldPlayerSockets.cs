@@ -27,7 +27,7 @@ public class WorldPlayerSockets
         if (!sockets.Remove(leaving))
             return;
 
-        var left = new PlayerLeftCommand(leaving.SocketWorldPlayer.Id);
+        var left = new PlayerLeftCommand(leaving.WorldState.WorldPlayer.Id);
 
         foreach (var member in sockets)
         {
@@ -36,6 +36,9 @@ public class WorldPlayerSockets
         }
     }
 
-    private static void SendJoined(NetSocket recipient, NetSocket member) =>
-        recipient.Send<PlayerJoinedCommand, byte>(new(member.SocketWorldPlayer.Id), member.SocketDevelopmentName.AsSpan());
+    private static void SendJoined(NetSocket recipient, NetSocket member)
+    {
+        var state = member.WorldState;
+        recipient.Send<PlayerJoinedCommand, byte>(new(state.WorldPlayer.Id), state.DevelopmentName.AsSpan());
+    }
 }

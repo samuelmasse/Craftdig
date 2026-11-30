@@ -5,49 +5,22 @@ public class PlayerViewModelRenderer(
     RootQuadIndexBuffer quadIndexBuffer,
     ModuleFaceAtlas faceAtlas,
     WorldSky sky,
-    DimensionLights lights,
     DimensionBlockProgram blockProgram,
     PlayerGl gl,
-    PlayerEnt ent,
-    PlayerViewBob viewBob,
-    PlayerViewModelCamera camera,
-    PlayerViewModelPerspective perspective,
     PlayerViewModelVertexArray vertexArray,
-    PlayerViewModelAnimation animation,
-    PlayerViewModelMesher mesher)
+    PlayerViewModelSetup setup)
 {
-    private readonly BlockVertex[] vertices = new BlockVertex[mesher.MaxVertices];
+    private readonly BlockVertex[] vertices = new BlockVertex[setup.MaxVertices];
 
     public void Render(Vec2 canvas)
     {
-        var levels = lights.Get(ent.Position.ToLoc());
-        int count = mesher.Mesh(
-            vertices,
-            animation.Pose,
-            animation.DisplayedItem,
-            levels.Sky / (float)LightLevel.Max,
-            levels.Block / (float)LightLevel.Max);
+        int count = setup.Mesh(vertices);
+
         if (count == 0)
             return;
 
-        perspective.ComputeMatrix(canvas, camera);
-        viewBob.Apply(ref perspective.View);
-
-        gl.Viewport((Vec2u)canvas);
-        gl.ClearDepth(1);
-        gl.Clear(GlClearBufferMask.DepthBufferBit);
-        gl.ResetClearDepth();
-        gl.Enable(GlEnableCap.DepthTest);
-        gl.DepthFunc(GlDepthFunction.Less);
-        gl.Enable(GlEnableCap.CullFace);
-        gl.CullFace(GlTriangleFace.Back);
-
-        gl.UseProgram(blockProgram.Id);
-        blockProgram.View = perspective.View;
-        blockProgram.Projection = perspective.Projection;
-        blockProgram.Offset = default;
-        blockProgram.SkyStrength = sky.Strength;
-        faceAtlas.Bind(blockProgram.SamplerTexture);
+        setup.PrepareCamera(canvas);
+        BeginPass(canvas);
 
         gl.BindBuffer(GlBufferTarget.ArrayBuffer, vertexArray.Vbo);
         gl.BufferSubData(GlBufferTarget.ArrayBuffer, 0, vertices.AsSpan(0, count));
@@ -61,6 +34,30 @@ public class PlayerViewModelRenderer(
             0);
         gl.UnbindVertexArray();
 
+        EndPass();
+    }
+
+    private void BeginPass(Vec2 canvas)
+    {
+        gl.Viewport((Vec2u)canvas);
+        gl.ClearDepth(1);
+        gl.Clear(GlClearBufferMask.DepthBufferBit);
+        gl.ResetClearDepth();
+        gl.Enable(GlEnableCap.DepthTest);
+        gl.DepthFunc(GlDepthFunction.Less);
+        gl.Enable(GlEnableCap.CullFace);
+        gl.CullFace(GlTriangleFace.Back);
+
+        gl.UseProgram(blockProgram.Id);
+        blockProgram.View = setup.View;
+        blockProgram.Projection = setup.Projection;
+        blockProgram.Offset = default;
+        blockProgram.SkyStrength = sky.Strength;
+        faceAtlas.Bind(blockProgram.SamplerTexture);
+    }
+
+    private void EndPass()
+    {
         faceAtlas.Unbind(blockProgram.SamplerTexture);
         gl.UnuseProgram();
         gl.ResetCullFace();

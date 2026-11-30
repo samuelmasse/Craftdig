@@ -3,34 +3,25 @@ namespace Craftdig;
 [Player]
 public class PlayerMultiplayerLoadingState(
     RootState state,
-    AppMenuVisibility visibility,
-    RootBackbuffer backbuffer,
+    ModuleTerrainLoadingHost loadingHost,
     WorldMultiplayerSession session,
     DimensionFrontend dimensionFrontend,
     PlayerScope scope,
     PlayerClient client,
-    PlayerEntSync entSync,
-    PlayerChunks chunks,
-    ModuleMainBackgroundMenu mainBackgroundMenu,
-    AppTerrainLoadingMenu terrainLoadingMenu) : State
+    PlayerMultiplayerLoadProgress progress) : State
 {
-    private readonly EntMut menus = Node(visibility.Root);
-    private TerrainLoadWindow window;
-    private bool prepared;
+    private LoadState data;
 
     public void Open(TerrainLoadWindow arrival)
     {
-        window = arrival;
+        data.Window = arrival;
         state.Current = this;
     }
 
-    public override void Load()
-    {
-        menus.Mutate().StackRootV(menus);
-        PushMenu(menus, root => terrainLoadingMenu.Create(root, window, ChunkState), mainBackgroundMenu.Create);
-    }
+    public override void Load() =>
+        data.Menus = loadingHost.Mount(data.Window, progress.ChunkState);
 
-    public override void Unload() => NodesRemove(visibility.Root, menus);
+    public override void Unload() => loadingHost.Unmount(data.Menus);
 
     public override void Frame(double _)
     {
@@ -38,35 +29,26 @@ public class PlayerMultiplayerLoadingState(
             return;
 
         client.Sync();
-        if (prepared)
+
+        if (data.Prepared)
             state.Current = scope.New<PlayerMultiplayerState>();
     }
 
     public override void Render()
     {
-        backbuffer.Clear();
+        loadingHost.ClearBackbuffer();
         client.Frame();
 
-        if (entSync.OwnerReady && TerrainReady())
-            prepared = client.Prepare();
+        if (progress.IsReady(data.Window))
+            data.Prepared = client.Prepare();
 
         dimensionFrontend.Frame();
     }
 
-    private bool TerrainReady()
+    private struct LoadState
     {
-        for (int i = 0; i < window.Count; i++)
-            if (!chunks.IsReady(window[i]))
-                return false;
-        return true;
-    }
-
-    private TerrainChunkLoadingState ChunkState(Vec2i cloc)
-    {
-        if (chunks.IsReady(cloc))
-            return TerrainChunkLoadingState.Ready;
-        if (chunks.IsPending(cloc))
-            return TerrainChunkLoadingState.Pending;
-        return TerrainChunkLoadingState.Missing;
+        public EntMut Menus;
+        public TerrainLoadWindow Window;
+        public bool Prepared;
     }
 }

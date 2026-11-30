@@ -3,7 +3,8 @@ namespace Craftdig;
 [Module]
 public class ModuleSingleplayerEditWorldMenu(
     AppStyle s,
-    ModuleWriteWorldMetaAction writeWorldMetaAction)
+    AppTextbox textbox,
+    ModuleSingleplayerRenameWorldAction renameWorldAction)
 {
     public void Create(EntMut root, WorldEntry world)
     {
@@ -18,7 +19,7 @@ public class ModuleSingleplayerEditWorldMenu(
                 .TextV("World Name");
 
             Node(form)
-                .Mutate(s.Textbox)
+                .Mutate(textbox.Apply)
                 .TextboxMaxLengthV(29)
                 .TextboxStringBuilderV(name)
                 .IsInitialFocusV(true);
@@ -32,27 +33,21 @@ public class ModuleSingleplayerEditWorldMenu(
                 .Mutate(s.ButtonBar);
             {
                 Node(buttonsList)
+                    .Mutate(s.Button)
+                    .SizeV((s.ItemWidthL, s.ItemHeight))
+                    .TextV("Save")
                     .OnPressF(() =>
                     {
-                        var worldName = name.ToString();
-                        if (string.IsNullOrEmpty(worldName))
-                            worldName = world.Meta.Name;
-
-                        using var handle = world.Paths.OpenWriterLock();
-                        writeWorldMetaAction.Write(world.Meta with { Name = worldName }, world.Paths);
-
+                        renameWorldAction.Run(world, name.ToString());
                         PopMenu(root);
                         RefreshMenu(root);
-                    })
-                    .TextV("Save")
-                    .Mutate(s.Button)
-                    .SizeV((s.ItemWidthL, s.ItemHeight));
+                    });
 
                 Node(buttonsList)
-                    .OnPressF(() => PopMenu(root))
-                    .TextV("Cancel")
                     .Mutate(s.Button)
-                    .SizeV((s.ItemWidthL, s.ItemHeight));
+                    .SizeV((s.ItemWidthL, s.ItemHeight))
+                    .TextV("Cancel")
+                    .OnPressF(() => PopMenu(root));
             }
         }
     }

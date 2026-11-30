@@ -2,12 +2,12 @@ namespace Craftdig;
 
 public class EntSyncItemSlotArrayComponent<N>(EntComponent component, ushort ordinal, EntSyncAudience audience, int maximumCount) :
     EntSyncComponent(component, ordinal, audience, maximumCount)
+    where N : IComponent
 {
     private const int SlotSize = sizeof(int) * 3;
 
     public override int ElementSize => SlotSize;
     public override bool Has(Ent ent) => ent.Has<ItemSlot[]?, N>();
-
     public override int Measure(Ent ent) => MeasureArray(ent.Get<ItemSlot[]?, N>()?.Length, SlotSize);
 
     public override void Write(Ent ent, Span<byte> destination, IEntSyncWriteResolver resolver)
@@ -79,4 +79,7 @@ public class EntSyncItemSlotArrayComponent<N>(EntComponent component, ushort ord
     }
 
     public override void Unset(EntMutIdx ent) => ent.Unset<ItemSlot[]?, N>();
+
+    public override void RegisterTracking(EntIdxContext context, Action<EntMutIdx, int> mark) =>
+        context.OnWrite<ItemSlot[]?, N>(ent => mark(ent, Ordinal));
 }

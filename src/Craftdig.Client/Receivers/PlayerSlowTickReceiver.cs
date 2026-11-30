@@ -6,17 +6,15 @@ public class PlayerSlowTickReceiver
     private int count;
     private int register;
 
-    public int Count => count;
+    public int Count => Volatile.Read(ref count);
 
-    public void Receive()
-    {
-        count++;
-    }
+    public void Receive() => Interlocked.Increment(ref count);
 
     public bool ShouldSlowTick()
     {
-        bool val = count > register;
-        register = count;
+        int current = Volatile.Read(ref count);
+        bool val = current > register;
+        register = current;
         return val;
     }
 }

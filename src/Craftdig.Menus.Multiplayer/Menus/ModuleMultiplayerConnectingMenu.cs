@@ -15,13 +15,9 @@ public class ModuleMultiplayerConnectingMenu(
             Node(form)
                 .Mutate(s.Label)
                 .AlignmentV(Alignment.Horizontal)
-                .TextF(() =>
-                {
-                    if (multiplayerConnectAction.Exception != null)
-                        return multiplayerConnectAction.Exception.Message;
-
-                    return "Connecting...";
-                })
+                .TextF(() => multiplayerConnectAction.Exception != null
+                    ? multiplayerConnectAction.Exception.Message
+                    : "Connecting...")
                 .OnFrameF(() =>
                 {
                     if (multiplayerConnectAction.Connecting)
@@ -30,19 +26,17 @@ public class ModuleMultiplayerConnectingMenu(
                     if (multiplayerConnectAction.TryTakeConnection(
                             out var socket,
                             out var identitySession))
-                    {
                         multiplayerJoinAction.Run(socket, identitySession);
-                    }
                 });
 
             Node(form)
+                .Mutate(s.Button)
+                .TextV("Cancel")
                 .OnPressF(() =>
                 {
                     multiplayerConnectAction.Cancel();
                     PopMenu(root);
-                })
-                .TextV("Cancel")
-                .Mutate(s.Button);
+                });
         }
     }
 }

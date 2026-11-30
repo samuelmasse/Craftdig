@@ -2,35 +2,67 @@ namespace Craftdig;
 
 public class Cli(string[] args)
 {
+    private static readonly string[] HelpFlags = ["-?", "-h", "--help"];
+
     public int? Run()
     {
-        var props = typeof(ServerConfig)
-            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .Select(x => x.Name)
-            .ToArray();
+        var props = OptionNames();
 
-        string[] help = ["-?", "-h", "--help"];
-
-        if (help.Any(x => args.Contains(x)))
+        if (HasHelpFlag())
         {
-            Console.WriteLine();
-            Console.WriteLine($"Usage:");
-            Console.WriteLine(" CraftdigServer [options]");
-            Console.WriteLine();
-            Console.WriteLine("Run a Craftdig server");
-            Console.WriteLine();
-            Console.WriteLine("Options:");
-
-            foreach (var prop in props)
-                Console.WriteLine($" --{prop}");
-
+            WriteUsage(props);
             return 0;
         }
 
-        bool declaring = false;
+        return ValidateArguments(props);
+    }
+
+    private static HashSet<string> OptionNames()
+    {
+        var properties = typeof(ServerConfig).GetProperties(BindingFlags.Instance | BindingFlags.Public);
+        var names = new HashSet<string>(properties.Length, StringComparer.Ordinal);
+
+        foreach (var property in properties)
+            names.Add(property.Name);
+
+        return names;
+    }
+
+    private bool HasHelpFlag()
+    {
         foreach (var arg in args)
         {
-            if (arg.StartsWith("--"))
+            foreach (var flag in HelpFlags)
+            {
+                if (arg == flag)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void WriteUsage(HashSet<string> props)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Usage:");
+        Console.WriteLine(" CraftdigServer [options]");
+        Console.WriteLine();
+        Console.WriteLine("Run a Craftdig server");
+        Console.WriteLine();
+        Console.WriteLine("Options:");
+
+        foreach (var prop in props)
+            Console.WriteLine($" --{prop}");
+    }
+
+    private int? ValidateArguments(HashSet<string> props)
+    {
+        bool declaring = false;
+
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith("--", StringComparison.Ordinal))
             {
                 if (!props.Contains(arg[2..]))
                 {

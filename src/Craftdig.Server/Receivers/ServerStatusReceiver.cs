@@ -3,62 +3,82 @@ namespace Craftdig;
 [Server]
 public class ServerStatusReceiver(ServerConfig config, ServerSockets sockets)
 {
-    private byte[]? iconCache;
-    private bool iconLoaded;
-    private long descriptionHash;
-    private long iconHash;
+    private readonly Lock gate = new();
+    private StatusCache cache;
 
     public void Receive(NetSocket ns, ServerStatusCommand cmd)
     {
         ns.Send(new PongCommand { Ping = new PingCommand { Timestamp = cmd.Timestamp } });
 
-        int currentPlayers = 0;
-        sockets.ForEach(s =>
-        {
-            if (s.Connected && s.IsAuthenticated)
-                currentPlayers++;
-        });
-
         ns.Send(new ServerPopulationCommand()
         {
             MaxPlayers = config.MaxPlayers,
-            CurrentPlayers = currentPlayers
+            CurrentPlayers = sockets.CountAuthenticated()
         });
 
-        if (config.Description != null && cmd.DescriptionHash != GetDescriptionHash())
-            ns.Send<ServerDescriptionCommand, byte>(Encoding.UTF8.GetBytes(config.Description));
+        var (description, descriptionHash) = GetDescription();
 
-        var icon = GetIcon();
+        if (description != null && cmd.DescriptionHash != descriptionHash)
+            ns.Send<ServerDescriptionCommand, byte>(description);
+
+        var (icon, iconHash) = GetIcon();
+
         if (icon != null && cmd.IconHash != iconHash)
             ns.Send<ServerIconCommand, byte>(icon);
 
         ns.Send<ServerStatusDoneCommand>();
     }
 
-    private long GetDescriptionHash()
+    private (byte[]? Bytes, long Hash) GetDescription()
     {
-        if (descriptionHash == 0 && config.Description != null)
-            descriptionHash = ContentHash(Encoding.UTF8.GetBytes(config.Description));
+        lock (gate)
+        {
+            if (!cache.DescriptionLoaded)
+            {
+                if (config.Description != null)
+                {
+                    cache.Description = Encoding.UTF8.GetBytes(config.Description);
+                    cache.DescriptionHash = ContentHash(cache.Description);
+                }
 
-        return descriptionHash;
+                cache.DescriptionLoaded = true;
+            }
+
+            return (cache.Description, cache.DescriptionHash);
+        }
     }
 
-    private byte[]? GetIcon()
+    private (byte[]? Bytes, long Hash) GetIcon()
     {
-        if (iconLoaded)
-            return iconCache;
-
-        var path = Path.Join(config.RootPath, "Icon.png");
-        if (File.Exists(path))
+        lock (gate)
         {
-            iconCache = File.ReadAllBytes(path);
-            iconHash = ContentHash(iconCache);
-        }
+            if (!cache.IconLoaded)
+            {
+                var path = Path.Join(config.RootPath, "Icon.png");
 
-        iconLoaded = true;
-        return iconCache;
+                if (File.Exists(path))
+                {
+                    cache.Icon = File.ReadAllBytes(path);
+                    cache.IconHash = ContentHash(cache.Icon);
+                }
+
+                cache.IconLoaded = true;
+            }
+
+            return (cache.Icon, cache.IconHash);
+        }
     }
 
     private static long ContentHash(byte[] data) =>
         BinaryPrimitives.ReadInt64LittleEndian(SHA256.HashData(data));
+
+    private struct StatusCache
+    {
+        public byte[]? Description;
+        public long DescriptionHash;
+        public bool DescriptionLoaded;
+        public byte[]? Icon;
+        public long IconHash;
+        public bool IconLoaded;
+    }
 }

@@ -10,12 +10,17 @@ public class PlayerSections(
     public void Frame()
     {
         int count = sectionUpdateQueue.Count;
+
         while (count > 0 && sectionUpdateQueue.TryDequeue(out var item))
         {
+            count--;
             var (sloc, blocks) = item;
 
             if (!blocksRaw.TryGetChunkBlocks(sloc.Xy, out var chunkBlocks))
+            {
+                sectionUpdateReceiver.Return(blocks);
                 continue;
+            }
 
             var slice = chunkBlocks.Slice(sloc.Z);
 
@@ -37,8 +42,6 @@ public class PlayerSections(
             }
 
             sectionUpdateReceiver.Return(blocks);
-
-            count--;
         }
     }
 }

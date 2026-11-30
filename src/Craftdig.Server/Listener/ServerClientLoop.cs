@@ -9,18 +9,18 @@ public class ServerClientLoop(
     ServerClientLimits clientLimits,
     ServerIdentitySessionEvents identitySessionEvents)
 {
+    private readonly Lock gate = new();
     private long nextSocketId;
 
     public void Start(NetSocket ns)
     {
-        lock (this)
+        lock (gate)
         {
+            var state = ns.ServerState;
             ns.MaxMessageSize = ProtocolLimits.MaxClientMessageSize;
-            ns.ConnectedTime = DateTime.UtcNow;
-            ns.ConnectionGeneration = ++nextSocketId;
-            ns.PingProbe = new();
-            ns.PlayerCommands = new();
-            ns.Tag = $"s{ns.ConnectionGeneration}";
+            state.ConnectedTimestamp = Stopwatch.GetTimestamp();
+            state.ConnectionGeneration = ++nextSocketId;
+            ns.Tag = $"s{state.ConnectionGeneration}";
 
             var receive = clientThreadPool.Start(execution => Loop(execution, ns));
             var send = clientThreadPool.Start(execution => Push(execution, ns));

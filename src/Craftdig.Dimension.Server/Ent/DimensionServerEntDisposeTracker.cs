@@ -9,9 +9,10 @@ public class DimensionServerEntDisposeTracker(
     public void Capture(EntMutIdx ent)
     {
         NetSocket? owner = null;
+
         foreach (var socket in sockets.Span)
         {
-            if ((Ent)socket.SocketPlayer == ent)
+            if ((Ent)socket.DimensionState.Player == ent)
             {
                 owner = socket;
                 break;

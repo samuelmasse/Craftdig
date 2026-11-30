@@ -1,8 +1,10 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleMultiplayerServerList(AppPaths paths)
+public class ModuleMultiplayerServerList(Log log, AppPaths paths)
 {
+    private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
+
     private readonly string file = Path.Join(paths.GamePath, "Servers.json");
     private readonly List<ServerEntry> servers = [];
     private bool loaded;
@@ -34,8 +36,10 @@ public class ModuleMultiplayerServerList(AppPaths paths)
     {
         Load();
         var index = servers.IndexOf(old);
+
         if (index >= 0)
             servers[index] = updated;
+
         Save();
     }
 
@@ -52,16 +56,21 @@ public class ModuleMultiplayerServerList(AppPaths paths)
         try
         {
             var json = File.ReadAllText(file);
-            var list = JsonSerializer.Deserialize<List<ServerEntry>>(json) ?? [];
-            servers.AddRange(list);
+            var list = JsonSerializer.Deserialize<List<ServerEntry>>(json);
+
+            if (list != null)
+                servers.AddRange(list);
         }
-        catch { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            log.Warn("Could not read multiplayer server list from {0}: {1}", file, e.Message);
+        }
     }
 
     private void Save()
     {
         var dir = Path.GetDirectoryName(file)!;
         Directory.CreateDirectory(dir);
-        File.WriteAllText(file, JsonSerializer.Serialize(servers, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(file, JsonSerializer.Serialize(servers, SerializerOptions));
     }
 }

@@ -3,8 +3,8 @@ namespace Craftdig;
 [Dimension]
 public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, DimensionLights lights)
 {
-    private readonly int sampleSize = SectionSize + 2;
-    private readonly int sampleArea = (SectionSize + 2) * (SectionSize + 2);
+    private const int SampleSize = SectionSize + 2;
+    private const int SampleArea = SampleSize * SampleSize;
 
     public void Render(List<BlockVertex> vertices, Vec3i sloc, SectionThreadSamples samples)
     {
@@ -15,9 +15,13 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
         CacheSamples(origin, blockSamples, lightSamples);
 
         for (int z = 0; z < SectionSize; z++)
+        {
             for (int y = 0; y < SectionSize; y++)
+            {
                 for (int x = 0; x < SectionSize; x++)
-                    RenderBlock(vertices, x, y, z, blockSamples, lightSamples);
+                    RenderBlock(vertices, new(x, y, z), blockSamples, lightSamples);
+            }
+        }
     }
 
     private void CacheSamples(Vec3i origin, Ent[] blockSamples, LightLevels[] lightSamples)
@@ -39,102 +43,110 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
 
     private void RenderBlock(
         List<BlockVertex> vertices,
-        int x,
-        int y,
-        int z,
+        Vec3i pos,
         Ent[] blockSamples,
         LightLevels[] lightSamples)
     {
-        int index = SampleIndex(x, y, z);
+        int index = SampleIndex(pos.X, pos.Y, pos.Z);
         var block = blockSamples[index];
 
         if (!block.IsSolid)
         {
             if (block.Attachment is { } attachment)
-                RenderTorch(vertices, new(x, z, y), attachment.Normal, block.Faces.Front, lightSamples[index]);
+                RenderTorch(vertices, new(pos.X, pos.Z, pos.Y), attachment.Normal, block.Faces.Front, lightSamples[index]);
 
             return;
         }
 
-        var rloc = new Vec3i(x, z, y);
         var faces = block.Faces;
 
-        if (!Occludes(new(x, y + 1, z)))
-            AddQuad(cube.Front.Quad, 0.8f, faces.Front, (0, 1, 0), (0, 0, 1), (1, 0, 0));
-        if (!Occludes(new(x, y - 1, z)))
-            AddQuad(cube.Back.Quad, 0.8f, faces.Back, (0, -1, 0), (0, 0, 1), (-1, 0, 0));
-        if (!Occludes(new(x - 1, y, z)))
-            AddQuad(cube.Left.Quad, 0.6f, faces.Left, (-1, 0, 0), (0, 0, 1), (0, 1, 0));
-        if (!Occludes(new(x + 1, y, z)))
-            AddQuad(cube.Right.Quad, 0.6f, faces.Right, (1, 0, 0), (0, 0, 1), (0, -1, 0));
-        if (!Occludes(new(x, y, z + 1)))
-            AddQuad(cube.Top.Quad, 1f, faces.Top, (0, 0, 1), (0, -1, 0), (1, 0, 0));
-        if (!Occludes(new(x, y, z - 1)))
-            AddQuad(cube.Bottom.Quad, 0.5f, faces.Bottom, (0, 0, -1), (0, 1, 0), (1, 0, 0));
+        if (!Occludes(blockSamples, new(pos.X, pos.Y + 1, pos.Z)))
+            AddQuad(vertices, blockSamples, lightSamples, pos, new(cube.Front.Quad, 0.8f, faces.Front, (0, 1, 0), (0, 0, 1), (1, 0, 0)));
+        if (!Occludes(blockSamples, new(pos.X, pos.Y - 1, pos.Z)))
+            AddQuad(vertices, blockSamples, lightSamples, pos, new(cube.Back.Quad, 0.8f, faces.Back, (0, -1, 0), (0, 0, 1), (-1, 0, 0)));
+        if (!Occludes(blockSamples, new(pos.X - 1, pos.Y, pos.Z)))
+            AddQuad(vertices, blockSamples, lightSamples, pos, new(cube.Left.Quad, 0.6f, faces.Left, (-1, 0, 0), (0, 0, 1), (0, 1, 0)));
+        if (!Occludes(blockSamples, new(pos.X + 1, pos.Y, pos.Z)))
+            AddQuad(vertices, blockSamples, lightSamples, pos, new(cube.Right.Quad, 0.6f, faces.Right, (1, 0, 0), (0, 0, 1), (0, -1, 0)));
+        if (!Occludes(blockSamples, new(pos.X, pos.Y, pos.Z + 1)))
+            AddQuad(vertices, blockSamples, lightSamples, pos, new(cube.Top.Quad, 1f, faces.Top, (0, 0, 1), (0, -1, 0), (1, 0, 0)));
+        if (!Occludes(blockSamples, new(pos.X, pos.Y, pos.Z - 1)))
+            AddQuad(vertices, blockSamples, lightSamples, pos, new(cube.Bottom.Quad, 0.5f, faces.Bottom, (0, 0, -1), (0, 1, 0), (1, 0, 0)));
+    }
 
-        void AddQuad(Quad3 quad, float shadow, int texture, Vec3i normal, Vec3i up, Vec3i right)
+    private static void AddQuad(
+        List<BlockVertex> vertices,
+        Ent[] blockSamples,
+        LightLevels[] lightSamples,
+        Vec3i pos,
+        in FaceSpec face)
+    {
+        var rloc = new Vec3i(pos.X, pos.Z, pos.Y);
+        var outside = pos + face.Normal;
+        var centerLight = lightSamples[SampleIndex(outside.X, outside.Y, outside.Z)];
+        var (topLeft, topLeftAo) = CreateVertex(
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.TopLeft, 1, -1, (0, 1, face.Texture));
+        var (topRight, topRightAo) = CreateVertex(
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.TopRight, 1, 1, (1, 1, face.Texture));
+        var (bottomLeft, bottomLeftAo) = CreateVertex(
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.BottomLeft, -1, -1, (0, 0, face.Texture));
+        var (bottomRight, bottomRightAo) = CreateVertex(
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.BottomRight, -1, 1, (1, 0, face.Texture));
+
+        if (topLeftAo + bottomRightAo > topRightAo + bottomLeftAo)
         {
-            var outside = new Vec3i(x, y, z) + normal;
-            var centerLight = lightSamples[SampleIndex(outside.X, outside.Y, outside.Z)];
-            var (topLeft, topLeftAo) = CreateVertex(quad.TopLeft, 1, -1, (0, 1, texture));
-            var (topRight, topRightAo) = CreateVertex(quad.TopRight, 1, 1, (1, 1, texture));
-            var (bottomLeft, bottomLeftAo) = CreateVertex(quad.BottomLeft, -1, -1, (0, 0, texture));
-            var (bottomRight, bottomRightAo) = CreateVertex(quad.BottomRight, -1, 1, (1, 0, texture));
-
-            if (topLeftAo + bottomRightAo > topRightAo + bottomLeftAo)
-            {
-                vertices.Add(bottomLeft);
-                vertices.Add(topLeft);
-                vertices.Add(bottomRight);
-                vertices.Add(topRight);
-            }
-            else
-            {
-                vertices.Add(topLeft);
-                vertices.Add(topRight);
-                vertices.Add(bottomLeft);
-                vertices.Add(bottomRight);
-            }
-
-            (BlockVertex Vertex, int AmbientOcclusion) CreateVertex(
-                Vec3 position,
-                int upSign,
-                int rightSign,
-                Vec3 texCoord)
-            {
-                var upLoc = outside + up * upSign;
-                var rightLoc = outside + right * rightSign;
-                var cornerLoc = upLoc + right * rightSign;
-                bool upOccludes = Occludes(upLoc);
-                bool rightOccludes = Occludes(rightLoc);
-                bool cornerOccludes = Occludes(cornerLoc);
-
-                var upLight = upOccludes ? centerLight : Light(upLoc);
-                var rightLight = rightOccludes ? centerLight : Light(rightLoc);
-                var cornerLight = cornerOccludes || upOccludes && rightOccludes ? centerLight : Light(cornerLoc);
-                int ambientOcclusion = upOccludes && rightOccludes
-                    ? 0
-                    : 3 - (upOccludes ? 1 : 0) - (rightOccludes ? 1 : 0) - (cornerOccludes ? 1 : 0);
-                float ambientFactor = ambientOcclusion switch
-                {
-                    3 => 1f,
-                    2 => 0.8f,
-                    1 => 0.65f,
-                    _ => 0.5f
-                };
-
-                float sky = (centerLight.Sky + upLight.Sky + rightLight.Sky + cornerLight.Sky) /
-                    (LightLevel.Max * 4f);
-                float blockLight = (centerLight.Block + upLight.Block + rightLight.Block + cornerLight.Block) /
-                    (LightLevel.Max * 4f);
-                return (new(position + rloc, (shadow * ambientFactor, sky, blockLight), texCoord), ambientOcclusion);
-            }
-
-            LightLevels Light(Vec3i sample) => lightSamples[SampleIndex(sample.X, sample.Y, sample.Z)];
+            vertices.Add(bottomLeft);
+            vertices.Add(topLeft);
+            vertices.Add(bottomRight);
+            vertices.Add(topRight);
         }
+        else
+        {
+            vertices.Add(topLeft);
+            vertices.Add(topRight);
+            vertices.Add(bottomLeft);
+            vertices.Add(bottomRight);
+        }
+    }
 
-        bool Occludes(Vec3i sample) =>
-            blockSamples[SampleIndex(sample.X, sample.Y, sample.Z)].LightOpacity >= LightLevel.Max;
+    private static (BlockVertex Vertex, int AmbientOcclusion) CreateVertex(
+        Ent[] blockSamples,
+        LightLevels[] lightSamples,
+        Vec3i rloc,
+        Vec3i outside,
+        LightLevels centerLight,
+        in FaceSpec face,
+        Vec3 position,
+        int upSign,
+        int rightSign,
+        Vec3 texCoord)
+    {
+        var upLoc = outside + face.Up * upSign;
+        var rightLoc = outside + face.Right * rightSign;
+        var cornerLoc = upLoc + face.Right * rightSign;
+        bool upOccludes = Occludes(blockSamples, upLoc);
+        bool rightOccludes = Occludes(blockSamples, rightLoc);
+        bool cornerOccludes = Occludes(blockSamples, cornerLoc);
+
+        var upLight = upOccludes ? centerLight : lightSamples[SampleIndex(upLoc.X, upLoc.Y, upLoc.Z)];
+        var rightLight = rightOccludes ? centerLight : lightSamples[SampleIndex(rightLoc.X, rightLoc.Y, rightLoc.Z)];
+        var cornerLight = cornerOccludes || upOccludes && rightOccludes
+            ? centerLight
+            : lightSamples[SampleIndex(cornerLoc.X, cornerLoc.Y, cornerLoc.Z)];
+        int ambientOcclusion = upOccludes && rightOccludes
+            ? 0
+            : 3 - (upOccludes ? 1 : 0) - (rightOccludes ? 1 : 0) - (cornerOccludes ? 1 : 0);
+        float ambientFactor = ambientOcclusion switch
+        {
+            3 => 1f,
+            2 => 0.8f,
+            1 => 0.65f,
+            _ => 0.5f
+        };
+
+        float sky = (centerLight.Sky + upLight.Sky + rightLight.Sky + cornerLight.Sky) / (LightLevel.Max * 4f);
+        float blockLight = (centerLight.Block + upLight.Block + rightLight.Block + cornerLight.Block) / (LightLevel.Max * 4f);
+        return (new(position + rloc, (face.Shadow * ambientFactor, sky, blockLight), texCoord), ambientOcclusion);
     }
 
     private void RenderTorch(List<BlockVertex> vertices, Vec3 origin, Vec3i normal, int texture, LightLevels light)
@@ -169,6 +181,18 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int SampleIndex(int x, int y, int z) =>
-        x + 1 + (y + 1) * sampleSize + (z + 1) * sampleArea;
+    private static bool Occludes(Ent[] blockSamples, Vec3i sample) =>
+        blockSamples[SampleIndex(sample.X, sample.Y, sample.Z)].LightOpacity >= LightLevel.Max;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int SampleIndex(int x, int y, int z) =>
+        x + 1 + (y + 1) * SampleSize + (z + 1) * SampleArea;
+
+    private readonly record struct FaceSpec(
+        Quad3 Quad,
+        float Shadow,
+        int Texture,
+        Vec3i Normal,
+        Vec3i Up,
+        Vec3i Right);
 }

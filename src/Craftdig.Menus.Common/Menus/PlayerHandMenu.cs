@@ -1,12 +1,12 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerHandMenu(RootUi ui, AppStyle s, PlayerInventoryGestures gestures)
+public class PlayerHandMenu(RootUi ui, AppStyle s, AppSlot slot, PlayerInventoryGestures gestures)
 {
     public void Create(EntMut root)
     {
         Node(root)
-            .Mutate(s.Slot)
+            .Mutate(slot.Slot)
             .ColorV(default)
             .TextureV(null)
             .GetSlotValueF(() => gestures.Cursor)

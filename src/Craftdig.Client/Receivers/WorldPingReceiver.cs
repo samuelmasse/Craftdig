@@ -3,12 +3,16 @@ namespace Craftdig;
 [World]
 public class WorldPingReceiver(WorldIdentityCache identityCache)
 {
+    private readonly Lock gate = new();
     private readonly Dictionary<Guid, ushort> samples = [];
     private long received;
+    private double latency;
+
+    public double Latency => Volatile.Read(ref latency);
 
     public ushort? Milliseconds(Guid playerId)
     {
-        lock (samples)
+        lock (gate)
         {
             if (Stopwatch.GetElapsedTime(received) < RosterPing.MaxAge && samples.TryGetValue(playerId, out var value))
                 return value;
@@ -29,10 +33,15 @@ public class WorldPingReceiver(WorldIdentityCache identityCache)
             return;
         }
 
-        source.Send(new PongCommand { Ping = MemoryMarshal.Read<PingCommand>(body), RosterOpen = identityCache.IsPlayerListOpen });
+        var ping = MemoryMarshal.Read<PingCommand>(body);
+
+        if (double.IsFinite(ping.Latency) && ping.Latency >= 0)
+            Volatile.Write(ref latency, ping.Latency);
+
+        source.Send(new PongCommand { Ping = ping, RosterOpen = identityCache.IsPlayerListOpen });
         var records = MemoryMarshal.Cast<byte, RosterPing>(body[headerSize..]);
 
-        lock (samples)
+        lock (gate)
         {
             samples.Clear();
 

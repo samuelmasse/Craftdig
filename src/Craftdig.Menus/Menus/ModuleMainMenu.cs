@@ -2,17 +2,12 @@ namespace Craftdig;
 
 [Module]
 public class ModuleMainMenu(
-    Log log,
     RootScreen screen,
-    RootKeyboard keyboard,
-    RootText text,
     AppStyle s,
-    AppClientOptions clientOptions,
     AppSettingsMenu settingsMenu,
+    AppDevClientToggle devToggle,
     ModuleSingleplayerWorldSelectMenu worldSelectMenu,
-    ModuleMultiplayerServerBrowserMenu serverBrowserMenu,
-    ModuleMultiplayerLoginMenu loginMenu,
-    ModuleMultiplayerCredentials multiplayerCredentials)
+    ModuleMultiplayerFlow multiplayerFlow)
 {
     public void Create(EntMut root)
     {
@@ -43,20 +38,7 @@ public class ModuleMainMenu(
                 Node(list2)
                     .Mutate(s.Button)
                     .TextV("Multiplayer")
-                    .OnPressF(() =>
-                    {
-                        if (clientOptions.NoAuthUser == null)
-                        {
-                            if (!multiplayerCredentials.NeedLogin)
-                            {
-                                multiplayerCredentials.StartLogin();
-                                multiplayerCredentials.WaitLogin();
-                                PushMenu(root, serverBrowserMenu.Create, s.Darken);
-                            }
-                            else PushMenu(root, loginMenu.Create, s.Darken);
-                        }
-                        else PushMenu(root, serverBrowserMenu.Create, s.Darken);
-                    });
+                    .OnPressF(() => multiplayerFlow.Open(root));
 
                 Node(list2)
                     .Mutate(s.Button)
@@ -76,41 +58,14 @@ public class ModuleMainMenu(
             .AlignmentV(Alignment.Left | Alignment.Bottom)
             .OffsetV((s.ItemSpacingS, -s.ItemSpacingXS));
 
-        if (clientOptions.AllowNoAuth || clientOptions.AllowRawTcp)
+        if (devToggle.Enabled)
         {
             Node(root)
                 .Mutate(s.Label)
-                .TextF(() => text.Format(
-                    "F3: UseRawTcp = {0}, F4: NoAuthUser = {1}",
-                    clientOptions.UseRawTcp,
-                    clientOptions.NoAuthUser))
+                .TextF(devToggle.StatusText)
                 .AlignmentV(Alignment.Right | Alignment.Bottom)
                 .OffsetV((-s.ItemSpacingS, -s.ItemSpacingXS))
-                .OnUpdateF(() =>
-                {
-                    if (clientOptions.AllowRawTcp)
-                    {
-                        if (keyboard.IsKeyPressed(Keys.F3))
-                        {
-                            clientOptions.UseRawTcp = !clientOptions.UseRawTcp;
-                            log.Info("Development raw TCP mode changed to {0}", clientOptions.UseRawTcp);
-                        }
-                    }
-
-                    if (clientOptions.AllowNoAuth)
-                    {
-                        if (keyboard.IsKeyPressed(Keys.F4))
-                        {
-                            if (clientOptions.NoAuthUser == null)
-                                clientOptions.NoAuthUser = clientOptions.DefaultNoAuthUser;
-                            else clientOptions.NoAuthUser = null;
-
-                            log.Info(
-                                "Development no-auth mode changed to {0}",
-                                clientOptions.NoAuthUser != null);
-                        }
-                    }
-                });
+                .OnUpdateF(devToggle.Update);
         }
     }
 }

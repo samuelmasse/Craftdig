@@ -2,22 +2,13 @@ namespace Craftdig;
 
 [Player]
 public class PlayerSingleplayerState(
-    WorldTick tick,
-    WorldSingleplayerSimulation simulation,
-    WorldDimensions dimensions,
-    DimensionEnt dimension,
-    DimensionScope scope,
-    DimensionInventoryBackend inventory,
-    PlayerMetrics playerMetrics,
-    PlayerFrontend player,
     PlayerEnt ent,
     PlayerCamera camera,
+    PlayerFrontend player,
     PlayerCommonState commonState,
-    PlayerScreenshot screenshot) : State
+    PlayerSingleplayerSession session,
+    PlayerSingleplayerTravel travel) : State
 {
-    private bool traveling;
-    private bool travelRequested;
-
     public override void Load()
     {
         camera.SetLookAt(ent.LookAt.Swizzle());
@@ -26,12 +17,7 @@ public class PlayerSingleplayerState(
 
     public override void Unload()
     {
-        if (!traveling)
-        {
-            inventory.Close(ent);
-            screenshot.Run();
-        }
-
+        session.Unload(travel.Traveling);
         commonState.Unload();
     }
 
@@ -42,50 +28,28 @@ public class PlayerSingleplayerState(
         if (commonState.Paused)
             return;
 
-        for (int ticks = tick.Update(time); ticks > 0; ticks--)
-        {
-            if (commonState.Playing)
-                player.Tick();
-            else player.NoTick();
-
-            playerMetrics.TickMetric.Start();
-            simulation.Tick();
-            playerMetrics.TickMetric.End();
-        }
-
-        player.Update(time);
         if (commonState.Playing)
             player.Input();
 
         if (commonState.CycleDimensionPressed)
-            travelRequested = dimension.NextDevDimension != default;
-        if (travelRequested)
-            Travel();
+            travel.Request();
     }
 
-    private void Travel()
+    public override void Frame(double time)
     {
-        var next = dimension.NextDevDimension;
-        var target = dimensions.Get(next);
-        if (!target.Get<DimensionPlayerTravel>().ArrivalLoaded)
+        if (commonState.Paused)
             return;
 
-        travelRequested = false;
-        if (dimensions.TryMovePlayer(ent.Id, dimension, next, out var body))
-        {
-            traveling = true;
-            target.New<DimensionSingleplayerLoadingState>().Open(body);
-        }
+        session.StepTicks(time, commonState.Playing);
+        player.Update(time);
+        travel.Update();
     }
 
     public override void Render()
     {
-        simulation.Frame(scope);
+        session.RenderFrame();
         commonState.Render();
     }
 
-    public override void Draw()
-    {
-        commonState.Draw();
-    }
+    public override void Draw() => commonState.Draw();
 }

@@ -3,6 +3,7 @@ namespace Craftdig;
 [Module]
 public class ModuleMultiplayerAddServerMenu(
     AppStyle s,
+    AppTextbox textbox,
     ModuleMultiplayerServerList serverList)
 {
     public void Create(EntMut root, ServerEntry? editing)
@@ -25,7 +26,7 @@ public class ModuleMultiplayerAddServerMenu(
                 .TextV("Server Name");
 
             Node(form)
-                .Mutate(s.Textbox)
+                .Mutate(textbox.Apply)
                 .TextboxMaxLengthV(64)
                 .TextboxStringBuilderV(name)
                 .IsInitialFocusV(true);
@@ -35,7 +36,7 @@ public class ModuleMultiplayerAddServerMenu(
                 .TextV("Server Address");
 
             Node(form)
-                .Mutate(s.Textbox)
+                .Mutate(textbox.Apply)
                 .TextboxMaxLengthV(120)
                 .TextboxStringBuilderV(host);
 

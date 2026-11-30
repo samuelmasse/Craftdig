@@ -7,8 +7,13 @@ public class DimensionEntDisposals
 
     public void Add(EntMutIdx ent, NetSocket? owner)
     {
-        var id = ent.SyncCloc == null ? Guid.Empty : ent.Id;
-        entries.Enqueue(new(id, ent.SyncCloc, owner));
+        if (ent.Id == Guid.Empty)
+            return;
+
+        if (ent.SyncCloc == null && (owner == null || !ent.IsOwnerSyncPublished))
+            return;
+
+        entries.Enqueue(new(ent.Id, ent.SyncCloc, owner));
     }
 
     public bool TryTake(out DimensionEntDisposal entry) => entries.TryDequeue(out entry);

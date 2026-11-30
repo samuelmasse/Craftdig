@@ -23,8 +23,7 @@ public class DimensionLightUpdateStreamer(
 
             foreach (var socket in sockets.Span)
             {
-                var streamed = socket.SocketStreamedChunks;
-                if (streamed != null && streamed.Contains(cloc))
+                if (socket.DimensionState.StreamedChunks.Contains(cloc))
                     socket.Send(command, data);
             }
         }

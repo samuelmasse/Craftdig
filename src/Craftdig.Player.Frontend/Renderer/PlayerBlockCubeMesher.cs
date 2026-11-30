@@ -9,8 +9,26 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
         Vec3d origin,
         BlockFaces faces,
         float size,
-        int overlayTexture = 0,
-        float yaw = 0)
+        float yaw) =>
+        MeshCore(vertices, worldPosition, origin, faces, size, 0, yaw);
+
+    public void MeshOverlay(
+        List<BlockVertex> vertices,
+        Vec3d worldPosition,
+        Vec3d origin,
+        BlockFaces faces,
+        float size,
+        int overlayTexture) =>
+        MeshCore(vertices, worldPosition, origin, faces, size, overlayTexture, 0);
+
+    private void MeshCore(
+        List<BlockVertex> vertices,
+        Vec3d worldPosition,
+        Vec3d origin,
+        BlockFaces faces,
+        float size,
+        int overlayTexture,
+        float yaw)
     {
         var center = (Vec3)(worldPosition.Swizzle() - origin);
         var rotation = Quat.CreateFromAxisAngle(Vec3.UnitY, yaw);
@@ -26,6 +44,7 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
         {
             if (overlayTexture != 0)
                 texture = overlayTexture;
+
             var quad = face.Quad;
             var normal = rotation * face.Normal;
             var samplePosition = worldPosition + (Vec3d)normal.Swizzle() * (size / 2 + 0.01f);
@@ -34,6 +53,7 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
                 shadow,
                 levels.Sky / (float)LightLevel.Max,
                 levels.Block / (float)LightLevel.Max);
+
             vertices.Add(new(Vertex(quad.TopLeft), lighting, (0, 1, texture)));
             vertices.Add(new(Vertex(quad.TopRight), lighting, (1, 1, texture)));
             vertices.Add(new(Vertex(quad.BottomLeft), lighting, (0, 0, texture)));

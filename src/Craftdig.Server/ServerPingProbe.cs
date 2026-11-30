@@ -2,36 +2,38 @@ namespace Craftdig;
 
 public class ServerPingProbe
 {
+    private readonly Lock gate = new();
     private long pending;
     private long received;
+    private double latency;
     private ushort milliseconds;
     private bool rosterOpen;
 
-    internal ushort? Read(long now)
+    public ushort? Read(long now)
     {
-        lock (this)
+        lock (gate)
             return received != 0 && Stopwatch.GetElapsedTime(received, now) < RosterPing.MaxAge ? milliseconds : null;
     }
 
-    internal void Send(NetSocket socket, ReadOnlySpan<RosterPing> samples)
+    public void Send(NetSocket socket, ReadOnlySpan<RosterPing> samples)
     {
-        lock (this)
+        lock (gate)
         {
             long now = Stopwatch.GetTimestamp();
 
             if (pending != 0 && Stopwatch.GetElapsedTime(pending, now) < RosterPing.MaxAge)
                 return;
 
-            var ping = new PingCommand { Timestamp = now };
+            var ping = new PingCommand { Timestamp = now, Latency = latency };
             var header = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref ping, 1));
             var payload = rosterOpen ? MemoryMarshal.AsBytes(samples) : [];
             pending = socket.TrySend(PingCommand.CommandId, header, payload) ? now : 0;
         }
     }
 
-    internal void Receive(PongCommand pong)
+    public void Receive(PongCommand pong)
     {
-        lock (this)
+        lock (gate)
         {
             if (pending == 0 || pong.Ping.Timestamp != pending)
                 return;
@@ -44,7 +46,8 @@ public class ServerPingProbe
                 return;
 
             received = now;
-            milliseconds = (ushort)elapsed.TotalMilliseconds;
+            latency = elapsed.TotalMilliseconds;
+            milliseconds = (ushort)Math.Min(elapsed.TotalMilliseconds, ushort.MaxValue);
             rosterOpen = pong.RosterOpen;
         }
     }

@@ -2,10 +2,10 @@ namespace Craftdig;
 
 [World]
 public class WorldMultiplayerWaitingState(
-    WorldMultiplayerSession session,
     RootBackbuffer backbuffer,
     AppMenuVisibility visibility,
-    AppStyle style) : State
+    AppStyle style,
+    WorldMultiplayerSession session) : State
 {
     private EntMut root;
 

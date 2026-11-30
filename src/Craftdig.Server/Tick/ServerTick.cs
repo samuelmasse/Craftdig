@@ -12,7 +12,7 @@ public class ServerTick(
     public void Tick()
     {
         var connected = sockets.BeginTick();
-        kicker.Tick();
+        kicker.Tick(connected);
         players.Tick(connected);
         world.Tick();
 

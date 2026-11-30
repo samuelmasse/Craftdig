@@ -26,7 +26,7 @@ public sealed class ServerIdentitySessionEventsTest
             Assert.IsFalse(first.IsActivated);
             Assert.IsFalse(capacityEvents.TryPublishUnverified(secondSocket, out _));
 
-            firstSocket.PresenceConnection = first.Connection;
+            firstSocket.ServerState.PresenceConnection = first.Connection;
             capacityEvents.PublishDisconnected(firstSocket);
             Assert.IsTrue(capacityEvents.TryPublishUnverified(secondSocket, out _));
         }
@@ -48,7 +48,7 @@ public sealed class ServerIdentitySessionEventsTest
             Assert.IsTrue(sessionEvents.TryPublishIdentity(firstSocket, identity, false, out var first));
             Assert.IsFalse(sessionEvents.TryPublishIdentity(secondSocket, identity, false, out _));
 
-            firstSocket.PresenceConnection = first.Connection;
+            firstSocket.ServerState.PresenceConnection = first.Connection;
             sessionEvents.PublishDisconnected(firstSocket);
             Assert.IsTrue(sessionEvents.TryPublishIdentity(secondSocket, identity, false, out _));
         }
@@ -92,7 +92,7 @@ public sealed class ServerIdentitySessionEventsTest
     private static NetSocket CreateSocket(long generation)
     {
         var socket = new NetSocket(new LogRuntime(TextWriter.Null).Log, new TcpClient(), Stream.Null);
-        socket.ConnectionGeneration = generation;
+        socket.ServerState.ConnectionGeneration = generation;
         return socket;
     }
 

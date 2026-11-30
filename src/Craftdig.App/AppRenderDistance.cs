@@ -3,5 +3,11 @@ namespace Craftdig;
 [App]
 public class AppRenderDistance
 {
-    public int Far { get; set; } = 24;
+    private int far = 24;
+
+    public int Far
+    {
+        get => far;
+        set => far = value;
+    }
 }

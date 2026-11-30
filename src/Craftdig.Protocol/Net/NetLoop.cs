@@ -2,17 +2,19 @@ namespace Craftdig;
 
 public class NetLoop(Log log)
 {
-    private readonly Action<NetSocket, NetMessage>[] handlers = new Action<NetSocket, NetMessage>[0xFFFF];
+    private readonly Action<NetSocket, NetMessage>[] handlers = new Action<NetSocket, NetMessage>[ushort.MaxValue + 1];
 
-    public void Run(NetSocket ns)
+    public void Run(NetSocket ns) => RunUntil(ns, static () => false);
+
+    public void RunUntil(NetSocket ns, Func<bool> stop)
     {
-        while (true)
+        while (!stop())
         {
             if (!ns.TryGet(out var msg))
                 break;
 
             var handler = handlers[msg.Type] ??
-                throw new Exception($"Unrecognized message type: {msg.Type}");
+                throw new InvalidDataException($"Unrecognized message type: {msg.Type}");
 
             handler(ns, msg);
         }
@@ -25,7 +27,7 @@ public class NetLoop(Log log)
         where C : ICommand =>
         Register(C.CommandId, (ns, msg) =>
         {
-            log.Trace("Socket {0} <- {1} ({2}) {3} bytes", ns.Tag, typeof(C).Name, C.CommandId, msg.Data.Length);
+            TraceReceive<C>(ns, msg.Data.Length);
             handler(ns, msg.Data);
         });
 
@@ -55,12 +57,6 @@ public class NetLoop(Log log)
             handler(ns, value);
         });
 
-    private void DisconnectMalformed<C>(NetSocket ns, int bytes) where C : ICommand
-    {
-        log.Warn("Socket {0} sent a malformed {1} frame ({2} bytes); disconnecting", ns.Tag, typeof(C).Name, bytes);
-        ns.Disconnect();
-    }
-
     public void Register<C, D>(Action<NetSocket, C, ReadOnlySpan<D>> handler)
         where C : unmanaged, ICommand where D : unmanaged
     {
@@ -71,12 +67,14 @@ public class NetLoop(Log log)
             if (msg.Data.Length < header)
                 throw new InvalidDataException($"Message {C.CommandId} is shorter than its command header.");
 
-            log.Trace("Socket {0} <- {1} ({2}) {3} bytes", ns.Tag, typeof(C).Name, C.CommandId, msg.Data.Length);
+            TraceReceive<C>(ns, msg.Data.Length);
 
             var cmd = MemoryMarshal.AsRef<C>(msg.Data[..header]);
             var data = msg.Data[header..];
+
             if (data.Length % Unsafe.SizeOf<D>() != 0)
                 throw new InvalidDataException($"Message {C.CommandId} has an incomplete payload element.");
+
             var items = MemoryMarshal.Cast<byte, D>(data);
             handler(ns, cmd, items);
         });
@@ -84,29 +82,56 @@ public class NetLoop(Log log)
 
     public void Register<C>(Action<NetSocket> handler)
         where C : unmanaged, ICommand =>
-        Register<C, byte>((ns, cmd, data) => handler(ns));
+        RegisterFixed<C>((ns, _) => handler(ns));
 
     public void Register<C>(Action<NetSocket, C> handler)
         where C : unmanaged, ICommand =>
-        Register<C, byte>((ns, cmd, data) => handler(ns, cmd));
+        RegisterFixed(handler);
 
     public void Register<C, D>(Action<NetSocket, ReadOnlySpan<D>> handler)
         where C : unmanaged, ICommand where D : unmanaged =>
-        Register<C, D>((ns, cmd, items) => handler(ns, items));
+        Register<C, D>((ns, _, items) => handler(ns, items));
 
     public void Register<C>(Action handler)
         where C : unmanaged, ICommand =>
-        Register<C, byte>((ns, cmd, data) => handler());
+        RegisterFixed<C>((_, _) => handler());
 
     public void Register<C>(Action<C> handler)
         where C : unmanaged, ICommand =>
-        Register<C, byte>((ns, cmd, data) => handler(cmd));
+        RegisterFixed<C>((_, cmd) => handler(cmd));
 
     public void Register<C, D>(Action<C, ReadOnlySpan<D>> handler)
         where C : unmanaged, ICommand where D : unmanaged =>
-        Register<C, D>((ns, cmd, data) => handler(cmd, data));
+        Register<C, D>((_, cmd, data) => handler(cmd, data));
 
     public void Register<C, D>(Action<ReadOnlySpan<D>> handler)
         where C : unmanaged, ICommand where D : unmanaged =>
-        Register<C, D>((NetSocket ns, ReadOnlySpan<D> data) => handler(data));
+        Register<C, D>((_, _, data) => handler(data));
+
+    private void RegisterFixed<C>(Action<NetSocket, C> handler)
+        where C : unmanaged, ICommand
+    {
+        int header = Unsafe.SizeOf<C>();
+
+        Register(C.CommandId, (ns, msg) =>
+        {
+            if (msg.Data.Length != header)
+                throw new InvalidDataException($"Message {C.CommandId} has unexpected length {msg.Data.Length}.");
+
+            TraceReceive<C>(ns, msg.Data.Length);
+            handler(ns, MemoryMarshal.AsRef<C>(msg.Data));
+        });
+    }
+
+    private void TraceReceive<C>(NetSocket ns, int length) where C : ICommand
+    {
+        if (log.Level >= LogLevel.Trace)
+            log.Trace("Socket {0} <- {1} ({2}) {3} bytes", ns.Tag, typeof(C).Name, C.CommandId, length);
+    }
+
+    private void DisconnectMalformed<C>(NetSocket ns, int bytes) where C : ICommand
+    {
+        log.Warn("Socket {0} sent a malformed {1} frame ({2} bytes); disconnecting", ns.Tag, typeof(C).Name, bytes);
+        ns.Disconnect();
+    }
 }

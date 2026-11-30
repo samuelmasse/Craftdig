@@ -3,22 +3,18 @@ namespace Craftdig;
 [Server]
 public class ServerClientLimits(Log log, ServerSockets sockets)
 {
+    private readonly Lock sync = new();
     private readonly ManualResetEventSlim gate = new(true);
     private bool stop;
 
     public void Pulse()
     {
-        lock (this)
+        lock (sync)
         {
             if (stop)
                 return;
 
-            int unauthCount = 0;
-            sockets.ForEach(socket =>
-            {
-                if (!socket.IsAuthenticated)
-                    unauthCount++;
-            });
+            int unauthCount = sockets.CountUnauthenticated();
 
             if (unauthCount > 15)
             {
@@ -28,29 +24,24 @@ public class ServerClientLimits(Log log, ServerSockets sockets)
                     gate.Reset();
                 }
             }
-            else
+            else if (!gate.IsSet)
             {
-                if (!gate.IsSet)
-                {
-                    log.Warn("Client limit gate turned off : {0}", unauthCount);
-                    gate.Set();
-                }
+                log.Warn("Client limit gate turned off : {0}", unauthCount);
+                gate.Set();
             }
-
         }
     }
 
     public void Stop()
     {
-        lock (this)
+        lock (sync)
         {
             stop = true;
             gate.Set();
         }
     }
 
-    public void Wait()
-    {
-        gate.Wait();
-    }
+    public void Wait() => gate.Wait();
+
+    public void Dispose() => gate.Dispose();
 }

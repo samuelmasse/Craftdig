@@ -3,42 +3,31 @@ namespace Craftdig;
 [Dimension]
 public class DimensionSingleplayerLoadingState(
     RootState state,
-    RootBackbuffer backbuffer,
-    AppMenuVisibility visibility,
-    AppRenderDistance distance,
-    AppTerrainLoadingMenu menu,
+    ModuleTerrainLoadingHost loadingHost,
+    WorldTick tick,
     WorldSingleplayerUnloadAction unload,
     WorldSingleplayerSimulation simulation,
-    WorldTick tick,
     DimensionScope scope,
-    DimensionSingleplayerEnterWorldAction enter,
-    DimensionChunks chunks,
-    DimensionChunkPending pending,
-    DimensionFrontend frontend,
-    DimensionContext context) : State
+    DimensionSingleplayerLoadProgress progress) : State
 {
-    private EntMut root;
-    private EntMutIdx player;
-    private TerrainLoadWindow window;
+    private LoadState data;
 
     public void Open(EntMutIdx body)
     {
-        player = body;
-        int radius = Math.Min(10, distance.Far / 2);
-        window = new(body.Position.ToLoc().Xy.ToCloc(), radius * 2 + 1);
+        data.Player = body;
+        data.Window = progress.WindowFor(body);
         state.Current = this;
     }
 
     public override void Load()
     {
         unload.Detach();
-        root = Node(visibility.Root);
-        menu.Create(root, window, ChunkState);
+        data.Menus = loadingHost.Mount(data.Window, progress.ChunkState);
     }
 
-    public override void Unload() => NodesRemove(visibility.Root, root);
+    public override void Unload() => loadingHost.Unmount(data.Menus);
 
-    public override void Update(double time)
+    public override void Frame(double time)
     {
         for (int i = tick.Update(time); i > 0; i--)
             simulation.Tick();
@@ -46,18 +35,15 @@ public class DimensionSingleplayerLoadingState(
 
     public override void Render()
     {
-        backbuffer.Clear();
+        loadingHost.ClearBackbuffer();
         simulation.Frame(scope);
-        frontend.Frame();
-        context.Frame();
-
-        for (int i = 0; i < window.Count; i++)
-            if (!chunks.Contains(window[i]))
-                return;
-        enter.Run(player);
+        progress.Frame(data.Window, data.Player);
     }
 
-    private TerrainChunkLoadingState ChunkState(Vec2i cloc) => chunks.Contains(cloc)
-        ? TerrainChunkLoadingState.Ready
-        : pending.Contains(cloc) ? TerrainChunkLoadingState.Pending : TerrainChunkLoadingState.Missing;
+    private struct LoadState
+    {
+        public EntMut Menus;
+        public EntMutIdx Player;
+        public TerrainLoadWindow Window;
+    }
 }

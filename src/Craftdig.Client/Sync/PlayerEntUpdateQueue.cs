@@ -1,10 +1,5 @@
 namespace Craftdig;
 
-public readonly record struct PlayerEntUpdate(
-    EntUpdateCommand Command,
-    byte[] Buffer,
-    int Length);
-
 [Player]
 public class PlayerEntUpdateQueue
 {

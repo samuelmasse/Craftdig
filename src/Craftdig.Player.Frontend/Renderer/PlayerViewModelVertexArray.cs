@@ -3,8 +3,11 @@ namespace Craftdig;
 [Player]
 public class PlayerViewModelVertexArray
 {
-    public GlBufferHandle Vbo { get; }
-    public GlVertexArrayHandle Vao { get; }
+    private readonly GlBufferHandle vbo;
+    private readonly GlVertexArrayHandle vao;
+
+    public GlBufferHandle Vbo => vbo;
+    public GlVertexArrayHandle Vao => vao;
 
     public PlayerViewModelVertexArray(
         RootQuadIndexBuffer quadIndexBuffer,
@@ -12,10 +15,10 @@ public class PlayerViewModelVertexArray
         PlayerViewModelMesher mesher,
         PlayerGl gl)
     {
-        Vbo = gl.GenBuffer();
-        Vao = gl.GenVertexArray();
-        gl.BindVertexArray(Vao);
-        gl.BindBuffer(GlBufferTarget.ArrayBuffer, Vbo);
+        vbo = gl.GenBuffer();
+        vao = gl.GenVertexArray();
+        gl.BindVertexArray(vao);
+        gl.BindBuffer(GlBufferTarget.ArrayBuffer, vbo);
         gl.BindBuffer(GlBufferTarget.ElementArrayBuffer, quadIndexBuffer.Id);
         gl.BufferData(
             GlBufferTarget.ArrayBuffer,

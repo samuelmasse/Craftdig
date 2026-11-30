@@ -2,7 +2,8 @@ namespace Craftdig;
 
 [Module]
 public class ModuleSingleplayerDeleteWorldMenu(
-    AppStyle s)
+    AppStyle s,
+    ModuleSingleplayerDeleteWorldAction deleteWorldAction)
 {
     public void Create(EntMut root, WorldEntry world)
     {
@@ -24,25 +25,23 @@ public class ModuleSingleplayerDeleteWorldMenu(
                 .MarginV((0, s.ItemHeight, 0, 0));
             {
                 Node(buttons)
+                    .Mutate(s.Button)
+                    .SizeRelativeV((0, 0))
+                    .SizeV((s.ItemWidthL, s.ItemHeight))
+                    .TextV("Delete")
                     .OnPressF(() =>
                     {
-                        using (world.Paths.OpenWriterLock()) { }
-                        Directory.Delete(world.Dir, true);
-
+                        deleteWorldAction.Run(world);
                         PopMenu(root);
                         RefreshMenu(root);
-                    })
-                    .TextV("Delete")
-                    .Mutate(s.Button)
-                    .SizeRelativeV((0, 0))
-                    .SizeV((s.ItemWidthL, s.ItemHeight));
+                    });
 
                 Node(buttons)
-                    .OnPressF(() => PopMenu(root))
-                    .TextV("Cancel")
                     .Mutate(s.Button)
                     .SizeRelativeV((0, 0))
-                    .SizeV((s.ItemWidthL, s.ItemHeight));
+                    .SizeV((s.ItemWidthL, s.ItemHeight))
+                    .TextV("Cancel")
+                    .OnPressF(() => PopMenu(root));
             }
         }
     }

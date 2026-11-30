@@ -3,10 +3,9 @@ namespace Craftdig;
 [Module]
 public class ModuleMultiplayerLoginMenu(
     AppStyle s,
-    ModuleMultiplayerCredentials multiplayerCredentials,
-    ModuleScope module)
+    ModuleMultiplayerCredentials multiplayerCredentials)
 {
-    public void Create(EntMut root)
+    public void Create(EntMut root, Action<EntMut> onAuthenticated)
     {
         Node(root, out var form)
             .Mutate(s.Form)
@@ -22,29 +21,23 @@ public class ModuleMultiplayerLoginMenu(
                         return;
 
                     PopMenu(root);
-                    PushMenu(root, module.Get<ModuleMultiplayerServerBrowserMenu>().Create, s.Darken);
+                    onAuthenticated(root);
                 });
 
-            bool loginStarted = false;
-
             Node(form)
-                .OnPressF(() =>
-                {
-                    multiplayerCredentials.StartLogin();
-                    loginStarted = true;
-                })
-                .IsInputDisabledF(() => loginStarted)
+                .Mutate(s.Button)
                 .TextV("Login")
-                .Mutate(s.Button);
+                .IsInputDisabledF(() => multiplayerCredentials.IsLoggingIn)
+                .OnPressF(multiplayerCredentials.StartLogin);
 
             Node(form)
+                .Mutate(s.Button)
+                .TextV("Cancel")
                 .OnPressF(() =>
                 {
                     multiplayerCredentials.StopLogin();
                     PopMenu(root);
-                })
-                .TextV("Cancel")
-                .Mutate(s.Button);
+                });
         }
     }
 }

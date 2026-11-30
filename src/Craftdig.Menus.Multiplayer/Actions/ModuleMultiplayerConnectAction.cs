@@ -5,125 +5,199 @@ public class ModuleMultiplayerConnectAction
 {
     private readonly Log log;
     private readonly AppClientOptions clientOptions;
+    private readonly ModuleClientTls clientTls;
     private readonly ModuleMultiplayerAuthenticator authenticator;
-    private ServerAddress? address;
-    private volatile Thread? thread;
-    private PendingConnection pending;
-    private CancellationTokenSource? cancellation;
-    private Exception? exception;
-
-    public ServerAddress? Address => address;
-    public bool Connecting => thread != null;
-    public Exception? Exception => exception;
+    private readonly Lock gate = new();
+    private ConnectState state;
 
     public ModuleMultiplayerConnectAction(
         Log log,
         ModuleMenuUnload unload,
         AppClientOptions clientOptions,
+        ModuleClientTls clientTls,
         ModuleMultiplayerAuthenticator authenticator)
     {
         this.log = log;
         this.clientOptions = clientOptions;
+        this.clientTls = clientTls;
         this.authenticator = authenticator;
         unload.Add(Cancel);
+    }
+
+    public ServerAddress? Address
+    {
+        get { lock (gate) return state.Address; }
+    }
+
+    public bool Connecting
+    {
+        get { lock (gate) return state.Thread != null; }
+    }
+
+    public Exception? Exception
+    {
+        get { lock (gate) return state.Exception; }
     }
 
     public void Start(ServerAddress address)
     {
         log.Info("Starting multiplayer connection to {0}:{1}", address.Host, address.Port);
         Cancel();
-        this.address = address;
-        exception = null;
-        cancellation = new();
 
-        thread = new Thread(Connect)
+        var cancel = new CancellationTokenSource();
+        var worker = new Thread(() => Connect(address, cancel))
         {
             IsBackground = true,
             Name = "Craftdig multiplayer connect",
         };
 
-        thread.Start();
+        lock (gate)
+        {
+            state.Address = address;
+            state.Exception = null;
+            state.Cancellation = cancel;
+            state.Thread = worker;
+        }
+
+        worker.Start();
     }
 
     public void Cancel()
     {
-        cancellation?.Cancel();
-        pending.Socket?.Disconnect();
-        pending.Tcp?.Dispose();
-        thread?.Join();
-        ClearUnclaimedConnection();
-        cancellation?.Dispose();
-        cancellation = null;
-    }
+        CancellationTokenSource? cancel;
+        WorldSocket? socket;
+        TcpClient? tcp;
+        Thread? worker;
 
-    private void Connect()
-    {
-        try
+        lock (gate)
         {
-            EstablishConnection();
-            pending.Socket = new WorldSocket(log, pending.Tcp!, pending.Stream!);
-            authenticator.Authenticate(pending.Socket, pending.Identity!, cancellation!.Token);
-        }
-        catch (Exception e)
-        {
-            log.Warn("Multiplayer connection failed during setup or authentication with {0}", e.GetType().Name);
-            exception = e;
+            cancel = state.Cancellation;
+            socket = state.Pending.Socket;
+            tcp = state.Pending.Tcp;
+            worker = state.Thread;
         }
 
-        if (exception != null || cancellation!.IsCancellationRequested)
-        {
-            pending.Socket?.Disconnect();
-            authenticator.Stop();
-            ClearUnclaimedConnection();
-        }
+        cancel?.Cancel();
+        socket?.Disconnect();
+        tcp?.Dispose();
+        worker?.Join();
 
-        thread = null;
+        lock (gate)
+        {
+            ClearUnclaimedConnectionLocked();
+            state.Cancellation?.Dispose();
+            state.Cancellation = null;
+        }
     }
 
     public bool TryTakeConnection(
         [NotNullWhen(true)] out WorldSocket? connectedSocket,
         [NotNullWhen(true)] out WorldIdentitySession? connectedIdentity)
     {
-        if (thread != null || exception != null || pending.Socket == null || pending.Identity == null)
+        lock (gate)
         {
-            connectedSocket = null;
-            connectedIdentity = null;
-            return false;
-        }
+            if (state.Thread != null || state.Exception != null ||
+                state.Pending.Socket == null || state.Pending.Identity == null)
+            {
+                connectedSocket = null;
+                connectedIdentity = null;
+                return false;
+            }
 
-        connectedSocket = pending.Socket;
-        connectedIdentity = pending.Identity;
-        pending.Tcp = null;
-        pending.Stream = null;
-        pending.Socket = null;
-        pending.Identity = null;
-        cancellation?.Dispose();
-        cancellation = null;
-        return true;
+            connectedSocket = state.Pending.Socket;
+            connectedIdentity = state.Pending.Identity;
+            state.Pending = default;
+            state.Cancellation?.Dispose();
+            state.Cancellation = null;
+            return true;
+        }
     }
 
-    private void EstablishConnection()
+    private void Connect(ServerAddress target, CancellationTokenSource cancel)
     {
-        var target = address ?? throw new InvalidOperationException("No multiplayer server address was selected.");
-        pending.Tcp = new TcpClient { NoDelay = true };
-        pending.Tcp.ConnectAsync(target.Host, target.Port, cancellation!.Token).GetAwaiter().GetResult();
+        Exception? failure = null;
 
+        try
+        {
+            var (socket, identity) = EstablishConnection(target, cancel.Token);
+            authenticator.Authenticate(socket, identity, cancel.Token);
+        }
+        catch (Exception e)
+        {
+            log.Warn("Multiplayer connection failed during setup or authentication with {0}", e.GetType().Name);
+            failure = e;
+        }
+
+        bool failed = failure != null || cancel.IsCancellationRequested;
+
+        if (failed)
+        {
+            WorldSocket? socket;
+
+            lock (gate)
+                socket = state.Pending.Socket;
+
+            socket?.Disconnect();
+            authenticator.Stop();
+        }
+
+        lock (gate)
+        {
+            state.Exception = failure;
+
+            if (failed)
+                ClearUnclaimedConnectionLocked();
+
+            state.Thread = null;
+        }
+    }
+
+    private (WorldSocket Socket, WorldIdentitySession Identity) EstablishConnection(
+        ServerAddress target,
+        CancellationToken token)
+    {
+        var tcp = new TcpClient { NoDelay = true };
+
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            state.Pending.Tcp = tcp;
+        }
+
+        tcp.ConnectAsync(target.Host, target.Port, token).GetAwaiter().GetResult();
+        var (stream, identity) = OpenTransport(tcp, target);
+        var socket = new WorldSocket(log, tcp, stream);
+
+        lock (gate)
+        {
+            state.Pending.Stream = stream;
+            state.Pending.Identity = identity;
+            state.Pending.Socket = socket;
+        }
+
+        return (socket, identity);
+    }
+
+    private (Stream Stream, WorldIdentitySession Identity) OpenTransport(TcpClient tcp, ServerAddress target)
+    {
         if (clientOptions.UseRawTcp)
         {
             log.Warn("Using raw TCP development transport; server identity and player Identity are unverified");
-            pending.Stream = pending.Tcp.GetStream();
-            pending.Identity = WorldIdentitySession.CreateUnverified();
+
             if (clientOptions.NoAuthUser == null)
             {
                 log.Warn("Rejecting raw TCP connection because no development no-auth username is configured");
                 throw new InvalidOperationException("Raw TCP is unverified and requires a development no-auth username.");
             }
-            return;
+
+            return (tcp.GetStream(), WorldIdentitySession.CreateUnverified());
         }
 
-        pending.Stream = ClientTls.Connect(log, pending.Tcp, target.Host);
+        var stream = clientTls.Connect(tcp, target.Host);
+
         if (!ServerContext.TryCreate(target.Host, target.Port, out var serverContext))
         {
+            stream.Dispose();
             log.Warn("Rejecting multiplayer address because its server context is not canonical");
             throw new InvalidDataException("The selected multiplayer server address is not canonicalizable.");
         }
@@ -131,24 +205,29 @@ public class ModuleMultiplayerConnectAction
         if (clientOptions.NoAuthUser != null)
         {
             log.Warn("Using TLS development no-auth mode; player Identity is unverified");
-            pending.Identity = WorldIdentitySession.CreateUnverified(serverContext);
-            return;
+            return (stream, WorldIdentitySession.CreateUnverified(serverContext));
         }
 
-        pending.Identity = WorldIdentitySession.CreateAuthenticated(serverContext);
+        return (stream, WorldIdentitySession.CreateAuthenticated(serverContext));
     }
 
-    private void ClearUnclaimedConnection()
+    private void ClearUnclaimedConnectionLocked()
     {
-        pending.Socket?.Disconnect();
-        pending.Socket?.ReleaseState();
-        pending.Stream?.Dispose();
-        pending.Tcp?.Dispose();
-        pending.Identity?.Dispose();
-        pending.Socket = null;
-        pending.Stream = null;
-        pending.Tcp = null;
-        pending.Identity = null;
+        state.Pending.Socket?.Disconnect();
+        state.Pending.Socket?.ReleaseState();
+        state.Pending.Stream?.Dispose();
+        state.Pending.Tcp?.Dispose();
+        state.Pending.Identity?.Dispose();
+        state.Pending = default;
+    }
+
+    private struct ConnectState
+    {
+        public ServerAddress? Address;
+        public Thread? Thread;
+        public PendingConnection Pending;
+        public CancellationTokenSource? Cancellation;
+        public Exception? Exception;
     }
 
     private struct PendingConnection

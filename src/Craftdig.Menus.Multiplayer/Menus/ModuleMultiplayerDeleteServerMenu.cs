@@ -25,23 +25,23 @@ public class ModuleMultiplayerDeleteServerMenu(
                 .MarginV((0, s.ItemHeight, 0, 0));
             {
                 Node(buttons)
+                    .Mutate(s.Button)
+                    .SizeRelativeV((0, 0))
+                    .SizeV((s.ItemWidthL, s.ItemHeight))
+                    .TextV("Delete")
                     .OnPressF(() =>
                     {
                         serverList.Remove(server);
                         PopMenu(root);
                         RefreshMenu(root);
-                    })
-                    .TextV("Delete")
-                    .Mutate(s.Button)
-                    .SizeRelativeV((0, 0))
-                    .SizeV((s.ItemWidthL, s.ItemHeight));
+                    });
 
                 Node(buttons)
-                    .OnPressF(() => PopMenu(root))
-                    .TextV("Cancel")
                     .Mutate(s.Button)
                     .SizeRelativeV((0, 0))
-                    .SizeV((s.ItemWidthL, s.ItemHeight));
+                    .SizeV((s.ItemWidthL, s.ItemHeight))
+                    .TextV("Cancel")
+                    .OnPressF(() => PopMenu(root));
             }
         }
     }

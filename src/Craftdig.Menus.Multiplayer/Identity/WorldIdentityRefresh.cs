@@ -13,41 +13,38 @@ public class WorldIdentityRefresh(
     private static readonly TimeSpan ServerExchangeTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Lock gate = new();
-    private readonly ManualResetEventSlim nonceReady = new(false);
-    private readonly ManualResetEventSlim resultReady = new(false);
-    private CancellationTokenSource? cancellation;
-    private Thread? thread;
-    private Nonce256? pendingNonce;
-    private bool awaitingNonce;
-    private bool awaitingResult;
+    private RefreshState state;
 
     public void Start()
     {
         if (!identitySession.IdentityEnabled)
-        {
             return;
-        }
-        if (thread != null)
+
+        if (state.Thread != null)
             throw new InvalidOperationException("The Identity ticket refresh worker is already running.");
 
+        state.NonceReady = new(false);
+        state.ResultReady = new(false);
         loop.RegisterDecoded<ReadyAuthCommand, Nonce256>(ReadyAuthCommandCodec.TryRead, ReceiveNonce);
         loop.RegisterGuarded<ResultAuthCommand>(static data => data.IsEmpty, ReceiveResult);
-        cancellation = new();
-        thread = new Thread(() => Run(cancellation.Token))
+        state.Cancellation = new();
+        var token = state.Cancellation.Token;
+        state.Thread = new Thread(() => Run(token))
         {
             IsBackground = true,
             Name = "Craftdig Identity refresh",
         };
-        thread.Start();
+        state.Thread.Start();
     }
 
     public void Stop()
     {
-        cancellation?.Cancel();
-        thread?.Join();
-        cancellation?.Dispose();
-        cancellation = null;
-        thread = null;
+        state.Cancellation?.Cancel();
+        state.Thread?.Join();
+        state.Cancellation?.Dispose();
+        state.NonceReady?.Dispose();
+        state.ResultReady?.Dispose();
+        state = default;
     }
 
     private void Run(CancellationToken cancellationToken)
@@ -55,6 +52,7 @@ public class WorldIdentityRefresh(
         while (!cancellationToken.IsCancellationRequested && socket.Connected)
         {
             var currentTicket = identitySession.GetCurrentTicket();
+
             if (currentTicket == null)
             {
                 log.Warn("Disconnecting because the authenticated connection has no current Identity ticket to refresh");
@@ -78,7 +76,7 @@ public class WorldIdentityRefresh(
         }
     }
 
-    private bool WaitUntilRefreshTime(ValidatedIdentityTicket currentTicket, CancellationToken cancellationToken)
+    private static bool WaitUntilRefreshTime(ValidatedIdentityTicket currentTicket, CancellationToken cancellationToken)
     {
         var refreshAt = currentTicket.IssuedAt + RefreshAge + TimeSpan.FromSeconds(RandomNumberGenerator.GetInt32(61) - 30);
         var delay = refreshAt - DateTimeOffset.UtcNow;
@@ -91,6 +89,7 @@ public class WorldIdentityRefresh(
         out ValidatedIdentityTicket? refreshedTicket)
     {
         refreshedTicket = null;
+
         try
         {
             refreshedTicket = identityTickets.Request(identitySession, cancellationToken);
@@ -111,7 +110,8 @@ public class WorldIdentityRefresh(
 
             log.Warn(
                 "Identity ticket refresh failed with {0}; current ticket remains active until {1}",
-                e.GetType().Name, currentTicket.ExpiresAt);
+                e.GetType().Name,
+                currentTicket.ExpiresAt);
             return cancellationToken.WaitHandle.WaitOne(RefreshRetryDelay) ? RefreshStep.Stop : RefreshStep.Retry;
         }
     }
@@ -137,41 +137,12 @@ public class WorldIdentityRefresh(
         }
     }
 
-    private enum RefreshStep
-    {
-        Acquired,
-        Retry,
-        Stop,
-    }
-
     private void RefreshServerAuthentication(ValidatedIdentityTicket ticket, CancellationToken cancellationToken)
     {
-        lock (gate)
-        {
-            pendingNonce = null;
-            awaitingNonce = true;
-            awaitingResult = false;
-            nonceReady.Reset();
-            resultReady.Reset();
-        }
-
-        socket.SendRaw<BeginAuthCommand>([]);
-        if (!nonceReady.Wait(ServerExchangeTimeout, cancellationToken))
-        {
-            log.Warn("Timed out waiting for multiplayer ticket refresh challenge");
-            throw new TimeoutException("The multiplayer server did not return a refresh nonce.");
-        }
-
-        Nonce256 nonce;
-        lock (gate)
-        {
-            awaitingNonce = false;
-            nonce = pendingNonce ?? throw new InvalidDataException("The multiplayer server returned an invalid refresh nonce.");
-            awaitingResult = true;
-        }
-
+        var nonce = RequestRefreshNonce(cancellationToken);
         var signature = identitySession.SignAuthentication(ticket, nonce);
         byte[] completeAuth = new byte[ticket.RawTicketSize + P256Signature.Size];
+
         if (!CompleteAuthCommandCodec.TryWrite(
                 completeAuth,
                 ticket.RawTicket,
@@ -180,28 +151,62 @@ public class WorldIdentityRefresh(
             throw new InvalidDataException("Unable to encode the refreshed proof-of-possession response.");
 
         socket.SendRaw<CompleteAuthCommand>(completeAuth);
-        if (!resultReady.Wait(ServerExchangeTimeout, cancellationToken))
+
+        if (!state.ResultReady!.Wait(ServerExchangeTimeout, cancellationToken))
         {
             log.Warn("Timed out waiting for multiplayer server to confirm refreshed Identity ticket");
             throw new TimeoutException("The multiplayer server did not confirm Identity ticket refresh.");
         }
 
         lock (gate)
-            awaitingResult = false;
+            state.AwaitingResult = false;
+    }
+
+    private Nonce256 RequestRefreshNonce(CancellationToken cancellationToken)
+    {
+        var nonceReady = state.NonceReady!;
+        var resultReady = state.ResultReady!;
+
+        lock (gate)
+        {
+            state.PendingNonce = null;
+            state.AwaitingNonce = true;
+            state.AwaitingResult = false;
+            nonceReady.Reset();
+            resultReady.Reset();
+        }
+
+        socket.SendRaw<BeginAuthCommand>([]);
+
+        if (!nonceReady.Wait(ServerExchangeTimeout, cancellationToken))
+        {
+            log.Warn("Timed out waiting for multiplayer ticket refresh challenge");
+            throw new TimeoutException("The multiplayer server did not return a refresh nonce.");
+        }
+
+        lock (gate)
+        {
+            state.AwaitingNonce = false;
+            var nonce = state.PendingNonce ?? throw new InvalidDataException("The multiplayer server returned an invalid refresh nonce.");
+            state.AwaitingResult = true;
+            return nonce;
+        }
     }
 
     private void ReceiveNonce(NetSocket source, Nonce256 nonce)
     {
         bool unexpected;
         bool duplicate;
+
         lock (gate)
         {
-            unexpected = !awaitingNonce;
-            duplicate = pendingNonce != null;
+            unexpected = !state.AwaitingNonce;
+            duplicate = state.PendingNonce != null;
+
             if (!unexpected && !duplicate)
             {
-                pendingNonce = nonce;
-                nonceReady.Set();
+                state.PendingNonce = nonce;
+                state.NonceReady?.Set();
             }
         }
 
@@ -216,12 +221,14 @@ public class WorldIdentityRefresh(
     {
         bool unexpected;
         bool duplicate;
+
         lock (gate)
         {
-            unexpected = !awaitingResult;
-            duplicate = resultReady.IsSet;
+            unexpected = !state.AwaitingResult;
+            duplicate = state.ResultReady?.IsSet != false;
+
             if (!unexpected && !duplicate)
-                resultReady.Set();
+                state.ResultReady?.Set();
         }
 
         if (unexpected || duplicate)
@@ -229,5 +236,23 @@ public class WorldIdentityRefresh(
             log.Warn("Rejecting multiplayer ticket refresh result; unexpected: {0}, duplicate: {1}", unexpected, duplicate);
             source.Disconnect();
         }
+    }
+
+    private enum RefreshStep
+    {
+        Acquired,
+        Retry,
+        Stop,
+    }
+
+    private struct RefreshState
+    {
+        public ManualResetEventSlim? NonceReady;
+        public ManualResetEventSlim? ResultReady;
+        public CancellationTokenSource? Cancellation;
+        public Thread? Thread;
+        public Nonce256? PendingNonce;
+        public bool AwaitingNonce;
+        public bool AwaitingResult;
     }
 }

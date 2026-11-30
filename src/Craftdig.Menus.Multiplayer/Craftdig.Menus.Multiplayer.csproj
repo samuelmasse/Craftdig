@@ -10,6 +10,8 @@
         <Using Include="AlvorKit.UiSyntax">
             <Static>true</Static>
         </Using>
+        <Using Include="Google.Apis.Auth.OAuth2" />
+        <Using Include="System.Buffers.Text" />
     </ItemGroup>
 
     <ItemGroup>

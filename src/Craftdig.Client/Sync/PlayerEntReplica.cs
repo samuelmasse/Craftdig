@@ -11,4 +11,5 @@ public struct PlayerEntReplica(
     public readonly bool IsOwner = isOwner;
     public readonly bool IsBoundToPlayer = isBoundToPlayer;
     public Vec2i? Chunk;
+    public bool IsObservedPlayer;
 }

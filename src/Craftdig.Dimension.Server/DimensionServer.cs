@@ -4,15 +4,11 @@ namespace Craftdig;
 public class DimensionServer(
     Log log,
     DimensionContext context,
-    DimensionBackend backend,
-    DimensionPendingMovement pendingMovement,
-    DimensionEntStreamer entStreamer,
-    DimensionPositionStreamer positionStreamer,
-    DimensionChunkStreamerRequester chunkStreamerRequester,
-    DimensionSectionUpdateStreamer sectionUpdateStreamer,
-    DimensionLightUpdateStreamer lightUpdateStreamer,
     DimensionRigidBag rigidBag,
-    DimensionPlayerSocketsCleaner playerSocketsCleaner)
+    DimensionBackend backend,
+    DimensionPlayerSocketsCleaner playerSocketsCleaner,
+    DimensionPendingMovement pendingMovement,
+    DimensionServerStreamers streamers)
 {
     public void Tick()
     {
@@ -26,15 +22,9 @@ public class DimensionServer(
 
         backend.Frame();
 
-        log.Trace("{0} rigids", rigidBag.Ents.Length);
+        if (log.Level >= LogLevel.Trace)
+            log.Trace("{0} rigids", rigidBag.Ents.Length);
     }
 
-    public void Stream()
-    {
-        entStreamer.Stream();
-        chunkStreamerRequester.Tick();
-        sectionUpdateStreamer.Tick();
-        lightUpdateStreamer.Tick();
-        positionStreamer.Tick();
-    }
+    public void Stream() => streamers.Stream();
 }

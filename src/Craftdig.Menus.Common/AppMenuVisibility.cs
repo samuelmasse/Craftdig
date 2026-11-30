@@ -3,10 +3,11 @@ namespace Craftdig;
 [App]
 public class AppMenuVisibility(RootUi ui, RootKeyboard keyboard, RootMouse mouse, RootScreen screen)
 {
-    public EntMut Root { get; } = Node(ui.Default.Root)
+    private readonly EntMut root = Node(ui.Default.Root)
         .IsOrderedV(true);
 
-    public bool Hidden => Root.IsDisabledFV.Resolve();
+    public EntMut Root => root;
+    public bool Hidden => root.IsDisabledFV.Resolve();
 
     public void Update()
     {
@@ -14,6 +15,7 @@ public class AppMenuVisibility(RootUi ui, RootKeyboard keyboard, RootMouse mouse
             return;
 
         bool hidden = Hidden;
+
         if (!keyboard.IsKeyPressed(Keys.F1) && !(hidden && mouse.IsMainPressed()))
             return;
 
@@ -22,6 +24,7 @@ public class AppMenuVisibility(RootUi ui, RootKeyboard keyboard, RootMouse mouse
             ui.Mouse.Release();
             ui.Focus.Focus(default, false);
         }
-        Root.Mutate().IsDisabledV(!hidden);
+
+        root.Mutate().IsDisabledV(!hidden);
     }
 }

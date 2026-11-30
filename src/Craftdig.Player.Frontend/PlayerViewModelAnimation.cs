@@ -17,114 +17,111 @@ public class PlayerViewModelAnimation(WorldTick tick, PlayerEnt ent)
         ArmSwingPivot.X - PlayerViewModelMesher.ArmShoulderRest.X,
         ArmSwingPivot.Z - PlayerViewModelMesher.ArmShoulderRest.Z);
 
-    private Ent displayedItem;
-    private Ent pendingItem;
-    private double elapsed;
-    private double bobPhase;
-    private double bobStrength;
-    private double equip;
-    private double primaryTime = PrimaryDuration;
-    private double secondaryTime = SecondaryDuration;
-    private double crouch;
-    private Vec2 look;
-    private bool initialized;
-    private bool equipLowering;
+    private AnimState state = new()
+    {
+        PrimaryTime = PrimaryDuration,
+        SecondaryTime = SecondaryDuration
+    };
 
-    public Ent DisplayedItem => displayedItem;
-    public PlayerViewModelPose Pose { get; private set; }
-    public float BobPhase => (float)bobPhase;
-    public float BobStrength => (float)bobStrength;
+    public Ent DisplayedItem => state.DisplayedItem;
+    public PlayerViewModelPose Pose => state.Pose;
+    public float BobPhase => (float)state.BobPhase;
+    public float BobStrength => (float)state.BobStrength;
 
-    public void Primary() => primaryTime = 0;
-    public void Secondary() => secondaryTime = 0;
+    public void Primary() => state.PrimaryTime = 0;
+    public void Secondary() => state.SecondaryTime = 0;
 
     public void Look(Vec2 delta)
     {
-        look += delta * 0.0015f;
-        look.X = Math.Clamp(look.X, -0.12f, 0.12f);
-        look.Y = Math.Clamp(look.Y, -0.10f, 0.10f);
+        state.Look += delta * 0.0015f;
+        state.Look.X = Math.Clamp(state.Look.X, -0.12f, 0.12f);
+        state.Look.Y = Math.Clamp(state.Look.Y, -0.10f, 0.10f);
     }
 
     public void Update(double delta)
     {
-        elapsed += delta;
-        primaryTime = Math.Min(primaryTime + delta, PrimaryDuration);
-        secondaryTime = Math.Min(secondaryTime + delta, SecondaryDuration);
+        state.Elapsed += delta;
+        state.PrimaryTime = Math.Min(state.PrimaryTime + delta, PrimaryDuration);
+        state.SecondaryTime = Math.Min(state.SecondaryTime + delta, SecondaryDuration);
 
         UpdateItem(delta);
         UpdateMovement(delta);
 
         float lookDecay = (float)Math.Pow(0.5, delta / LookHalfLife);
-        look *= lookDecay;
-        crouch = Approach(crouch, ent.IsCrouching ? 1 : 0, delta, CrouchHalfLife);
+        state.Look *= lookDecay;
+        state.Crouch = Approach(state.Crouch, ent.IsCrouching ? 1 : 0, delta, CrouchHalfLife);
 
-        Pose = ComputePose();
+        state.Pose = ComputePose();
     }
 
     private void UpdateItem(double delta)
     {
         var item = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
-        if (!initialized)
+
+        if (!state.Initialized)
         {
-            displayedItem = item;
-            pendingItem = item;
-            initialized = true;
+            state.DisplayedItem = item;
+            state.PendingItem = item;
+            state.Initialized = true;
         }
-        else if (item != pendingItem)
+        else if (item != state.PendingItem)
         {
-            pendingItem = item;
-            equipLowering = true;
+            state.PendingItem = item;
+            state.EquipLowering = true;
         }
 
         double step = delta / EquipHalfDuration;
-        if (equipLowering)
+
+        if (state.EquipLowering)
         {
-            equip = Math.Min(equip + step, 1);
-            if (equip >= 1)
+            state.Equip = Math.Min(state.Equip + step, 1);
+
+            if (state.Equip >= 1)
             {
-                displayedItem = pendingItem;
-                equipLowering = false;
+                state.DisplayedItem = state.PendingItem;
+                state.EquipLowering = false;
             }
         }
-        else equip = Math.Max(equip - step, 0);
+        else state.Equip = Math.Max(state.Equip - step, 0);
     }
 
     private void UpdateMovement(double delta)
     {
         bool grounded = ent.CollisionNormal.Z == 1 && !ent.IsFlying;
         double target = grounded ? Math.Clamp(ent.Velocity.Xy.Length / 0.1, 0, 1) : 0;
-        bobStrength = Approach(bobStrength, target, delta, BobHalfLife);
+        state.BobStrength = Approach(state.BobStrength, target, delta, BobHalfLife);
 
         double stride = (ent.Position - ent.PrevPosition).Xy.Length;
-        bobPhase += stride / tick.Interval * delta * StridePhase;
+        state.BobPhase += stride / tick.Interval * delta * StridePhase;
     }
 
     private PlayerViewModelPose ComputePose()
     {
-        float equipAmount = Smooth((float)equip);
-        float crouchAmount = (float)crouch;
+        float equipAmount = Smooth((float)state.Equip);
+        float crouchAmount = (float)state.Crouch;
 
-        var offset = new Vec3(0, 0, MathF.Sin((float)elapsed * 1.7f) * 0.006f);
-        var rotation = new Vec3(0, MathF.Sin((float)elapsed * 1.2f) * 0.008f, 0);
+        var offset = new Vec3(0, 0, MathF.Sin((float)state.Elapsed * 1.7f) * 0.006f);
+        var rotation = new Vec3(0, MathF.Sin((float)state.Elapsed * 1.2f) * 0.008f, 0);
 
-        offset.X -= look.X * 0.06f;
-        offset.Z += look.Y * 0.05f;
-        rotation.X -= look.Y * 0.55f;
-        rotation.Z -= look.X * 0.85f;
+        offset.X -= state.Look.X * 0.06f;
+        offset.Z += state.Look.Y * 0.05f;
+        rotation.X -= state.Look.Y * 0.55f;
+        rotation.Z -= state.Look.X * 0.85f;
 
         offset.Z -= equipAmount * EquipDropDistance;
         offset.Z -= crouchAmount * 0.025f;
 
-        if (displayedItem != default)
+        if (state.DisplayedItem != default)
         {
-            ApplyBlockSwing(ref offset, ref rotation, primaryTime, PrimaryDuration);
-            ApplyBlockSwing(ref offset, ref rotation, secondaryTime, SecondaryDuration);
+            ApplyBlockSwing(ref offset, ref rotation, state.PrimaryTime, PrimaryDuration);
+            ApplyBlockSwing(ref offset, ref rotation, state.SecondaryTime, SecondaryDuration);
         }
         else
         {
-            ApplyArmSwing(ref offset, ref rotation, primaryTime, PrimaryDuration);
-            ApplyArmSwing(ref offset, ref rotation, secondaryTime, SecondaryDuration);
+            ApplyArmSwing(ref offset, ref rotation, state.PrimaryTime, PrimaryDuration);
+            ApplyArmSwing(ref offset, ref rotation, state.SecondaryTime, SecondaryDuration);
         }
+
         return new(offset, rotation);
     }
 
@@ -138,12 +135,12 @@ public class PlayerViewModelAnimation(WorldTick tick, PlayerEnt ent)
         float lift = MathF.Sin(MathF.Sqrt(t) * float.Tau);
         float push = MathF.Sin(t * float.Pi);
         float twist = MathF.Sin(t * t * float.Pi);
-        float yaw = arc * Radians(70);
+        float yaw = arc * float.DegreesToRadians(70);
 
         offset.X -= arc * 0.3f;
         offset.Y -= push * 0.4f;
         offset.Z += lift * 0.4f;
-        rotation.Y += twist * Radians(20);
+        rotation.Y += twist * float.DegreesToRadians(20);
         rotation.Z -= yaw;
 
         float sinYaw = MathF.Sin(yaw);
@@ -166,15 +163,30 @@ public class PlayerViewModelAnimation(WorldTick tick, PlayerEnt ent)
         offset.X -= arc * 0.4f;
         offset.Y -= push * 0.2f;
         offset.Z += lift * 0.2f;
-        rotation.X += arc * Radians(80);
-        rotation.Y += arc * Radians(20);
-        rotation.Z += twist * Radians(20);
+        rotation.X += arc * float.DegreesToRadians(80);
+        rotation.Y += arc * float.DegreesToRadians(20);
+        rotation.Z += twist * float.DegreesToRadians(20);
     }
 
-    private double Approach(double value, double target, double delta, double halfLife) =>
+    private static double Approach(double value, double target, double delta, double halfLife) =>
         target + (value - target) * Math.Pow(0.5, delta / halfLife);
 
-    private float Smooth(float value) => value * value * (3 - 2 * value);
+    private static float Smooth(float value) => value * value * (3 - 2 * value);
 
-    private static float Radians(float degrees) => degrees * (float.Pi / 180);
+    private struct AnimState
+    {
+        public Ent DisplayedItem;
+        public Ent PendingItem;
+        public PlayerViewModelPose Pose;
+        public double Elapsed;
+        public double BobPhase;
+        public double BobStrength;
+        public double Equip;
+        public double PrimaryTime;
+        public double SecondaryTime;
+        public double Crouch;
+        public Vec2 Look;
+        public bool Initialized;
+        public bool EquipLowering;
+    }
 }

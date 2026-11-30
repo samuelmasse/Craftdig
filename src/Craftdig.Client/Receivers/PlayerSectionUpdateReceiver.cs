@@ -13,7 +13,12 @@ public class PlayerSectionUpdateReceiver(
         if (!pool.TryTake(out var section))
             section = new Ent[SectionVolume];
 
-        decompressor.Decompress(data, section);
+        if (!decompressor.TryDecompress(data, section))
+        {
+            pool.Add(section);
+            throw new InvalidDataException($"Section update for {cmd.Sloc} has invalid compressed block data.");
+        }
+
         sectionUpdateQueue.Enqueue((cmd.Sloc, section));
     }
 

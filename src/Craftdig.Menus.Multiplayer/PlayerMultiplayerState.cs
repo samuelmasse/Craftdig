@@ -2,25 +2,15 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMultiplayerState(
-    RootKeyboard keyboard,
     WorldMultiplayerSession session,
-    WorldTick tick,
-    WorldClock clock,
-    DimensionContext context,
     WorldSocket socket,
     PlayerEnt ent,
     PlayerCamera camera,
     PlayerFrontend player,
     PlayerCommonState commonState,
-    WorldIdentityCache identityCache,
-    PlayerSlowTickReceiver slowTickReceiver,
-    PlayerClient client,
-    PlayerMultiplayerDebugMenu multiplayerDebugMenu,
-    PlayerMultiplayerNameplates nameplates,
-    PlayerMultiplayerRosterMenu multiplayerRosterMenu) : State
+    PlayerMultiplayerSimulation simulation,
+    PlayerMultiplayerOverlay overlay) : State
 {
-    private int delay;
-
     public override void Load()
     {
         commonState.Load();
@@ -31,13 +21,12 @@ public class PlayerMultiplayerState(
         ent.Movement = movement;
         ent.IsSeer = true;
         ent.IsLoaded = true;
-        Node(commonState.Overlay).Mutate(multiplayerDebugMenu.Create);
-        Node(commonState.Overlay).Mutate(multiplayerRosterMenu.Create);
+        overlay.Attach(commonState.Overlay);
     }
 
     public override void Unload()
     {
-        identityCache.SetPlayerListOpen(false);
+        overlay.Unload();
         commonState.Unload();
     }
 
@@ -47,62 +36,28 @@ public class PlayerMultiplayerState(
             return;
 
         commonState.Update(time);
+
         if (commonState.CycleDimensionPressed)
             socket.Send<DevCycleDimensionCommand>();
 
-        identityCache.SetPlayerListOpen(commonState.Playing && keyboard.IsKeyDown(Keys.Tab));
+        overlay.Update(commonState.Playing);
 
         if (commonState.Playing)
             player.Input();
     }
 
-    public override void Frame(double time)
-    {
-        client.Sync();
-
-        int ticks = Math.Min(tick.Update(time), 8);
-        if (ent.IsCreativePlayer && keyboard.IsKeyPressed(Keys.L))
-            ticks++;
-        if (ent.IsCreativePlayer && keyboard.IsKeyPressed(Keys.K))
-            delay++;
-
-        while (delay > 0 && ticks > 0)
-        {
-            ticks--;
-            delay--;
-        }
-
-        while (ticks > 0 && slowTickReceiver.ShouldSlowTick())
-            ticks--;
-
-        while (ticks > 0)
-        {
-            clock.Tick();
-            if (commonState.Playing)
-                player.Tick();
-            else player.NoTick();
-
-            client.Stream();
-            context.Tick();
-            client.Tick();
-
-            ticks--;
-        }
-
-        player.Update(time);
-    }
+    public override void Frame(double time) =>
+        simulation.StepFrame(time, commonState.Playing);
 
     public override void Render()
     {
-        client.Frame();
+        simulation.RenderFrame();
         commonState.Render();
     }
 
     public override void Draw()
     {
-        if (commonState.ShowNameplates)
-            nameplates.Draw();
-
+        overlay.Draw(commonState.ShowNameplates);
         commonState.Draw();
     }
 }

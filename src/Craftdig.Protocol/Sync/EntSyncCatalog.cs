@@ -5,10 +5,7 @@ public abstract class EntSyncCatalog
     public const int ComponentsPerMask = sizeof(ulong) * 8;
 
     private readonly EntSyncComponent[] components;
-
-    public ReadOnlySpan<EntSyncComponent> Components => components;
-    public ulong SchemaHash { get; }
-    public EntSyncComponent this[int ordinal] => components[ordinal];
+    private readonly ulong schemaHash;
 
     protected EntSyncCatalog(Type groupType)
     {
@@ -18,6 +15,7 @@ public abstract class EntSyncCatalog
         foreach (var property in sourceType.GetProperties())
         {
             var attribute = property.GetCustomAttribute<SyncedAttribute>();
+
             if (attribute != null)
                 entries.Add((property, groupType.GetNestedType(property.Name)!, attribute));
         }
@@ -35,16 +33,22 @@ public abstract class EntSyncCatalog
                 entry.Attribute.MaximumCount);
         }
 
-        SchemaHash = Hash(components);
+        schemaHash = Hash(components);
     }
+
+    public ReadOnlySpan<EntSyncComponent> Components => components;
+    public ulong SchemaHash => schemaHash;
+    public EntSyncComponent this[int ordinal] => components[ordinal];
 
     public EntSyncComponent this[EntComponent component]
     {
         get
         {
             int index = 0;
+
             while (components[index].Component != component)
                 index++;
+
             return components[index];
         }
     }
@@ -56,6 +60,7 @@ public abstract class EntSyncCatalog
         int maximumCount)
     {
         Type type;
+
         if (component.ValueType == typeof(Ent))
             type = typeof(EntSyncModuleComponent<>).MakeGenericType(component.NameType);
         else if (component.ValueType == typeof(EntMutIdx))
@@ -70,59 +75,40 @@ public abstract class EntSyncCatalog
             type = typeof(EntSyncItemSlotArrayComponent<>).MakeGenericType(component.NameType);
         else if (component.ValueType.IsArray)
             type = typeof(EntSyncUnmanagedArrayComponent<,>).MakeGenericType(component.ValueType.GetElementType()!, component.NameType);
-        else
-            type = typeof(EntSyncUnmanagedComponent<,>).MakeGenericType(component.ValueType, component.NameType);
+        else type = typeof(EntSyncUnmanagedComponent<,>).MakeGenericType(component.ValueType, component.NameType);
 
         bool isArray = component.ValueType.IsArray;
+
         if (isArray && maximumCount <= 0)
             throw new InvalidOperationException($"Synced array {component} requires an explicit maximum count.");
+
         if (!isArray && maximumCount != 0)
             throw new InvalidOperationException($"Synced value {component} cannot declare a maximum count.");
 
         return (EntSyncComponent)Activator.CreateInstance(type, component, ordinal, audience, maximumCount)!;
     }
 
-    private ulong Hash(ReadOnlySpan<EntSyncComponent> values)
+    private static ulong Hash(ReadOnlySpan<EntSyncComponent> values)
     {
-        ulong hash = 14695981039346656037UL;
+        var hasher = new XxHash3();
+        Span<byte> intBytes = stackalloc byte[sizeof(int)];
+        Span<byte> singleByte = stackalloc byte[1];
+
         foreach (var value in values)
         {
-            AddString(value.Component.NameType.FullName!);
-            AddString(value.Component.ValueType.FullName!);
-            AddByte((byte)value.Audience);
-            AddInt32(value.ElementSize);
-            AddInt32(value.MaximumCount);
-        }
-        return hash;
-
-        void AddString(string value)
-        {
-            foreach (char c in value)
-            {
-                AddByte((byte)c);
-                AddByte((byte)(c >> 8));
-            }
-            AddByte(0xFF);
+            hasher.Append(MemoryMarshal.AsBytes(value.Component.NameType.FullName!.AsSpan()));
+            singleByte[0] = 0xFF;
+            hasher.Append(singleByte);
+            hasher.Append(MemoryMarshal.AsBytes(value.Component.ValueType.FullName!.AsSpan()));
+            hasher.Append(singleByte);
+            singleByte[0] = (byte)value.Audience;
+            hasher.Append(singleByte);
+            BinaryPrimitives.WriteInt32LittleEndian(intBytes, value.ElementSize);
+            hasher.Append(intBytes);
+            BinaryPrimitives.WriteInt32LittleEndian(intBytes, value.MaximumCount);
+            hasher.Append(intBytes);
         }
 
-        void AddByte(byte value)
-        {
-            hash ^= value;
-            hash *= 1099511628211UL;
-        }
-
-        void AddInt32(int value)
-        {
-            AddByte((byte)value);
-            AddByte((byte)(value >> 8));
-            AddByte((byte)(value >> 16));
-            AddByte((byte)(value >> 24));
-        }
+        return hasher.GetCurrentHashAsUInt64();
     }
 }
-
-[World]
-public class WorldEntSyncCatalog() : EntSyncCatalog(typeof(WorldComponents));
-
-[Dimension]
-public class DimensionEntSyncCatalog() : EntSyncCatalog(typeof(DimensionComponents));

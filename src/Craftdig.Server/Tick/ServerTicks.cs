@@ -18,7 +18,11 @@ public class ServerTicks(
         log.Trace("Ticks started");
     }
 
-    public void Stop() => stop = true;
+    public void Stop()
+    {
+        Volatile.Write(ref stop, true);
+        tickCheck.Signal();
+    }
 
     public void Join()
     {
@@ -31,24 +35,31 @@ public class ServerTicks(
         var sw = Stopwatch.StartNew();
         double prev = 0;
 
-        while (!stop)
+        while (!Volatile.Read(ref stop))
         {
             tickCheck.Wait();
+
+            if (Volatile.Read(ref stop))
+                break;
 
             var time = sw.Elapsed.TotalSeconds;
             var dt = time - prev;
             prev = time;
 
             int ticks = tick.Update(dt);
-            while (ticks > 0)
+
+            while (ticks > 0 && !Volatile.Read(ref stop))
             {
                 var start = sw.Elapsed.TotalMilliseconds;
-                log.Trace("Tick started");
+
+                if (log.Level >= LogLevel.Trace)
+                    log.Trace("Tick started");
 
                 serverTick.Tick();
                 ticks--;
 
-                log.Trace("Tick took {0} ms", Math.Round(sw.Elapsed.TotalMilliseconds - start, 4));
+                if (log.Level >= LogLevel.Trace)
+                    log.Trace("Tick took {0} ms", Math.Round(sw.Elapsed.TotalMilliseconds - start, 4));
             }
         }
     }

@@ -1,18 +1,20 @@
 namespace Craftdig;
 
 [App]
-public partial class AppStyle(
-    RootText text,
-    RootUi ui,
+public class AppStyle(
     RootKeyboard keyboard,
-    RootInput input,
     AppMenuTextures menuTextures,
     AppMonocraft monocraft)
 {
-    public readonly Texture ArrowTexture = menuTextures["MenuArrow"];
-    public readonly Texture SlotTexture = menuTextures["MenuSlot"];
-    public readonly Texture ButtonTexture = menuTextures["MenuButton"];
-    public readonly Texture BackgroundTexture = menuTextures["MenuBackground"];
+    private readonly Texture arrowTexture = menuTextures["MenuArrow"];
+    private readonly Texture slotTexture = menuTextures["MenuSlot"];
+    private readonly Texture buttonTexture = menuTextures["MenuButton"];
+    private readonly Texture backgroundTexture = menuTextures["MenuBackground"];
+
+    public Texture ArrowTexture => arrowTexture;
+    public Texture SlotTexture => slotTexture;
+    public Texture ButtonTexture => buttonTexture;
+    public Texture BackgroundTexture => backgroundTexture;
 
     public int FontSize => 36;
     public int FontSizeTitle => 180;
@@ -46,7 +48,6 @@ public partial class AppStyle(
     public Vec4 TooltipColor => (0.5f, 0.28f, 1, 1);
 
     public Vec2 TextureScale => (0.25f, 0.25f);
-
     public Font Font => monocraft.Font;
 
     public void Text(EntMut ent) => ent.Mutate()
@@ -78,27 +79,27 @@ public partial class AppStyle(
         .SizeRelativeV((1, 0))
         .IsSelectableV(true)
         .IsFocusableV(true)
-        .Mutate((ent) =>
+        .Mutate(target =>
         {
-            Node(ent)
+            Node(target)
                 .AlignmentV(Alignment.Top | Alignment.Left)
                 .ColorF(colorF)
                 .SizeV((ItemSpacingXS, 0))
                 .SizeRelativeV((0, 1));
 
-            Node(ent)
+            Node(target)
                 .AlignmentV(Alignment.Top | Alignment.Right)
                 .ColorF(colorF)
                 .SizeV((ItemSpacingXS, 0))
                 .SizeRelativeV((0, 1));
 
-            Node(ent)
+            Node(target)
                 .AlignmentV(Alignment.Top | Alignment.Left)
                 .ColorF(colorF)
                 .SizeV((0, ItemSpacingXS))
                 .SizeRelativeV((1, 0));
 
-            Node(ent)
+            Node(target)
                 .AlignmentV(Alignment.Bottom | Alignment.Left)
                 .ColorF(colorF)
                 .SizeV((0, ItemSpacingXS))
@@ -110,22 +111,17 @@ public partial class AppStyle(
         if (ent.IsInputDisabledFV.Resolve())
             return (0.2f, 0.2f, 0.2f, 1f);
 
-        if ((ent.IsFocusedR || ent.IsHoveredR))
+        if (ent.IsFocusedR || ent.IsHoveredR)
             return (1, 1, 1, 1);
 
         return (0, 0, 0, 1);
     }
 
-    public Vec4 TextBoxBorderColor(EntMut ent)
-    {
-        if ((ent.IsFocusedR || ent.IsHoveredR))
-            return (1, 1, 1, 1);
-
-        return ButtonColorDisabled;
-    }
+    public Vec4 TextBoxBorderColor(EntMut ent) =>
+        ent.IsFocusedR || ent.IsHoveredR ? (1, 1, 1, 1) : ButtonColorDisabled;
 
     public void Button(EntMut ent) => ent.Mutate()
-        .Mutate((ent) => InputItem(ent, () => ButtonBorderColor(ent)))
+        .Mutate(target => InputItem(target, () => ButtonBorderColor(target)))
         .Mutate(Text)
         .Mutate(PointingCursor)
         .Tag(nameof(Button))
@@ -137,13 +133,7 @@ public partial class AppStyle(
         .TextureV(ButtonTexture)
         .TextureSubSizeRelativeV(TextureScale)
         .TextureMarginV((ItemSpacingXS, ItemSpacingXS, ItemSpacingXS, ItemSpacingXS))
-        .TextureColorF(() =>
-        {
-            if (ent.IsInputDisabledFV.Resolve())
-                return ButtonColorDisabled;
-
-            return ButtonColor;
-        });
+        .TextureColorF(() => ent.IsInputDisabledFV.Resolve() ? ButtonColorDisabled : ButtonColor);
 
     public void SelectorItem(EntMut ent) => ent.Mutate()
         .SizeV((0, ItemHeight))
@@ -156,27 +146,27 @@ public partial class AppStyle(
         })
         .IsSelectableV(true)
         .IsFocusableV(true)
-        .Mutate((ent) =>
+        .Mutate(target =>
         {
-            Node(ent)
+            Node(target)
                 .Mutate(Border)
                 .AlignmentV(Alignment.Top | Alignment.Left)
                 .SizeV((ItemSpacingXS, 0))
                 .SizeRelativeV((0, 1));
 
-            Node(ent)
+            Node(target)
                 .Mutate(Border)
                 .AlignmentV(Alignment.Top | Alignment.Right)
                 .SizeV((ItemSpacingXS, 0))
                 .SizeRelativeV((0, 1));
 
-            Node(ent)
+            Node(target)
                 .Mutate(Border)
                 .AlignmentV(Alignment.Top | Alignment.Left)
                 .SizeV((0, ItemSpacingXS))
                 .SizeRelativeV((1, 0));
 
-            Node(ent)
+            Node(target)
                 .Mutate(Border)
                 .AlignmentV(Alignment.Bottom | Alignment.Left)
                 .SizeV((0, ItemSpacingXS))
@@ -186,71 +176,6 @@ public partial class AppStyle(
                 .ColorF(() => ent.IsFocusedR ? (1, 1, 1, 1) : (0.5f, 0.5f, 0.5f, 1f))
                 .IsDisabledF(() => !ent.IsSelectedR);
         });
-
-
-    public void Selector(EntMut parent, out EntMut list)
-    {
-        float scroll = 0;
-
-        Node(parent, out var select)
-            .Mutate(VerticalList)
-            .InnerScrollOffsetF(() => (0, -Snap.Round(scroll, ItemSpacingXS)))
-            .SizeInnerMaxRelativeV((1, 0))
-            .AlignmentV(Alignment.Horizontal);
-        list = select;
-
-        Node(parent, out var scrollBar)
-            .SizeV((20, 0))
-            .SizeRelativeV((0, 1))
-            .AlignmentV(Alignment.Horizontal)
-            .OffsetF(() => (select.SizeR.X / 2 + ItemSpacing, 0))
-            .ColorV((0, 0, 0, 0.5f))
-            .RenderDelayV(1)
-            .IsDisabledF(() => parent.SizeR.Y / select.SizeInnerSumR.Y >= 1);
-        {
-            Vec2 pressPoint = default;
-            float pressScroll = default;
-
-            Node(scrollBar, out var scrollPuck)
-                .IsSelectableV(true)
-                .IsSilentFocusableV(true)
-                .DeferFocusV(select)
-                .CursorF(() => scrollPuck.IsPressedR ? CursorShape.ResizeVertical : CursorShape.Hand)
-                .ColorV((1, 1, 1, 0.5f))
-                .OffsetF(() => (0, scroll / select.SizeInnerSumR.Y) * scrollBar.SizeR)
-                .SizeRelativeF(() => (1, Math.Min(1, parent.SizeR.Y / select.SizeInnerSumR.Y)))
-                .OnPressF(() =>
-                {
-                    pressScroll = scroll;
-                    pressPoint = ui.Mouse.Position - scrollBar.PositionR;
-                })
-                .OnUpdateF(() =>
-                {
-                    if (!scrollPuck.IsPressedR)
-                        return;
-
-                    var newPoint = ui.Mouse.Position - scrollBar.PositionR;
-                    var delta = newPoint.Y - pressPoint.Y;
-                    var deltaRelative = delta / scrollBar.SizeR.Y;
-                    var deltaTranslated = deltaRelative * select.SizeInnerSumR.Y;
-                    scroll = pressScroll + deltaTranslated;
-                });
-        }
-
-        Node(parent)
-            .SizeRelativeV((1, 1))
-            .IsScrollableV(true)
-            .OnScrollF((wheel) => scroll += -wheel.Y * ScrollStep)
-            .OnUpdateF(() =>
-            {
-                if (scroll < 0)
-                    scroll = 0;
-
-                var maxScroll = Math.Max(0, select.SizeInnerSumR.Y - parent.SizeR.Y);
-                if (scroll > maxScroll)
-                    scroll = maxScroll;
-            });
-    }
 
     public void Form(EntMut ent) => ent.Mutate()
         .Mutate(VerticalList)

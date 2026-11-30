@@ -2,8 +2,8 @@ namespace Craftdig;
 
 [Module]
 public class ModuleMultiplayerDisconnectedState(
-    AppMenuVisibility visibility,
     RootBackbuffer backbuffer,
+    AppMenuVisibility visibility,
     ModuleMainBackgroundMenu mainBackgroundMenu,
     ModuleMultiplayerDisconnectedMenu multiplayerDisconnectedMenu) : State
 {
@@ -15,10 +15,7 @@ public class ModuleMultiplayerDisconnectedState(
         PushMenu(menus, multiplayerDisconnectedMenu.Create, mainBackgroundMenu.Create);
     }
 
-    public override void Unload()
-    {
-        NodesRemove(visibility.Root, menus);
-    }
+    public override void Unload() => NodesRemove(visibility.Root, menus);
 
     public override void Render() => backbuffer.Clear();
 }

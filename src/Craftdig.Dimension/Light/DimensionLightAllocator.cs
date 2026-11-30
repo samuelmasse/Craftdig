@@ -3,12 +3,13 @@ namespace Craftdig;
 [Dimension]
 public class DimensionLightAllocator
 {
-    private readonly int pageBits = 8;
-    private readonly int pageSize = 1 << 8;
-    private readonly int pageMask = (1 << 8) - 1;
+    private const int PageBits = 8;
+    private const int PageSize = 1 << PageBits;
+    private const int PageMask = PageSize - 1;
 
-    private readonly List<byte[]> pages = [];
+    private readonly Lock gate = new();
     private readonly ConcurrentBag<int> free = [];
+    private byte[][] pages = [];
     private int next;
 
     public int NibbleVolume => SectionVolume / 2;
@@ -18,14 +19,10 @@ public class DimensionLightAllocator
         if (!free.TryTake(out var index))
             index = Interlocked.Increment(ref next);
 
-        if (PageIndex(index) >= pages.Count)
-        {
-            lock (this)
-            {
-                if (PageIndex(index) >= pages.Count)
-                    pages.Add(new byte[pageSize * NibbleVolume]);
-            }
-        }
+        int pageIndex = PageIndex(index);
+
+        if (pageIndex >= Volatile.Read(ref pages).Length)
+            EnsurePage(pageIndex);
 
         var memory = Memory(index);
         memory.Span.Fill((byte)(uniform | (uniform << 4)));
@@ -39,9 +36,26 @@ public class DimensionLightAllocator
     }
 
     public Memory<byte> Memory(int index) =>
-        pages[PageIndex(index)]
-            .AsMemory(SubIndex(index) * NibbleVolume, NibbleVolume);
+        Volatile.Read(ref pages)[PageIndex(index)].AsMemory(SubIndex(index) * NibbleVolume, NibbleVolume);
 
-    private int PageIndex(int index) => index >> pageBits;
-    private int SubIndex(int index) => index & pageMask;
+    private void EnsurePage(int pageIndex)
+    {
+        lock (gate)
+        {
+            if (pageIndex < pages.Length)
+                return;
+
+            int target = Math.Max(pages.Length * 2, pageIndex + 1);
+            var nextPages = new byte[target][];
+            pages.CopyTo(nextPages);
+
+            for (int i = pages.Length; i < target; i++)
+                nextPages[i] = new byte[PageSize * NibbleVolume];
+
+            Volatile.Write(ref pages, nextPages);
+        }
+    }
+
+    private static int PageIndex(int index) => index >> PageBits;
+    private static int SubIndex(int index) => index & PageMask;
 }

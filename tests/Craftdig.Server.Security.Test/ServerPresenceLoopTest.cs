@@ -12,14 +12,14 @@ public sealed class ServerPresenceLoopTest
         var metrics = new ServerPresenceMetrics();
         var loop = new ServerPresenceLoop(log, config, events, metrics);
         using var pair = ConnectedPair.Create();
-        pair.Server.ConnectionGeneration = 1;
+        pair.Server.ServerState.ConnectionGeneration = 1;
 
         Assert.IsTrue(events.TryPublishIdentity(
             pair.Server,
-            CreateIdentity(pair.Server.ConnectionGeneration),
+            CreateIdentity(pair.Server.ServerState.ConnectionGeneration),
             false,
             out var registration));
-        pair.Server.PresenceConnection = registration.Connection;
+        pair.Server.ServerState.PresenceConnection = registration.Connection;
 
         loop.Start();
         loop.Stop();
@@ -39,16 +39,16 @@ public sealed class ServerPresenceLoopTest
         var metrics = new ServerPresenceMetrics();
         var loop = new ServerPresenceLoop(log, config, events, metrics);
         using var pair = ConnectedPair.Create();
-        pair.Server.ConnectionGeneration = 1;
+        pair.Server.ServerState.ConnectionGeneration = 1;
 
         var maximumFrameBody = new byte[ProtocolLimits.MaxMessageSize];
         for (int i = 0; i < 4; i++)
             Assert.IsTrue(pair.Server.TrySend(1, maximumFrameBody, []));
         Assert.IsFalse(pair.Server.TrySend(1, [], []));
 
-        var identity = CreateIdentity(pair.Server.ConnectionGeneration);
+        var identity = CreateIdentity(pair.Server.ServerState.ConnectionGeneration);
         Assert.IsTrue(events.TryPublishIdentity(pair.Server, identity, false, out var registration));
-        pair.Server.PresenceConnection = registration.Connection;
+        pair.Server.ServerState.PresenceConnection = registration.Connection;
         registration.Activate();
 
         loop.Start();

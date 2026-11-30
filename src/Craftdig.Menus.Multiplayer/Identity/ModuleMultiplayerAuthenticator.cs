@@ -7,27 +7,25 @@ public class ModuleMultiplayerAuthenticator(
     ModuleIdentityTicketClient identityTickets)
 {
     private static readonly TimeSpan ExchangeTimeout = TimeSpan.FromSeconds(20);
-    private CancellationTokenSource? pushCancellation;
-    private ManualResetEventSlim? resultEvent;
-    private Thread? loopThread;
-    private Thread? pushThread;
+
+    private ExchangeState exchange;
 
     public void Authenticate(NetSocket socket, WorldIdentitySession identitySession, CancellationToken cancellationToken)
     {
         var loop = new NetLoop(log);
-        pushCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        resultEvent = ListenForResult(loop);
+        exchange.PushCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        exchange.ResultEvent = ListenForResult(loop);
         var nonceListener = new NonceListener(log);
         loop.RegisterDecoded<ReadyAuthCommand, Nonce256>(ReadyAuthCommandCodec.TryRead, nonceListener.Receive);
-        (loopThread, pushThread) = StartExchangeThreads(loop, socket, pushCancellation);
+        (exchange.LoopThread, exchange.PushThread) = StartExchangeThreads(loop, socket, exchange.ResultEvent, exchange.PushCancellation);
 
         var stopwatch = Stopwatch.StartNew();
-        var pendingTicket = SendCredentials(socket, identitySession, nonceListener, loopThread, stopwatch, cancellationToken);
+        var pendingTicket = SendCredentials(socket, identitySession, nonceListener, exchange.LoopThread, stopwatch, cancellationToken);
 
-        while (loopThread.IsAlive && !resultEvent.IsSet && stopwatch.Elapsed < ExchangeTimeout)
+        while (exchange.LoopThread.IsAlive && !exchange.ResultEvent.IsSet && stopwatch.Elapsed < ExchangeTimeout)
             Wait(cancellationToken);
 
-        if (!resultEvent.IsSet)
+        if (!exchange.ResultEvent.IsSet)
         {
             throw stopwatch.Elapsed >= ExchangeTimeout
                 ? new TimeoutException("Timed out while authenticating with the multiplayer server.")
@@ -35,40 +33,35 @@ public class ModuleMultiplayerAuthenticator(
         }
 
         if (pendingTicket != null)
-        {
             identitySession.InstallTicket(pendingTicket);
-        }
 
         log.Info("Multiplayer server accepted authentication");
-
         Stop();
     }
 
     public void Stop()
     {
-        pushCancellation?.Cancel();
-        loopThread?.Join();
-        pushThread?.Join();
-        resultEvent?.Dispose();
-        pushCancellation?.Dispose();
-        loopThread = null;
-        pushThread = null;
-        resultEvent = null;
-        pushCancellation = null;
+        exchange.PushCancellation?.Cancel();
+        exchange.LoopThread?.Join();
+        exchange.PushThread?.Join();
+        exchange.ResultEvent?.Dispose();
+        exchange.PushCancellation?.Dispose();
+        exchange = default;
     }
 
     private static (Thread Receive, Thread Push) StartExchangeThreads(
         NetLoop loop,
         NetSocket socket,
+        ManualResetEventSlim resultEvent,
         CancellationTokenSource pushCancellation)
     {
         var receive = new Thread(() =>
         {
             try
             {
-                loop.Run(socket);
+                loop.RunUntil(socket, () => resultEvent.IsSet);
             }
-            catch
+            catch (Exception e) when (e is IOException or InvalidDataException or SocketException or ObjectDisposedException)
             {
             }
             finally
@@ -86,7 +79,7 @@ public class ModuleMultiplayerAuthenticator(
             {
                 socket.Push(pushCancellation.Token);
             }
-            catch
+            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
             {
             }
         })
@@ -118,6 +111,7 @@ public class ModuleMultiplayerAuthenticator(
         var nonce = AcquireNonce(socket, stopwatch, nonceListener, loopThread, cancellationToken);
         var signature = identitySession.SignAuthentication(pendingTicket, nonce);
         byte[] completeAuth = new byte[pendingTicket.RawTicketSize + P256Signature.Size];
+
         if (!CompleteAuthCommandCodec.TryWrite(
                 completeAuth,
                 pendingTicket.RawTicket,
@@ -138,6 +132,7 @@ public class ModuleMultiplayerAuthenticator(
     {
         socket.SendRaw<BeginAuthCommand>([]);
         Nonce256? nonce = nonceListener.Read();
+
         while (loopThread.IsAlive && nonce == null && stopwatch.Elapsed < ExchangeTimeout)
         {
             Wait(cancellationToken);
@@ -153,7 +148,28 @@ public class ModuleMultiplayerAuthenticator(
         return nonce.Value;
     }
 
-    private sealed class NonceListener(Log log)
+    private static ManualResetEventSlim ListenForResult(NetLoop loop)
+    {
+        var resultEvent = new ManualResetEventSlim(false);
+        loop.RegisterGuarded<ResultAuthCommand>(static data => data.IsEmpty, (_, _) => resultEvent.Set());
+        return resultEvent;
+    }
+
+    private static void Wait(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        cancellationToken.WaitHandle.WaitOne(10);
+    }
+
+    private struct ExchangeState
+    {
+        public CancellationTokenSource? PushCancellation;
+        public ManualResetEventSlim? ResultEvent;
+        public Thread? LoopThread;
+        public Thread? PushThread;
+    }
+
+    private class NonceListener(Log log)
     {
         private readonly Lock gate = new();
         private Nonce256? nonce;
@@ -178,23 +194,5 @@ public class ModuleMultiplayerAuthenticator(
             lock (gate)
                 return nonce;
         }
-    }
-
-    private static ManualResetEventSlim ListenForResult(NetLoop loop)
-    {
-        var resultEvent = new ManualResetEventSlim(false);
-        loop.RegisterGuarded<ResultAuthCommand>(static data => data.IsEmpty, (ns, data) =>
-        {
-            resultEvent.Set();
-
-            throw new OperationCanceledException();
-        });
-        return resultEvent;
-    }
-
-    private static void Wait(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        cancellationToken.WaitHandle.WaitOne(10);
     }
 }

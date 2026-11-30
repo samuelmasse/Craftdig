@@ -3,12 +3,12 @@ namespace Craftdig;
 [Module]
 public class ModuleSingleplayerWorldSelectMenu(
     AppStyle s,
+    AppTextbox textbox,
+    AppSelector selector,
     ModuleWorldScreenshots screenshots,
     ModuleSingleplayerPrepareWorldAction singleplayerPrepareWorldAction,
     ModuleSingleplayerListWorldsAction listWorldsAction,
-    ModuleSingleplayerNewWorldMenu newWorldMenu,
-    ModuleSingleplayerDeleteWorldMenu deleteWorldMenu,
-    ModuleSingleplayerEditWorldMenu editWorldMenu)
+    ModuleSingleplayerWorldMenus menus)
 {
     public void Create(EntMut root)
     {
@@ -35,7 +35,7 @@ public class ModuleSingleplayerWorldSelectMenu(
                 var search = new StringBuilder(string.Empty);
 
                 Node(topBarHor)
-                    .Mutate(s.Textbox)
+                    .Mutate(textbox.Apply)
                     .TextboxMaxLengthV(29)
                     .SizeV((716, s.ItemHeight))
                     .TextboxStringBuilderV(search)
@@ -44,11 +44,12 @@ public class ModuleSingleplayerWorldSelectMenu(
                     {
                         if (search.Length == 0)
                         {
-                            Array.Clear(filtered);
+                            filtered.AsSpan().Clear();
                             return;
                         }
 
                         var term = search.ToString();
+
                         for (int i = 0; i < worlds.Count; i++)
                             filtered[i] = !worlds[i].Meta.Name.Contains(term, StringComparison.InvariantCultureIgnoreCase);
                     });
@@ -59,8 +60,7 @@ public class ModuleSingleplayerWorldSelectMenu(
             .Mutate(s.MiddleBar);
         {
             screenshots.Clear();
-
-            s.Selector(middle, out var select);
+            selector.Create(middle, out var select);
             select.Mutate().OnFrameF(() => screenshots.RefillBucket());
 
             for (int i = 0; i < worlds.Count; i++)
@@ -122,7 +122,6 @@ public class ModuleSingleplayerWorldSelectMenu(
                     }
                 }
             }
-
         }
 
         Node(root, out var bottomBar)
@@ -137,8 +136,8 @@ public class ModuleSingleplayerWorldSelectMenu(
                     .InnerSpacingV(s.ItemSpacing);
                 {
                     Node(leftButtonsVertical)
-                        .TextV("Play Selected World")
                         .Mutate(s.Button)
+                        .TextV("Play Selected World")
                         .IsInputDisabledF(() => selected == null)
                         .OnPressF(() => Load(selected!.Paths));
 
@@ -146,16 +145,16 @@ public class ModuleSingleplayerWorldSelectMenu(
                         .Mutate(s.ButtonRow);
                     {
                         Node(leftButtonsHorizontal)
-                            .OnPressF(() => PushMenu(root, r => editWorldMenu.Create(r, selected!)))
-                            .TextV("Edit")
                             .Mutate(s.Button)
-                            .IsInputDisabledF(() => selected == null);
+                            .TextV("Edit")
+                            .IsInputDisabledF(() => selected == null)
+                            .OnPressF(() => PushMenu(root, r => menus.Edit.Create(r, selected!)));
 
                         Node(leftButtonsHorizontal)
-                            .OnPressF(() => PushMenu(root, r => deleteWorldMenu.Create(r, selected!)))
-                            .TextV("Delete")
                             .Mutate(s.Button)
-                            .IsInputDisabledF(() => selected == null);
+                            .TextV("Delete")
+                            .IsInputDisabledF(() => selected == null)
+                            .OnPressF(() => PushMenu(root, r => menus.Delete.Create(r, selected!)));
                     }
                 }
 
@@ -165,23 +164,23 @@ public class ModuleSingleplayerWorldSelectMenu(
                     .InnerSpacingV(s.ItemSpacing);
                 {
                     Node(rightButtonsVertical)
-                        .OnPressF(() => PushMenu(root, newWorldMenu.Create))
+                        .Mutate(s.Button)
                         .TextV("Create New World")
-                        .Mutate(s.Button);
+                        .OnPressF(() => PushMenu(root, r => menus.New.Create(r, null)));
 
                     Node(rightButtonsVertical, out var rightButtonsHorizontal)
                         .Mutate(s.ButtonRow);
                     {
                         Node(rightButtonsHorizontal)
-                            .OnPressF(() => PushMenu(root, r => newWorldMenu.Create(r, selected!.Meta)))
-                            .TextV("Re-Create")
                             .Mutate(s.Button)
-                            .IsInputDisabledF(() => selected == null);
+                            .TextV("Re-Create")
+                            .IsInputDisabledF(() => selected == null)
+                            .OnPressF(() => PushMenu(root, r => menus.New.Create(r, selected!.Meta)));
 
                         Node(rightButtonsHorizontal)
-                            .OnPressF(() => PopMenu(root))
+                            .Mutate(s.Button)
                             .TextV("Back")
-                            .Mutate(s.Button);
+                            .OnPressF(() => PopMenu(root));
                     }
                 }
             }

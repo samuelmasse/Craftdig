@@ -1,14 +1,13 @@
 namespace Craftdig;
 
 [Player]
-public class PlayerEscapeMenu(ModuleReturnToMenu returnToMenu, AppSettingsMenu settingsMenu, AppStyle s)
+public class PlayerEscapeMenu(AppStyle s, AppSettingsMenu settingsMenu, ModuleReturnToMenuAction returnToMenu)
 {
     public void Create(EntMut root)
     {
         Node(root, out var list)
             .Mutate(s.VerticalList)
             .SizeV((s.ItemWidthL, 0))
-            .AlignmentV(Alignment.Horizontal)
             .InnerSpacingV(s.ItemSpacing)
             .PaddingV((s.ItemSpacing, s.ItemSpacing, s.ItemSpacing, s.ItemSpacing))
             .AlignmentV(Alignment.Center)
@@ -21,18 +20,18 @@ public class PlayerEscapeMenu(ModuleReturnToMenu returnToMenu, AppSettingsMenu s
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(() => PopMenu(root))
-                .TextV("Back to Game");
+                .TextV("Back to Game")
+                .OnPressF(() => PopMenu(root));
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(() => PushMenu(root, settingsMenu.Create))
-                .TextV("Settings");
+                .TextV("Settings")
+                .OnPressF(() => PushMenu(root, settingsMenu.Create));
 
             Node(list)
                 .Mutate(s.Button)
-                .OnPressF(returnToMenu.Run)
-                .TextV("Quit");
+                .TextV("Quit")
+                .OnPressF(returnToMenu.Run);
         }
     }
 }

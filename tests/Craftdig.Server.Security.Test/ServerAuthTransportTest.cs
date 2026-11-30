@@ -37,13 +37,13 @@ public sealed class ServerAuthTransportTest
         malformed.Server.IsTransportSecure = true;
         receiver.BeginAuth(malformed.Server, [0]);
         Assert.IsFalse(malformed.Server.Connected);
-        Assert.IsNull(malformed.Server.AuthChallenge);
+        Assert.IsNull(malformed.Server.ServerState.AuthChallenge);
 
         using var exact = ConnectedPair.Create();
         exact.Server.IsTransportSecure = true;
         receiver.BeginAuth(exact.Server, []);
         Assert.IsTrue(exact.Server.Connected);
-        Assert.IsNotNull(exact.Server.AuthChallenge);
+        Assert.IsNotNull(exact.Server.ServerState.AuthChallenge);
     }
 
     [TestMethod]
@@ -53,13 +53,13 @@ public sealed class ServerAuthTransportTest
 
         using var beginPair = ConnectedPair.Create();
         auth.SendNonce(beginPair.Server);
-        Assert.IsNull(beginPair.Server.AuthChallenge);
-        Assert.IsFalse(beginPair.Server.IsAuthenticated);
+        Assert.IsNull(beginPair.Server.ServerState.AuthChallenge);
+        Assert.IsFalse(beginPair.Server.ServerState.IsAuthenticated);
 
         using var completePair = ConnectedPair.Create();
         auth.AuthenticateTicket(completePair.Server, []);
-        Assert.IsNull(completePair.Server.AuthChallenge);
-        Assert.IsFalse(completePair.Server.IsAuthenticated);
+        Assert.IsNull(completePair.Server.ServerState.AuthChallenge);
+        Assert.IsFalse(completePair.Server.ServerState.IsAuthenticated);
     }
 
     [TestMethod]
@@ -70,8 +70,8 @@ public sealed class ServerAuthTransportTest
 
         noAuth.Authenticate(pair.Server, "bad\nname"u8);
 
-        Assert.IsFalse(pair.Server.IsAuthenticated);
-        Assert.IsNull(pair.Server.PresenceConnection);
+        Assert.IsFalse(pair.Server.ServerState.IsAuthenticated);
+        Assert.IsNull(pair.Server.ServerState.PresenceConnection);
     }
 
     [TestMethod]
@@ -83,17 +83,17 @@ public sealed class ServerAuthTransportTest
         var expired = new ServerIdentitySessionSnapshot(1, 1, CreateTicket(now.AddSeconds(-1)));
         var refreshed = new ServerIdentitySessionSnapshot(1, 2, CreateTicket(now.AddMinutes(10)));
 
-        pair.Server.IdentitySession = refreshed;
-        pair.Server.IsAuthenticated = true;
+        pair.Server.ServerState.IdentitySession = refreshed;
+        pair.Server.ServerState.IsAuthenticated = true;
         Assert.IsFalse(auth.ExpireIdentitySession(pair.Server, expired, now));
         Assert.IsTrue(auth.AuthorizeGameplay(pair.Server));
 
-        pair.Server.IdentitySession = expired;
+        pair.Server.ServerState.IdentitySession = expired;
         Assert.IsFalse(auth.AuthorizeGameplay(pair.Server));
-        Assert.IsFalse(pair.Server.IsAuthenticated);
+        Assert.IsFalse(pair.Server.ServerState.IsAuthenticated);
 
         using var noAuthPair = ConnectedPair.Create();
-        noAuthPair.Server.IsAuthenticated = true;
+        noAuthPair.Server.ServerState.IsAuthenticated = true;
         Assert.IsTrue(auth.AuthorizeGameplay(noAuthPair.Server));
     }
 
@@ -108,9 +108,9 @@ public sealed class ServerAuthTransportTest
 
         noAuth.Authenticate(pair.Server, "test"u8);
 
-        Assert.IsFalse(pair.Server.IsAuthenticated);
-        Assert.IsNull(pair.Server.AuthenticatedUid);
-        Assert.IsTrue(pair.Server.PresenceConnection?.IsCanceled);
+        Assert.IsFalse(pair.Server.ServerState.IsAuthenticated);
+        Assert.IsNull(pair.Server.ServerState.AuthenticatedUid);
+        Assert.IsTrue(pair.Server.ServerState.PresenceConnection?.IsCanceled);
     }
 
     [TestMethod]

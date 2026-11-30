@@ -1,10 +1,7 @@
 namespace Craftdig;
 
-using System.IdentityModel.Tokens.Jwt;
-using Google.Apis.Auth.OAuth2;
-
 [Module]
-public class ModuleMultiplayerCredentials
+public class ModuleMultiplayerCredentials(Log log)
 {
     private Thread? thread;
     private CancellationTokenSource? cts;
@@ -12,54 +9,83 @@ public class ModuleMultiplayerCredentials
     private string? email;
 
     public bool NeedLogin => GoogleAuth.NeedLogin();
-    public string? Email => email;
+    public bool IsLoggingIn => thread?.IsAlive == true;
+    public string? Email => Volatile.Read(ref email);
 
     public void StartLogin()
     {
         if (thread?.IsAlive == true)
             StopLogin();
 
-        cts = new();
-        thread = new(() =>
+        var localCts = new CancellationTokenSource();
+        var token = localCts.Token;
+        cts = localCts;
+        thread = new(() => RunLogin(token))
         {
-            try
-            {
-                creds = GoogleAuth.Login(cts.Token);
-                var token = new JwtSecurityTokenHandler().ReadJwtToken(creds.Token.IdToken);
-                email = token.Claims.First((x) => x.Type == "email").Value;
-            }
-            catch { }
-        });
+            IsBackground = true,
+            Name = "Craftdig Google login",
+        };
         thread.Start();
-    }
-
-    public void WaitLogin()
-    {
-        thread?.Join();
     }
 
     public void StopLogin()
     {
         cts?.Cancel();
-        cts?.Dispose();
         thread?.Join();
+        cts?.Dispose();
         cts = null;
         thread = null;
     }
 
-    public string GetFreshToken(CancellationToken cancellationToken = default)
+    public string GetFreshToken(CancellationToken cancellationToken)
     {
-        if (creds == null)
-            throw new Exception();
+        var current = Volatile.Read(ref creds) ??
+            throw new InvalidOperationException("Multiplayer credentials are not signed in.");
 
-        GoogleAuth.RefreshToken(creds, cancellationToken);
-        return creds.Token.IdToken;
+        GoogleAuth.RefreshToken(current, cancellationToken);
+        return current.Token.IdToken;
     }
 
     public void Logout()
     {
-        creds = null;
-        email = null;
+        StopLogin();
+        Volatile.Write(ref creds, null);
+        Volatile.Write(ref email, null);
         GoogleAuth.Logout();
+    }
+
+    private void RunLogin(CancellationToken token)
+    {
+        try
+        {
+            var credential = GoogleAuth.Login(token);
+            string parsedEmail = ReadEmailClaim(credential.Token.IdToken);
+            Volatile.Write(ref creds, credential);
+            Volatile.Write(ref email, parsedEmail);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            log.Warn("Google login failed: {0}", e.Message);
+        }
+    }
+
+    private static string ReadEmailClaim(string idToken)
+    {
+        int firstDot = idToken.IndexOf('.');
+        int secondDot = firstDot >= 0 ? idToken.IndexOf('.', firstDot + 1) : -1;
+
+        if (firstDot < 0 || secondDot <= firstDot + 1)
+            throw new InvalidDataException("Google ID token does not contain a JWT payload.");
+
+        byte[] payload = Base64Url.DecodeFromChars(idToken.AsSpan(firstDot + 1, secondDot - firstDot - 1));
+        using var document = JsonDocument.Parse(payload);
+
+        if (!document.RootElement.TryGetProperty("email", out var prop) || prop.GetString() is not { } value)
+            throw new InvalidDataException("Google ID token does not contain an email claim.");
+
+        return value;
     }
 }

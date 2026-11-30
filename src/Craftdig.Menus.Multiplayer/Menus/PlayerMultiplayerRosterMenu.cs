@@ -2,9 +2,11 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMultiplayerRosterMenu(
-    AppStyle s,
+    RootText text,
     RootSprites sprites,
     RootUi ui,
+    AppStyle s,
+    AppSelector selector,
     WorldIdentityCache identityCache,
     WorldPingReceiver pings,
     PlayerIdentityPresentation presentation)
@@ -12,7 +14,8 @@ public class PlayerMultiplayerRosterMenu(
     public void Create(EntMut root)
     {
         IReadOnlyDictionary<Guid, PlayerIdentitySnapshot>? presentedPlayers = null;
-        List<EntMut> rosterRows = [];
+        var ordered = new List<(PlayerIdentitySnapshot Snapshot, string Name)>();
+        int rowCount = 0;
 
         Node(root, out var layer)
             .SizeRelativeV((1, 1));
@@ -21,7 +24,7 @@ public class PlayerMultiplayerRosterMenu(
                 .SizeRelativeV((0, 0))
                 .SizeF(() =>
                 {
-                    float height = HeaderHeight() + rosterRows.Count * RowHeight() + s.ItemSpacingS;
+                    float height = HeaderHeight() + rowCount * RowHeight() + s.ItemSpacingS;
                     var available = Vec2.Max(layer.SizeR - new Vec2(s.ItemSpacing * 2), Vec2.Zero);
                     return Vec2.Min(available, (s.ItemWidthL * 2, height));
                 })
@@ -41,14 +44,47 @@ public class PlayerMultiplayerRosterMenu(
 
                     Node(header, out var pingTitle)
                         .Mutate(PingColumn);
-                    SetText(pingTitle, "Server-reported ping", 24);
+                    BindFitFont(pingTitle, () => "Server-reported ping", 24);
                 }
 
                 Node(roster, out var body)
                     .SizeRelativeV((1, 1))
                     .SizeF(() => (0, -HeaderHeight() - s.ItemSpacingS))
                     .OffsetF(() => (0, HeaderHeight()));
-                s.Selector(body, out var list);
+                selector.Create(body, out var list);
+
+                var rows = NodesFor<Guid, (PlayerIdentitySnapshot Snapshot, string Name)>(
+                    list,
+                    entry => entry.Snapshot.PlayerId,
+                    parent =>
+                    {
+                        Guid playerId = default;
+                        string labelText = "";
+
+                        Node(parent, out var row)
+                            .SizeRelativeV((0, 0))
+                            .SizeF(() => (Math.Max(0, body.SizeR.X - s.ItemSpacingXL * 2), RowHeight()));
+                        {
+                            Node(row, out var identity)
+                                .Mutate(NameColumn);
+                            BindFitFont(identity, () => labelText, s.FontSize);
+
+                            Node(row, out var ping)
+                                .Mutate(PingColumn);
+                            BindFitFont(ping, () => FormatPing(playerId), 24);
+
+                            return new(row, entry =>
+                            {
+                                playerId = entry.Snapshot.PlayerId;
+                                var (formatted, color) = presentation.NameLabel(entry.Name, entry.Snapshot.Status);
+                                labelText = formatted;
+                                identity.Mutate().TextColorV(color);
+                            });
+                        }
+                    });
+
+                string titleText = "";
+                BindFitFont(title, () => titleText, s.FontSize);
 
                 roster.Mutate()
                     .RefreshIntervalV(TimeSpan.FromMilliseconds(200))
@@ -61,50 +97,33 @@ public class PlayerMultiplayerRosterMenu(
 
                         presentedPlayers = players;
                         presentation.Observe(players);
+                        ordered.Clear();
 
-                        foreach (var row in rosterRows)
-                            NodesRemove(list, row);
+                        foreach (var snapshot in players.Values)
+                        {
+                            if (snapshot.IsOnline)
+                                ordered.Add((snapshot, presentation.DisplayName(snapshot)));
+                        }
 
-                        rosterRows.Clear();
-                        var ordered = players.Values
-                            .Where(snapshot => snapshot.IsOnline)
-                            .Select(snapshot => (Snapshot: snapshot, Name: presentation.DisplayName(snapshot)))
-                            .ToArray();
-
-                        Array.Sort(ordered, (left, right) =>
+                        ordered.Sort((left, right) =>
                         {
                             int byName = StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
                             return byName != 0 ? byName : left.Snapshot.PlayerId.CompareTo(right.Snapshot.PlayerId);
                         });
 
-                        SetText(title, presentation.RosterTitle(ordered.Length), s.FontSize);
-
-                        foreach (var (snapshot, name) in ordered)
-                        {
-                            var (text, color) = presentation.NameLabel(name, snapshot.Status);
-                            Node(list, out var row)
-                                .SizeRelativeV((0, 0))
-                                .SizeF(() => (Math.Max(0, body.SizeR.X - s.ItemSpacingXL * 2), RowHeight()));
-                            {
-                                Node(row, out var identity)
-                                    .Mutate(NameColumn)
-                                    .TextColorV(color);
-                                SetText(identity, text, s.FontSize);
-
-                                Node(row, out var ping)
-                                    .Mutate(PingColumn);
-                                SetText(ping, pings.Milliseconds(snapshot.PlayerId) switch
-                                {
-                                    null => "—",
-                                    0 => "<1 ms",
-                                    var ms => $"{ms} ms",
-                                }, 24);
-                            }
-                            rosterRows.Add(row);
-                        }
+                        rowCount = ordered.Count;
+                        titleText = presentation.RosterTitle(rowCount);
+                        rows.Set(CollectionsMarshal.AsSpan(ordered));
                     });
             }
         }
+
+        ReadOnlySpan<char> FormatPing(Guid playerId) => pings.Milliseconds(playerId) switch
+        {
+            null => "—",
+            0 => "<1 ms",
+            var ms => text.Format("{0} ms", ms),
+        };
 
         bool StackColumns() => layer.SizeR.X < s.ItemWidth * 2;
         float RowHeight() => s.FontSize + s.ItemSpacing + (StackColumns() ? s.ItemSpacingXL : 0);
@@ -121,32 +140,23 @@ public class PlayerMultiplayerRosterMenu(
             .AlignmentV(Alignment.Right | Alignment.Bottom)
             .TextAlignmentV(Alignment.Right | Alignment.Vertical);
 
-        void SetText(EntMut label, string value, int maxFontSize)
+        void BindFitFont(EntMut label, Func<ReadOnlySpan<char>> value, int maxFontSize)
         {
-            float previousWidth = -1;
-            float previousScale = 0;
-            int fontSize = maxFontSize;
-
             label.Mutate()
-                .TextV(value)
+                .TextF(value)
                 .TextGlyphAlignmentSnapV(1)
                 .FontSizeF(() =>
                 {
                     float width = label.SizeR.X - s.ItemSpacing;
                     float scale = ui.Scale.Scale;
-
-                    if (width == previousWidth && scale == previousScale)
-                        return fontSize;
-
-                    previousWidth = width;
-                    previousScale = scale;
-                    fontSize = maxFontSize;
+                    var span = value();
+                    int fontSize = maxFontSize;
 
                     while (fontSize > 4)
                     {
                         var font = s.Font.Size(Math.Max(1, (int)(fontSize * scale)));
 
-                        if (sprites.Batch.Measure(font, value, scale) <= width * scale)
+                        if (sprites.Batch.Measure(font, span, scale) <= width * scale)
                             break;
 
                         fontSize -= 4;

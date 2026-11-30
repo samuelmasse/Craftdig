@@ -3,68 +3,87 @@ namespace Craftdig;
 [App]
 public class AppSettings
 {
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private readonly Log log;
     private readonly RootUi ui;
     private readonly RootScreen screen;
     private readonly AppRenderDistance renderDistance;
     private readonly AppPaths paths;
-    private readonly JsonSerializerOptions options;
     private readonly string file;
+    private SettingsData data = new();
 
-    private SettingsData data;
-
-    public AppSettings(RootUi ui, RootScreen screen, AppRenderDistance renderDistance, AppPaths paths)
+    public AppSettings(
+        Log log,
+        RootUi ui,
+        RootScreen screen,
+        AppRenderDistance renderDistance,
+        AppPaths paths)
     {
+        this.log = log;
         this.ui = ui;
         this.screen = screen;
         this.renderDistance = renderDistance;
         this.paths = paths;
-
-        data = new();
         file = Path.Join(paths.GamePath, "Settings.json");
 
-        options = new()
-        {
-            WriteIndented = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        };
-
-        try
-        {
-            var json = File.ReadAllText(file);
-            Apply(JsonSerializer.Deserialize<SettingsData>(json) ?? new());
-        }
-        catch { }
+        Load();
     }
 
     public float Scale
     {
         get => data.Scale ?? ui.Scale.Scale;
-        set => Apply(data with { Scale = value });
+        set => Apply(data with { Scale = value }, true);
     }
 
     public bool Vsync
     {
         get => data.Vsync ?? screen.IsVSyncEnabled;
-        set => Apply(data with { Vsync = value });
+        set => Apply(data with { Vsync = value }, true);
     }
 
     public bool Fullscreen
     {
         get => data.Fullscreen ?? screen.IsFullscreen;
-        set => Apply(data with { Fullscreen = value });
+        set => Apply(data with { Fullscreen = value }, true);
     }
 
     public int RenderDistance
     {
         get => data.RenderDistance ?? renderDistance.Far;
-        set => Apply(data with { RenderDistance = value });
+        set => Apply(data with { RenderDistance = value }, true);
     }
 
-    private void Apply(SettingsData value)
+    private void Load()
+    {
+        if (!File.Exists(file))
+            return;
+
+        try
+        {
+            var json = File.ReadAllText(file);
+            var loaded = JsonSerializer.Deserialize<SettingsData>(json);
+
+            if (loaded != null)
+                Apply(loaded, false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            log.Warn("Could not read settings from {0}: {1}", file, e.Message);
+        }
+    }
+
+    private void Apply(SettingsData value, bool persist)
     {
         var old = data;
         data = value;
-        Save();
+
+        if (persist)
+            Save();
 
         if (Scale != old.Scale)
             ui.Scale.Scale = Scale;
@@ -82,7 +101,7 @@ public class AppSettings
     private void Save()
     {
         Directory.CreateDirectory(paths.GamePath);
-        File.WriteAllText(file, JsonSerializer.Serialize(data, options));
+        File.WriteAllText(file, JsonSerializer.Serialize(data, SerializerOptions));
     }
 
     private record class SettingsData

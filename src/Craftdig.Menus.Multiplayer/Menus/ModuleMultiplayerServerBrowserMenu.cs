@@ -4,25 +4,18 @@ namespace Craftdig;
 public class ModuleMultiplayerServerBrowserMenu(
     RootText text,
     AppStyle s,
+    AppTextbox textbox,
+    AppSelector selector,
     AppClientOptions clientOptions,
-    ModuleScope module,
-    ModuleMultiplayerServerList serverList,
-    ModuleMultiplayerServerIcons serverIcons,
-    ModuleMultiplayerServerPinger serverPinger,
-    ModuleMultiplayerCredentials multiplayerCredentials,
-    ModuleMultiplayerConnectAction multiplayerConnectAction,
-    ModuleMultiplayerServerCache serverCache,
-    ModuleMultiplayerConnectMenu connectMenu,
-    ModuleMultiplayerConnectingMenu connectingMenu)
+    ModuleMultiplayerServerBrowserServices services,
+    ModuleMultiplayerBrowserMenus menus)
 {
-    public void Create(EntMut root)
+    public void Create(EntMut root, Action<EntMut> onLogout)
     {
         ServerEntry? selected = null;
         StringBuilder? user = clientOptions.NoAuthUser != null ? new(clientOptions.NoAuthUser) : null;
 
-        serverIcons.Clear();
-        serverCache.Prune(serverList.Servers);
-        serverPinger.PingAll(serverList.Servers);
+        services.PrepareBrowser();
 
         Node(root, out var topBar)
             .Mutate(s.TopBar);
@@ -41,7 +34,7 @@ public class ModuleMultiplayerServerBrowserMenu(
                 if (user != null)
                 {
                     Node(topBarContent)
-                        .Mutate(s.Textbox)
+                        .Mutate(textbox.Apply)
                         .SizeV((s.ItemWidthL, s.ItemHeight))
                         .TextboxStringBuilderV(user)
                         .TextboxOnTextUpdatedF(() =>
@@ -56,7 +49,7 @@ public class ModuleMultiplayerServerBrowserMenu(
                         .Mutate(s.Label)
                         .AlignmentV(Alignment.Horizontal)
                         .TextColorV(s.TextColorFaint)
-                        .TextV(multiplayerCredentials.Email ?? string.Empty);
+                        .TextV(services.Email ?? string.Empty);
                 }
             }
 
@@ -71,9 +64,9 @@ public class ModuleMultiplayerServerBrowserMenu(
                     .TextV("Logout")
                     .OnPressF(() =>
                     {
-                        multiplayerCredentials.Logout();
+                        services.Logout();
                         PopMenu(root);
-                        PushMenu(root, module.Get<ModuleMultiplayerLoginMenu>().Create);
+                        onLogout(root);
                     });
             }
         }
@@ -81,14 +74,13 @@ public class ModuleMultiplayerServerBrowserMenu(
         Node(root, out var middle)
             .Mutate(s.MiddleBar);
         {
-            s.Selector(middle, out var select);
+            selector.Create(middle, out var select);
 
-            for (int i = 0; i < serverList.Servers.Length; i++)
+            for (int i = 0; i < services.Servers.Length; i++)
             {
-                var server = serverList.Servers[i];
+                var server = services.Servers[i];
                 var itemHeight = 128;
-                var cachedDesc = serverCache.LoadDescription(server.Address);
-                var cachedIcon = serverCache.LoadIcon(server.Address);
+                var (cachedDesc, cachedIcon) = services.LoadCached(server.Address);
 
                 Node(select, out var item)
                     .Mutate(s.SelectorItem)
@@ -109,12 +101,12 @@ public class ModuleMultiplayerServerBrowserMenu(
                             .ColorV((0.2f, 0, 0.6f, 1))
                             .TextureF(() =>
                             {
-                                var result = serverPinger[server.Address];
+                                var result = services.PingResult(server.Address);
                                 var data = result?.IconData ?? cachedIcon;
-                                return data != null ? serverIcons[data] : null;
+                                return data != null ? services.IconTexture(data) : null;
                             });
 
-                        var start = DateTime.UtcNow;
+                        var start = Stopwatch.GetTimestamp();
                         var speed = TimeSpan.FromMilliseconds(150);
                         var wait = speed * 2;
 
@@ -134,10 +126,10 @@ public class ModuleMultiplayerServerBrowserMenu(
                                 .Mutate(s.Label)
                                 .TextF(() =>
                                 {
-                                    var result = serverPinger[server.Address];
+                                    var result = services.PingResult(server.Address);
                                     var desc = result?.Description ?? cachedDesc;
 
-                                    if (result is { Success: false })
+                                    if (result?.Success == false)
                                         return "Can't connect to server";
 
                                     if (desc != null)
@@ -147,7 +139,8 @@ public class ModuleMultiplayerServerBrowserMenu(
                                 })
                                 .TextColorF(() =>
                                 {
-                                    var result = serverPinger[server.Address];
+                                    var result = services.PingResult(server.Address);
+
                                     if (result?.Success == false)
                                         return (1, 0, 0, 1);
 
@@ -166,14 +159,13 @@ public class ModuleMultiplayerServerBrowserMenu(
                                 .AlignmentV(Alignment.Right)
                                 .TextF(() =>
                                 {
-                                    var result = serverPinger[server.Address];
-                                    var elapsed = DateTime.UtcNow - start;
+                                    var result = services.PingResult(server.Address);
+                                    var elapsed = Stopwatch.GetElapsedTime(start);
 
                                     if (result == null || elapsed < wait)
                                     {
-                                        var dots = (int)(elapsed / speed) % 3 + 1;
-                                        string Dot(int i) => dots >= i ? "." : "";
-                                        return text.Format("{0}{1}{2}", Dot(1), Dot(2), Dot(3));
+                                        int dots = (int)(elapsed / speed) % 3 + 1;
+                                        return dots switch { 1 => ".", 2 => "..", _ => "..." };
                                     }
 
                                     if (result.Ping.HasValue)
@@ -183,8 +175,8 @@ public class ModuleMultiplayerServerBrowserMenu(
                                 })
                                 .TextColorF(() =>
                                 {
-                                    var result = serverPinger[server.Address];
-                                    var elapsed = DateTime.UtcNow - start;
+                                    var result = services.PingResult(server.Address);
+                                    var elapsed = Stopwatch.GetElapsedTime(start);
 
                                     if (result == null || elapsed < wait)
                                         return (0, 1, 1, 1);
@@ -198,8 +190,8 @@ public class ModuleMultiplayerServerBrowserMenu(
                                 .TextColorV(s.TextColorFaint)
                                 .TextF(() =>
                                 {
-                                    var result = serverPinger[server.Address];
-                                    var elapsed = DateTime.UtcNow - start;
+                                    var result = services.PingResult(server.Address);
+                                    var elapsed = Stopwatch.GetElapsedTime(start);
 
                                     if (result?.CurrentPlayers != null && result?.MaxPlayers != null && elapsed >= wait)
                                         return text.Format("{0}/{1}", result.CurrentPlayers, result.MaxPlayers);
@@ -235,13 +227,12 @@ public class ModuleMultiplayerServerBrowserMenu(
                         Node(topRow)
                             .Mutate(s.Button)
                             .TextV("Direct Connect")
-                            .OnPressF(() => PushMenu(root, connectMenu.Create));
+                            .OnPressF(() => PushMenu(root, menus.Connect.Create));
 
                         Node(topRow)
                             .Mutate(s.Button)
                             .TextV("Add Server")
-                            .OnPressF(() => PushMenu(root, r =>
-                                module.Get<ModuleMultiplayerAddServerMenu>().Create(r, null)));
+                            .OnPressF(() => PushMenu(root, r => menus.AddServer.Create(r, null)));
                     }
 
                     Node(leftButtons, out var bottomRow)
@@ -251,15 +242,13 @@ public class ModuleMultiplayerServerBrowserMenu(
                             .Mutate(s.Button)
                             .TextV("Edit")
                             .IsInputDisabledF(() => selected == null)
-                            .OnPressF(() => PushMenu(root, r =>
-                                module.Get<ModuleMultiplayerAddServerMenu>().Create(r, selected)));
+                            .OnPressF(() => PushMenu(root, r => menus.AddServer.Create(r, selected)));
 
                         Node(bottomRow)
                             .Mutate(s.Button)
                             .TextV("Delete")
                             .IsInputDisabledF(() => selected == null)
-                            .OnPressF(() => PushMenu(root, r =>
-                                module.Get<ModuleMultiplayerDeleteServerMenu>().Create(r, selected!)));
+                            .OnPressF(() => PushMenu(root, r => menus.DeleteServer.Create(r, selected!)));
 
                         Node(bottomRow)
                             .Mutate(s.Button)
@@ -277,8 +266,8 @@ public class ModuleMultiplayerServerBrowserMenu(
 
         void Connect()
         {
-            multiplayerConnectAction.Start(selected!.Address);
-            PushMenu(root, connectingMenu.Create);
+            services.StartConnect(selected!.Address);
+            PushMenu(root, menus.Connecting.Create);
         }
     }
 }

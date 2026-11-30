@@ -2,10 +2,10 @@ namespace Craftdig;
 
 [DimensionLoader]
 public class DimensionServerLoader(
+    DimensionEntSyncCatalog catalog,
     DimensionEntIdxContext context,
     DimensionScratchedBag scratchedBag,
     DimensionEntScratched scratched,
-    DimensionServerEntTracker entTracker,
     DimensionServerEntDisposeTracker entDisposeTracker)
 {
     public void Run()
@@ -15,6 +15,8 @@ public class DimensionServerLoader(
         context.OnWrite<bool, WorldBackendComponents.IsLoading>(scratched.Mark);
         context.OnClearing(entDisposeTracker.Capture);
         context.OnDisposing(entDisposeTracker.Capture);
-        entTracker.Run();
+
+        foreach (var component in catalog.Components)
+            component.RegisterTracking(context, scratched.Mark);
     }
 }

@@ -8,17 +8,21 @@ public class ServerPlayerRequests(
     ServerPlayerProfileIds profileIds,
     ServerDefaults defaults)
 {
+    private const int MaxCommandsPerTick = 32;
+
     public void Tick(ReadOnlySpan<NetSocket> sockets)
     {
         foreach (var socket in sockets)
         {
-            var commands = socket.PlayerCommands;
-            int count = commands.Count;
-            while (count-- > 0 && socket.Connected && commands.TryPeek(out var command))
+            var commands = socket.ServerState.PlayerCommands;
+            int remaining = Math.Min(commands.Count, MaxCommandsPerTick);
+
+            while (remaining-- > 0 && socket.Connected && commands.TryPeek(out var command))
             {
                 // Joining or traveling can wait for another tick without blocking other players.
                 if (!TryApply(socket, command))
                     break;
+
                 commands.TryDequeue(out _);
             }
         }
@@ -28,31 +32,36 @@ public class ServerPlayerRequests(
     {
         if (command.Type == Commands.SpawnPlayer)
             return TryJoin(socket);
+
+        var dimState = socket.DimensionState;
+
         if (command.Type == Commands.DimensionReady)
         {
-            socket.AwaitingDimensionReady = false;
+            dimState.AwaitingDimensionReady = false;
             return true;
         }
 
         // The client sends DimensionReady after it has stopped sending commands for the old view.
-        if (socket.AwaitingDimensionReady)
+        if (dimState.AwaitingDimensionReady)
             return true;
-        if (command.Type == Commands.DevCycleDimension)
-            return !defaults.EnableDevTravel || socket.PlayerSpawnPhase != PlayerSpawnPhase.Active ||
-                !socket.SocketPlayer.IsCreativePlayer || TryTravel(socket);
 
-        if (socket.PlayerSpawnPhase != PlayerSpawnPhase.Active)
+        if (command.Type == Commands.DevCycleDimension)
+            return !defaults.EnableDevTravel || dimState.SpawnPhase != PlayerSpawnPhase.Active ||
+                !dimState.Player.IsCreativePlayer || TryTravel(socket);
+
+        if (dimState.SpawnPhase != PlayerSpawnPhase.Active)
         {
             log.Warn("Socket {0} tried to perform a dimension action before activation", socket.Tag);
             socket.Disconnect();
             return true;
         }
 
-        var dimension = socket.DimensionScope;
+        var dimension = socket.WorldState.DimensionScope!;
+
         switch (command.Type)
         {
             case Commands.MovePlayer:
-                socket.SocketPlayer.PendingMovement!.Enqueue(command.Movement);
+                dimState.Player.PendingMovement!.Enqueue(command.Movement);
                 break;
             case Commands.InventoryAction:
                 dimension.Get<DimensionInventoryActions>().Apply(socket, command.Inventory);
@@ -61,12 +70,15 @@ public class ServerPlayerRequests(
                 dimension.Get<DimensionChunkStreamerRequester>().Forget(socket, command.ChunkLocation);
                 break;
         }
+
         return true;
     }
 
     private bool TryJoin(NetSocket socket)
     {
-        var id = profileIds.Get(socket.AuthenticatedUid!);
+        var serverState = socket.ServerState;
+        var id = profileIds.Get(serverState.AuthenticatedUid!);
+
         if (profiles.Open(id, out var profile, out var record) is { } problem)
         {
             log.Error("Refusing to spawn player {0}: {1}", socket.Tag, problem);
@@ -74,27 +86,30 @@ public class ServerPlayerRequests(
             return true;
         }
 
-        var name = socket.IdentitySession == null ? Encoding.ASCII.GetBytes(socket.AuthenticatedUsername!) : null;
+        var name = serverState.IdentitySession == null ? Encoding.ASCII.GetBytes(serverState.AuthenticatedUsername!) : null;
         return dimensions.ForPlayer(profile).Get<DimensionPlayerSpawner>().TrySpawn(socket, profile, record, name);
     }
 
     private bool TryTravel(NetSocket socket)
     {
-        var source = socket.DimensionScope;
+        var source = socket.WorldState.DimensionScope!;
         var dimension = source.Get<DimensionEnt>();
         var next = dimension.NextDevDimension;
+
         if (next == default)
             return true;
 
         var target = dimensions.Get(next);
+
         if (!target.Get<DimensionPlayerTravel>().ArrivalLoaded)
             return false;
 
-        if (dimensions.TryMovePlayer(socket.SocketPlayer.Id, dimension, next, out var player))
+        if (dimensions.TryMovePlayer(socket.DimensionState.Player.Id, dimension, next, out var player))
         {
             source.Get<DimensionSockets>().Remove(socket);
             target.Get<DimensionPlayerSpawner>().Prepare(socket, player);
         }
+
         return true;
     }
 }

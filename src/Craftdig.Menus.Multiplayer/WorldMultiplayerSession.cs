@@ -2,49 +2,61 @@ namespace Craftdig;
 
 [World]
 public class WorldMultiplayerSession(
-    RootState state,
     InjectorScopeGraph graph,
+    RootState state,
     ModuleScope module,
     ModuleWorldSession session,
-    WorldModuleIndices indices,
     WorldScope world,
-    WorldIdentityRefresh identityRefresh,
-    WorldPresenceClient presence,
-    WorldIdentitySession identity,
-    WorldSocket socket,
-    WorldSocketLoop transport)
+    WorldModuleIndices indices,
+    WorldMultiplayerRuntime runtime)
 {
-    private DimensionScope? view;
-    private PlayerScope? player;
+    private ViewState active;
 
     public void Open()
     {
-        identityRefresh.Start();
-        presence.Start();
-        transport.Start();
-        socket.Send<SpawnPlayerCommand>();
+        runtime.Start();
         state.Current = world.New<WorldMultiplayerWaitingState>();
     }
 
     public bool UpdateView()
     {
-        if (!socket.Connected)
+        if (!runtime.Connected)
         {
             state.Current = module.New<ModuleMultiplayerDisconnectedState>();
             session.Unload();
             return true;
         }
 
-        if (transport.PendingArrival is not { } arrival)
+        if (runtime.PendingArrival is not { } arrival)
             return false;
 
         if (!indices.Contains(arrival.DimensionIndex) || !indices[arrival.DimensionIndex].IsDimension ||
             arrival.SideLength == 0 || arrival.SideLength % 2 == 0)
         {
-            socket.Disconnect();
+            runtime.Disconnect();
             return true;
         }
 
+        OpenView(arrival);
+        return true;
+    }
+
+    public void Close()
+    {
+        runtime.Stop();
+        CloseView();
+        world.Get<WorldEntReplicas>().Clear();
+        graph.End(world, ending =>
+        {
+            var loader = ending.Scope<WorldLoaderScope>();
+            loader.Get<WorldFrontendUnloader>().Run();
+            loader.Get<WorldUnloader>().Run();
+        });
+        runtime.ReleaseSocket();
+    }
+
+    private void OpenView(BeginTerrainLoadCommand arrival)
+    {
         var definition = indices[arrival.DimensionIndex];
         var nextView = graph.Scope<DimensionScope>(world, definition.Name).With(new DimensionEnt(definition));
         graph.Run<DimensionLoaderScope>(nextView, "Dimension load", loader =>
@@ -64,51 +76,40 @@ public class WorldMultiplayerSession(
         var unload = nextView.Get<DimensionChunkUnloaderHandlers>();
         unload.Add(nextView.Get<DimensionChunkFrontendUnloader>().Unload);
         unload.Add(nextPlayer.Get<PlayerChunkClientUnloader>().Unload);
+        nextPlayer.Get<PlayerMetrics>().Start();
         nextPlayer.Get<PlayerDimensionReceivers>().Bind();
         nextPlayer.New<PlayerMultiplayerLoadingState>().Open(new(arrival.CenterCloc, arrival.SideLength));
         CloseView();
-        view = nextView;
-        player = nextPlayer;
-        transport.ViewReady();
-        return true;
-    }
-
-    public void Close()
-    {
-        presence.Stop();
-        identityRefresh.Stop();
-        transport.Stop();
-        identity.Dispose();
-        CloseView();
-        graph.End(world, ending =>
-        {
-            var loader = ending.Scope<WorldLoaderScope>();
-            loader.Get<WorldFrontendUnloader>().Run();
-            loader.Get<WorldUnloader>().Run();
-        });
-        socket.ReleaseState();
+        active = new() { View = nextView, Player = nextPlayer };
+        runtime.ViewReady();
     }
 
     private void CloseView()
     {
-        if (player == null || view == null)
+        if (active.Player == null || active.View == null)
             return;
 
-        player.Get<PlayerEntUpdateQueue>().Clear();
-        player.Get<PlayerEntReplicas>().Clear();
-        graph.End(player, ending =>
+        active.Player.Get<PlayerMetrics>().Stop();
+        active.Player.Get<PlayerEntUpdateQueue>().Clear();
+        active.Player.Get<PlayerEntReplicas>().Clear();
+        graph.End(active.Player, ending =>
         {
             var loader = ending.Scope<PlayerLoaderScope>();
             loader.Get<PlayerFrontendUnloader>().Run();
             loader.Get<PlayerUnloader>().Run();
         });
-        graph.End(view, ending =>
+        graph.End(active.View, ending =>
         {
             var loader = ending.Scope<DimensionLoaderScope>();
             loader.Get<DimensionFrontendUnloader>().Run();
             loader.Get<DimensionUnloader>().Run();
         });
-        player = null;
-        view = null;
+        active = default;
+    }
+
+    private struct ViewState
+    {
+        public DimensionScope? View;
+        public PlayerScope? Player;
     }
 }

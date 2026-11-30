@@ -11,7 +11,9 @@ public ref struct EntUpdateWriter(Span<byte> data)
     public readonly int Length => length;
     private readonly int Remaining => data.Length - length;
 
-    public bool TryWriteCreate(Guid id, EntCreateFlags flags = EntCreateFlags.None)
+    public bool TryWriteCreate(Guid id) => TryWriteCreate(id, EntCreateFlags.None);
+
+    public bool TryWriteCreate(Guid id, EntCreateFlags flags)
     {
         if (Remaining < Unsafe.SizeOf<EntCreateRecord>())
             return false;

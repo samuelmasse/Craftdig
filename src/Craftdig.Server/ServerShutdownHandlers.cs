@@ -3,20 +3,19 @@ namespace Craftdig;
 [Server]
 public class ServerShutdownHandlers(Log log, ServerShutdownAction shutdown)
 {
+    private readonly Lock gate = new();
     private bool shuttingDown;
 
     public void Register()
     {
         Console.CancelKeyPress += OnCancel;
         AppDomain.CurrentDomain.ProcessExit += OnExit;
-        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
     }
 
     public void Unregister()
     {
         Console.CancelKeyPress -= OnCancel;
         AppDomain.CurrentDomain.ProcessExit -= OnExit;
-        AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
     }
 
     private void OnCancel(object? sender, ConsoleCancelEventArgs args)
@@ -27,17 +26,15 @@ public class ServerShutdownHandlers(Log log, ServerShutdownAction shutdown)
 
     private void OnExit(object? sender, EventArgs args) => ShutDown();
 
-    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs args) => ShutDown();
-
     private void ShutDown()
     {
-        lock (this)
+        lock (gate)
         {
             if (shuttingDown)
                 return;
 
             shuttingDown = true;
-            log.Info("Received SIGTERM");
+            log.Info("Shutdown requested");
             shutdown.Run();
         }
     }

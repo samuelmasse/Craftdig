@@ -1,37 +1,42 @@
 namespace Craftdig;
 
 [Server]
-public class ServerKicker(Log log, ServerSockets sockets, ServerAuth auth)
+public class ServerKicker(Log log, ServerAuth auth)
 {
+    private static readonly TimeSpan AuthTimeout = TimeSpan.FromSeconds(30);
+
     private readonly List<(NetSocket Socket, ServerIdentitySessionSnapshot Identity)> expiryCandidates = [];
 
-    public void Tick()
+    public void Tick(ReadOnlySpan<NetSocket> connected)
     {
         var now = DateTimeOffset.UtcNow;
+        long nowTimestamp = Stopwatch.GetTimestamp();
         int count = 0;
         int unauthenticatedKicked = 0;
         int expiredKicked = 0;
         expiryCandidates.Clear();
 
-        sockets.ForEach(ns =>
+        foreach (var ns in connected)
         {
-            if (ns.IsAuthenticated)
+            var state = ns.ServerState;
+
+            if (state.IsAuthenticated)
             {
-                if (ns.IdentitySession is { } identity && identity.Ticket.ExpiresAt <= now)
+                if (state.IdentitySession is { } identity && identity.Ticket.ExpiresAt <= now)
                     expiryCandidates.Add((ns, identity));
-                return;
+
+                continue;
             }
 
             count++;
 
-            var dt = now - ns.ConnectedTime;
-            if (dt.TotalSeconds < 30)
-                return;
+            if (Stopwatch.GetElapsedTime(state.ConnectedTimestamp, nowTimestamp) < AuthTimeout)
+                continue;
 
             log.Warn("Kicking socket {0}", ns.Tag);
             ns.Disconnect();
             unauthenticatedKicked++;
-        });
+        }
 
         foreach (var candidate in expiryCandidates)
         {
@@ -41,6 +46,7 @@ public class ServerKicker(Log log, ServerSockets sockets, ServerAuth auth)
 
         if (count > 0)
             log.Debug("There are {0} unauthenticated sockets", count - unauthenticatedKicked);
+
         if (expiredKicked > 0)
             log.Info("Kicked {0} sockets with expired Identity tickets", expiredKicked);
     }
