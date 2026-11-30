@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class ServerPublicContextsTest
+public class ServerPublicContextsTest
 {
     [TestMethod]
     public void EmptyConfiguration_FailsClosedAndLogsAWarning()

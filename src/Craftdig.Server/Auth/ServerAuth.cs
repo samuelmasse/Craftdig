@@ -219,15 +219,24 @@ public class ServerAuth(
                 return null;
             }
 
-            state.IdentitySession = installed;
-            state.PresenceConnection = registration.Connection;
-            state.AuthenticatedUid = ticket.PlayerId.ToString("D");
-            state.AuthenticatedUsername = ticket.Username;
-            state.IsAuthenticated = true;
-            state.AuthChallenge = null;
-            socket.Tag = ticket.Username;
+            ApplyInstalledSession(socket, state, installed, registration);
             return (installed, registration, refresh);
         }
+    }
+
+    private static void ApplyInstalledSession(
+        NetSocket socket,
+        ServerSocketState state,
+        ServerIdentitySessionSnapshot installed,
+        ServerPresenceRegistration registration)
+    {
+        state.IdentitySession = installed;
+        state.PresenceConnection = registration.Connection;
+        state.AuthenticatedUid = installed.Ticket.PlayerId.ToString("D");
+        state.AuthenticatedUsername = installed.Ticket.Username;
+        state.IsAuthenticated = true;
+        state.AuthChallenge = null;
+        socket.Tag = installed.Ticket.Username;
     }
 
     private static bool VerifyProofOfPossession(

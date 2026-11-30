@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal enum PlayerPresenceLane
+public enum WorldPresenceLane
 {
     Identity,
     Round,

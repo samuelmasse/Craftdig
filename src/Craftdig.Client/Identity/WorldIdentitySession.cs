@@ -1,11 +1,16 @@
 namespace Craftdig;
 
 [World]
-public sealed class WorldIdentitySession : IDisposable
+public class WorldIdentitySession : IDisposable
 {
     private readonly Lock gate = new();
     private ECDsa? signingKey;
     private ValidatedIdentityTicket? currentTicket;
+
+    public readonly bool IdentityEnabled;
+    public readonly ServerContext? ServerContext;
+    public readonly SessionId SessionId;
+    public readonly P256PublicKey PublicKey;
 
     private WorldIdentitySession(
         bool identityEnabled,
@@ -20,11 +25,6 @@ public sealed class WorldIdentitySession : IDisposable
         this.signingKey = signingKey;
         PublicKey = publicKey;
     }
-
-    public readonly bool IdentityEnabled;
-    public readonly ServerContext? ServerContext;
-    public readonly SessionId SessionId;
-    public readonly P256PublicKey PublicKey;
 
     public static WorldIdentitySession CreateAuthenticated(ServerContext serverContext)
     {
@@ -41,7 +41,10 @@ public sealed class WorldIdentitySession : IDisposable
         return new(true, serverContext, SessionId.CreateRandom(), key, publicKey);
     }
 
-    public static WorldIdentitySession CreateUnverified(ServerContext? serverContext = null) =>
+    public static WorldIdentitySession CreateUnverified() =>
+        new(false, null, default, null, default);
+
+    public static WorldIdentitySession CreateUnverified(ServerContext serverContext) =>
         new(false, serverContext, default, null, default);
 
     public ValidatedIdentityTicket? GetCurrentTicket()

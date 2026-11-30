@@ -5,7 +5,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Using Include="Microsoft.IdentityModel.Tokens" />
         <Using Include="System.Text.Json" />
     </ItemGroup>
 

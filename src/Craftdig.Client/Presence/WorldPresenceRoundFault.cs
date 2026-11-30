@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public enum PlayerPresenceRoundFault
+public enum WorldPresenceRoundFault
 {
     None,
     ChunkMismatch,

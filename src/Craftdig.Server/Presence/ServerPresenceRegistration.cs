@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public sealed class ServerPresenceRegistration(
+public class ServerPresenceRegistration(
     ServerPresenceConnection connection,
     ServerIdentitySessionSnapshot? identity,
     bool refresh)

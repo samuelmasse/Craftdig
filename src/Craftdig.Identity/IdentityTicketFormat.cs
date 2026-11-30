@@ -2,6 +2,7 @@ namespace Craftdig;
 
 public static class IdentityTicketFormat
 {
+    public const string Algorithm = "RS256";
     public const string TicketType = "craftdig-multiplayer-ticket+jwt";
     public const string Issuer = "craftdig-auth";
     public const string Audience = "craftdig:multiplayer:v1";

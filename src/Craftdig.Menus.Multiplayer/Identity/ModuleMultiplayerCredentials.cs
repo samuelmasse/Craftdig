@@ -1,14 +1,14 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleMultiplayerCredentials(Log log)
+public class ModuleMultiplayerCredentials(Log log, ModuleGoogleAuth googleAuth)
 {
     private Thread? thread;
     private CancellationTokenSource? cts;
     private UserCredential? creds;
     private string? email;
 
-    public bool NeedLogin => GoogleAuth.NeedLogin();
+    public bool NeedLogin => googleAuth.NeedLogin();
     public bool IsLoggingIn => thread?.IsAlive == true;
     public string? Email => Volatile.Read(ref email);
 
@@ -42,7 +42,7 @@ public class ModuleMultiplayerCredentials(Log log)
         var current = Volatile.Read(ref creds) ??
             throw new InvalidOperationException("Multiplayer credentials are not signed in.");
 
-        GoogleAuth.RefreshToken(current, cancellationToken);
+        googleAuth.RefreshToken(current, cancellationToken);
         return current.Token.IdToken;
     }
 
@@ -51,14 +51,14 @@ public class ModuleMultiplayerCredentials(Log log)
         StopLogin();
         Volatile.Write(ref creds, null);
         Volatile.Write(ref email, null);
-        GoogleAuth.Logout();
+        googleAuth.Logout();
     }
 
     private void RunLogin(CancellationToken token)
     {
         try
         {
-            var credential = GoogleAuth.Login(token);
+            var credential = googleAuth.Login(token);
             string parsedEmail = ReadEmailClaim(credential.Token.IdToken);
             Volatile.Write(ref creds, credential);
             Volatile.Write(ref email, parsedEmail);

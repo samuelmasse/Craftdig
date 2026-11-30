@@ -1,3 +1,3 @@
 namespace Craftdig;
 
-public sealed record ServerAuthChallenge(Nonce256 Nonce);
+public record ServerAuthChallenge(Nonce256 Nonce);

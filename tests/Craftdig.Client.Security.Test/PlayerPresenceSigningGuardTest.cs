@@ -1,12 +1,12 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class PlayerPresenceSigningGuardTest
+public class PlayerPresenceSigningGuardTest
 {
     [TestMethod]
     public void Guard_RejectsReplayAndCapsRecentRoundsUntilOriginalDeadlineExpires()
     {
-        var guard = new PlayerPresenceSigningGuard(2);
+        var guard = new WorldPresenceSigningGuard(2);
         Hash256 first = ClientTestData.Hash(1);
         Hash256 second = ClientTestData.Hash(2);
         Hash256 third = ClientTestData.Hash(3);

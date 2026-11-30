@@ -1,20 +1,31 @@
 namespace Craftdig;
 
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using Microsoft.IdentityModel.Tokens;
-
 [Module]
-public class ModuleIdentityTicketClient(
-    Log log,
-    ModuleMultiplayerCredentials credentials,
-    ModuleIdentityTrust identityTrust,
-    AppDevIdentityConfig dev)
+public class ModuleIdentityTicketClient
 {
     private const string TicketUrl = "https://craftdig.io/api/GetToken";
     private const int MaxResponseBytes = 8 * 1024;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
+
+    private readonly Log log;
+    private readonly AppDevIdentityConfig dev;
+    private readonly ModuleMultiplayerCredentials credentials;
+    private readonly ModuleIdentityTrust identityTrust;
     private readonly HttpClient http = new();
+
+    public ModuleIdentityTicketClient(
+        Log log,
+        AppDevIdentityConfig dev,
+        ModuleMenuUnload unload,
+        ModuleMultiplayerCredentials credentials,
+        ModuleIdentityTrust identityTrust)
+    {
+        this.log = log;
+        this.dev = dev;
+        this.credentials = credentials;
+        this.identityTrust = identityTrust;
+        unload.Add(DisposeResources);
+    }
 
     public ValidatedIdentityTicket Request(WorldIdentitySession session, CancellationToken cancellationToken)
     {
@@ -34,12 +45,18 @@ public class ModuleIdentityTicketClient(
         return ValidateIssuedTicket(session, rawTicket, timeout.Token);
     }
 
+    private void DisposeResources()
+    {
+        http.Dispose();
+        identityTrust.Dispose();
+    }
+
     private ValidatedIdentityTicket IssueDevTicket(WorldIdentitySession session, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(dev.Name))
             throw new InvalidOperationException("Dev identity is enabled but no dev identity name is configured.");
 
-        var key = DevIdentityKey.LoadOrCreate(DevIdentityKey.DefaultPath);
+        using var key = DevIdentityKey.LoadOrCreate(DevIdentityKey.DefaultPath);
         byte[] rawTicket = new DevIdentityTicketIssuer(key).Issue(
             DevIdentityKey.PlayerId(dev.Name),
             dev.Name,
@@ -56,6 +73,7 @@ public class ModuleIdentityTicketClient(
     {
         using var request = BuildTicketRequest(session, cancellationToken);
         using var response = http.Send(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
         if (!response.IsSuccessStatusCode)
         {
             log.Warn("Identity rejected the multiplayer ticket request with HTTP {0}", (int)response.StatusCode);
@@ -95,8 +113,8 @@ public class ModuleIdentityTicketClient(
                 {
                     kty = "EC",
                     crv = "P-256",
-                    x = Base64UrlEncoder.Encode(xBytes),
-                    y = Base64UrlEncoder.Encode(yBytes),
+                    x = Base64Url.EncodeToString(xBytes),
+                    y = Base64Url.EncodeToString(yBytes),
                 },
             }),
         };
@@ -110,9 +128,9 @@ public class ModuleIdentityTicketClient(
     {
         using var document = JsonDocument.Parse(responseBytes, new() { MaxDepth = 3 });
         var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1 ||
-            !root.TryGetProperty("jwt", out var jwtProperty) || jwtProperty.ValueKind != JsonValueKind.String ||
-            jwtProperty.GetString() is not { } jwt)
+
+        if (!StrictJson.HasPropertyCount(root, 1) ||
+            !StrictJson.TryGetString(root, "jwt", out string? jwt))
         {
             log.Warn("Rejecting Identity ticket response because its JSON envelope is not canonical");
             throw new InvalidDataException("Craftdig Identity returned an invalid multiplayer ticket response.");
@@ -127,6 +145,7 @@ public class ModuleIdentityTicketClient(
         CancellationToken cancellationToken)
     {
         var ticket = identityTrust.Validate(rawTicket, session.ServerContext!, out var failure, cancellationToken);
+
         if (ticket == null)
         {
             log.Warn("Rejecting Identity ticket; validation stage: {0}", failure);
@@ -147,7 +166,9 @@ public class ModuleIdentityTicketClient(
 
         log.Info(
             "Identity ticket acquisition succeeded for player {0}; issued at {1}; expires at {2}",
-            ticket.PlayerId, ticket.IssuedAt, ticket.ExpiresAt);
+            ticket.PlayerId,
+            ticket.IssuedAt,
+            ticket.ExpiresAt);
         return ticket;
     }
 }

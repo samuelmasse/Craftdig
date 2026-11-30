@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class ServerIdentitySessionEventsTest
+public class ServerIdentitySessionEventsTest
 {
     [TestMethod]
     public void Constructor_RejectsPlayerCapacityAbovePresenceLimit()
@@ -17,7 +17,7 @@ public sealed class ServerIdentitySessionEventsTest
     [TestMethod]
     public void InitialRegistration_ReservesCapacityAndSessionIdUntilDisconnect()
     {
-        var capacityEvents = new ServerIdentitySessionEvents(new() { MaxPlayers = 1 });
+        using var capacityEvents = new ServerIdentitySessionEvents(new() { MaxPlayers = 1 });
         var firstSocket = CreateSocket(1);
         var secondSocket = CreateSocket(2);
         try
@@ -38,7 +38,7 @@ public sealed class ServerIdentitySessionEventsTest
             secondSocket.ReleaseState();
         }
 
-        var sessionEvents = new ServerIdentitySessionEvents(new() { MaxPlayers = 2 });
+        using var sessionEvents = new ServerIdentitySessionEvents(new() { MaxPlayers = 2 });
         var duplicateSessionId = SessionId.CreateRandom();
         var identity = CreateIdentity(duplicateSessionId);
         firstSocket = CreateSocket(3);
@@ -64,7 +64,7 @@ public sealed class ServerIdentitySessionEventsTest
     [TestMethod]
     public void ProofInbox_AllowsTwoRoundsAndTreatsSameRoundAsIdempotent()
     {
-        var events = new ServerIdentitySessionEvents(new() { MaxPlayers = 1 });
+        using var events = new ServerIdentitySessionEvents(new() { MaxPlayers = 1 });
         var socket = CreateSocket(1);
         try
         {

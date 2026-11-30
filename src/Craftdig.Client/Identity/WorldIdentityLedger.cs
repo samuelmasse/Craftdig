@@ -1,6 +1,7 @@
 namespace Craftdig;
 
-internal sealed class PlayerIdentityLedger
+[World]
+public class WorldIdentityLedger
 {
     private readonly Dictionary<Hash256, ValidatedIdentityTicket> ticketsByHash = [];
     private readonly Dictionary<Guid, Hash256> currentTicketByPlayerId = [];
@@ -22,39 +23,37 @@ internal sealed class PlayerIdentityLedger
             ? ticketsByHash.GetValueOrDefault(currentHash)
             : null;
 
-    public PlayerIdentityLedgerChange Add(ValidatedIdentityTicket ticket, ReadOnlySpan<byte> rawTicket)
+    public WorldIdentityLedgerChange Add(ValidatedIdentityTicket ticket, ReadOnlySpan<byte> rawTicket)
     {
         if (ticketsByHash.TryGetValue(ticket.TicketHash, out var existing))
         {
             return existing.RawTicket.SequenceEqual(rawTicket)
-                ? PlayerIdentityLedgerChange.None
-                : PlayerIdentityLedgerChange.Invalidating(existing.PlayerId, ticket.PlayerId);
+                ? WorldIdentityLedgerChange.None
+                : WorldIdentityLedgerChange.Invalidating(existing.PlayerId, ticket.PlayerId);
         }
 
         if (!ticketHistoryByPlayerId.ContainsKey(ticket.PlayerId) &&
             ticketHistoryByPlayerId.Count >= ProtocolLimits.MaxPresencePlayers)
-        {
-            return PlayerIdentityLedgerChange.None;
-        }
+            return WorldIdentityLedgerChange.None;
 
         var change = RecordBindings(ticket) with { Stored = true };
         ticketsByHash.Add(ticket.TicketHash, ticket);
+
         if (!ticketHistoryByPlayerId.TryGetValue(ticket.PlayerId, out var history))
         {
             history = [];
             ticketHistoryByPlayerId.Add(ticket.PlayerId, history);
         }
+
         history.Add(ticket.TicketHash);
 
         if (!currentTicketByPlayerId.TryGetValue(ticket.PlayerId, out var currentHash) ||
             ticket.IssuedAt >= ticketsByHash[currentHash].IssuedAt)
-        {
             currentTicketByPlayerId[ticket.PlayerId] = ticket.TicketHash;
-        }
 
         if (history.Count > 2)
         {
-            var oldestHash = history.MinBy(hash => ticketsByHash[hash].IssuedAt);
+            var oldestHash = FindOldestTicket(history);
             history.Remove(oldestHash);
             ticketsByHash.Remove(oldestHash);
             change = change with { EvictedTicket = oldestHash };
@@ -63,10 +62,12 @@ internal sealed class PlayerIdentityLedger
         return change;
     }
 
-    public HashSet<Hash256> Forget(Guid playerId)
+    public HashSet<Hash256> Forget(Guid playerId, out P256PublicKey? removedPublicKey)
     {
+        removedPublicKey = null;
         currentTicketByPlayerId.Remove(playerId);
         var removedHashes = new HashSet<Hash256>();
+
         if (ticketHistoryByPlayerId.Remove(playerId, out var history))
         {
             foreach (var ticketHash in history)
@@ -78,9 +79,12 @@ internal sealed class PlayerIdentityLedger
 
         if (bindingByPlayerId.Remove(playerId, out var binding))
         {
+            removedPublicKey = binding.PublicKey;
+
             if (bindingBySessionId.TryGetValue(binding.SessionId, out var sessionBinding) &&
                 sessionBinding.PlayerId == playerId)
                 bindingBySessionId.Remove(binding.SessionId);
+
             if (bindingByPublicKey.TryGetValue(binding.PublicKey, out var keyBinding) &&
                 keyBinding.PlayerId == playerId)
                 bindingByPublicKey.Remove(binding.PublicKey);
@@ -99,9 +103,30 @@ internal sealed class PlayerIdentityLedger
         bindingByPublicKey.Clear();
     }
 
-    private PlayerIdentityLedgerChange RecordBindings(ValidatedIdentityTicket ticket)
+    private Hash256 FindOldestTicket(List<Hash256> history)
+    {
+        var oldestHash = history[0];
+        var oldestIssuedAt = ticketsByHash[oldestHash].IssuedAt;
+
+        for (int i = 1; i < history.Count; i++)
+        {
+            var candidate = history[i];
+            var issuedAt = ticketsByHash[candidate].IssuedAt;
+
+            if (issuedAt < oldestIssuedAt)
+            {
+                oldestHash = candidate;
+                oldestIssuedAt = issuedAt;
+            }
+        }
+
+        return oldestHash;
+    }
+
+    private WorldIdentityLedgerChange RecordBindings(ValidatedIdentityTicket ticket)
     {
         List<Guid>? invalid = null;
+
         if (bindingByPlayerId.TryGetValue(ticket.PlayerId, out var playerBinding) &&
             (playerBinding.SessionId != ticket.SessionId || playerBinding.PublicKey != ticket.PublicKey))
             Invalidate(ref invalid, ticket.PlayerId);
@@ -127,6 +152,7 @@ internal sealed class PlayerIdentityLedger
     private static void Invalidate(ref List<Guid>? invalid, params ReadOnlySpan<Guid> playerIds)
     {
         invalid ??= [];
+
         foreach (Guid playerId in playerIds)
         {
             if (!invalid.Contains(playerId))

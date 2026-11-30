@@ -1,12 +1,36 @@
 namespace Craftdig;
 
-using System.Text.Json;
-
 // Development-only local issuer: signs a real v1 multiplayer ticket with the dev key so the normal
 // client and server verification paths run unchanged. Never registered in a production build.
-public sealed class DevIdentityTicketIssuer(DevIdentityKey key)
+public class DevIdentityTicketIssuer(DevIdentityKey key)
 {
     public byte[] Issue(
+        Guid playerId,
+        string username,
+        SessionId sessionId,
+        ServerContext context,
+        P256PublicKey publicKey,
+        DateTimeOffset issuedAt,
+        TimeSpan lifetime)
+    {
+        string header = JsonSerializer.Serialize(new
+        {
+            alg = IdentityTicketFormat.Algorithm,
+            kid = DevIdentityKey.KeyId,
+            typ = IdentityTicketFormat.TicketType,
+        });
+        string claims = SerializeClaims(playerId, username, sessionId, context, publicKey, issuedAt, lifetime);
+        string encodedHeader = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header));
+        string encodedClaims = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(claims));
+        string signingInput = $"{encodedHeader}.{encodedClaims}";
+        byte[] signature = key.Signer.SignData(
+            Encoding.ASCII.GetBytes(signingInput),
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
+        return Encoding.ASCII.GetBytes($"{signingInput}.{Base64Url.EncodeToString(signature)}");
+    }
+
+    private static string SerializeClaims(
         Guid playerId,
         string username,
         SessionId sessionId,
@@ -20,13 +44,7 @@ public sealed class DevIdentityTicketIssuer(DevIdentityKey key)
         publicKey.X.TryWrite(xBytes);
         publicKey.Y.TryWrite(yBytes);
 
-        string header = JsonSerializer.Serialize(new
-        {
-            alg = "RS256",
-            kid = DevIdentityKey.KeyId,
-            typ = IdentityTicketFormat.TicketType,
-        });
-        string claims = JsonSerializer.Serialize(new
+        return JsonSerializer.Serialize(new
         {
             iss = IdentityTicketFormat.Issuer,
             aud = IdentityTicketFormat.Audience,
@@ -45,18 +63,10 @@ public sealed class DevIdentityTicketIssuer(DevIdentityKey key)
                 {
                     kty = "EC",
                     crv = "P-256",
-                    x = Base64UrlEncoder.Encode(xBytes),
-                    y = Base64UrlEncoder.Encode(yBytes),
+                    x = Base64Url.EncodeToString(xBytes),
+                    y = Base64Url.EncodeToString(yBytes),
                 },
             },
         });
-
-        string signingInput =
-            $"{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(header))}.{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(claims))}";
-        byte[] signature = key.Signer.SignData(
-            Encoding.ASCII.GetBytes(signingInput),
-            HashAlgorithmName.SHA256,
-            RSASignaturePadding.Pkcs1);
-        return Encoding.ASCII.GetBytes($"{signingInput}.{Base64UrlEncoder.Encode(signature)}");
     }
 }

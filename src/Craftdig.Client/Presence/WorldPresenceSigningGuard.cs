@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal sealed class PlayerPresenceSigningGuard(int capacity)
+public class WorldPresenceSigningGuard(int capacity)
 {
     private readonly Dictionary<Hash256, long> deadlines = [];
 
@@ -11,6 +11,7 @@ internal sealed class PlayerPresenceSigningGuard(int capacity)
     {
         Span<Hash256> expired = stackalloc Hash256[capacity];
         int count = 0;
+
         foreach (var entry in deadlines)
         {
             if (monotonicNow > entry.Value)

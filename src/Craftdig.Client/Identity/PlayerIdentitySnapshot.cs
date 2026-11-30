@@ -1,9 +1,18 @@
 namespace Craftdig;
 
-public sealed record PlayerIdentitySnapshot(
+public record PlayerIdentitySnapshot(
     Guid PlayerId,
     string? Username,
     PlayerIdentityStatus Status,
     bool EntPresent,
-    string? DevelopmentName = null,
-    bool IsOnline = false);
+    string? DevelopmentName,
+    bool IsOnline)
+{
+    public PlayerIdentitySnapshot(
+        Guid playerId,
+        string? username,
+        PlayerIdentityStatus status,
+        bool entPresent) : this(playerId, username, status, entPresent, null, false)
+    {
+    }
+}

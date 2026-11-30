@@ -24,6 +24,7 @@
         <Using Include="Microsoft.Win32.SafeHandles" />
         <Using Include="System.Buffers" />
         <Using Include="System.Buffers.Binary" />
+        <Using Include="System.Buffers.Text" />
         <Using Include="System.Collections.Concurrent" />
         <Using Include="System.Diagnostics" />
         <Using Include="System.Diagnostics.CodeAnalysis" />

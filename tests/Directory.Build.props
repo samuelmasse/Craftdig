@@ -21,6 +21,8 @@
         <Using Include="AlvorKit" />
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
         <Using Include="System.Buffers.Binary" />
+        <Using Include="System.Buffers.Text" />
+        <Using Include="System.Diagnostics" />
         <Using Include="System.Security.Cryptography" />
         <Using Include="System.Text" />
     </ItemGroup>

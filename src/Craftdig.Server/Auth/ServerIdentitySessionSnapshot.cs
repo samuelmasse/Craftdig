@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public sealed record ServerIdentitySessionSnapshot(
+public record ServerIdentitySessionSnapshot(
     long ConnectionGeneration,
     ulong TicketRevision,
     ValidatedIdentityTicket Ticket);

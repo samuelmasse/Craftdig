@@ -27,6 +27,7 @@ public class ServerPresenceSessions(
         for (int i = 0; i < pendingRegistrations.Count;)
         {
             var registration = pendingRegistrations[i];
+
             if (!registration.Connection.IsCanceled && !registration.IsActivated)
             {
                 i++;
@@ -34,6 +35,7 @@ public class ServerPresenceSessions(
             }
 
             pendingRegistrations.RemoveAt(i);
+
             if (!registration.Connection.IsCanceled)
                 Apply(registration);
 
@@ -67,6 +69,7 @@ public class ServerPresenceSessions(
     {
         inbox.StopAccepting();
         RemoveDisconnected(inbox);
+
         while (inbox.TryTakeRegistration(out var registration))
             pendingRegistrations.Add(registration);
 
@@ -75,6 +78,7 @@ public class ServerPresenceSessions(
             Close(registration.Connection);
             registration.Connection.Release();
         }
+
         pendingRegistrations.Clear();
 
         foreach (var session in sessions)
@@ -83,6 +87,7 @@ public class ServerPresenceSessions(
             session.Dispose();
             session.Connection.Release();
         }
+
         sessions.Clear();
         byConnection.Clear();
         bySessionId.Clear();
@@ -93,13 +98,13 @@ public class ServerPresenceSessions(
     {
         if (registration.Refresh)
             ApplyRefresh(registration);
-        else
-            ApplyJoin(registration);
+        else ApplyJoin(registration);
     }
 
     private void ApplyRefresh(ServerPresenceRegistration registration)
     {
         var connection = registration.Connection;
+
         if (!byConnection.TryGetValue(connection, out var refreshed) || registration.Identity == null)
         {
             Reject(connection, "sent a presence refresh for an unknown connection");
@@ -107,6 +112,7 @@ public class ServerPresenceSessions(
         }
 
         refreshed.InstallIdentity(registration.Identity);
+
         foreach (var session in sessions)
             QueueIdentity(session, registration.Identity.Ticket);
     }
@@ -114,6 +120,7 @@ public class ServerPresenceSessions(
     private void ApplyJoin(ServerPresenceRegistration registration)
     {
         var connection = registration.Connection;
+
         if (sessions.Count >= sessionCapacity ||
             byConnection.ContainsKey(connection) ||
             bySessionId.ContainsKey(connection.SessionId))
@@ -123,8 +130,10 @@ public class ServerPresenceSessions(
         }
 
         var added = new ServerPresenceSession(connection, identityQueueCapacity);
+
         if (registration.Identity is { } identity)
             added.InstallIdentity(identity);
+
         if (!TrySeedIdentitySnapshot(added, registration.Identity))
             return;
 
@@ -187,6 +196,7 @@ public class ServerPresenceSessions(
 
         if (bySessionId.TryGetValue(connection.SessionId, out var indexed) && ReferenceEquals(indexed, session))
             bySessionId.Remove(connection.SessionId);
+
         sessions.Remove(session);
         session.Dispose();
         metrics.SetActiveSessions(sessions.Count);

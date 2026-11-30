@@ -3,40 +3,32 @@ namespace Craftdig;
 // Development-only issuer key shared between a local dev client (signs) and a local dev server (verifies).
 // This is a throwaway key generated on the dev machine; it is never craftdig.io's production signing key,
 // and the paths that trust it are gated behind dev-only flags that never enable in a production build.
-public sealed class DevIdentityKey
+public class DevIdentityKey(RSA rsa) : IDisposable
 {
     public const string KeyId = "craftdig-dev-key";
 
-    private readonly RSA rsa;
-
-    private DevIdentityKey(RSA rsa) => this.rsa = rsa;
-
     public static string DefaultPath => Path.Join(Path.GetTempPath(), "craftdig-dev-identity.pkcs8");
+    public RSA Signer => rsa;
+    public IdentitySigningKey PublicKey => new(KeyId, rsa.ExportParameters(false));
 
     public static DevIdentityKey LoadOrCreate(string path)
     {
         if (!File.Exists(path))
-        {
-            using var fresh = RSA.Create(2048);
-            try
-            {
-                using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-                stream.Write(fresh.ExportPkcs8PrivateKey());
-            }
-            catch (IOException)
-            {
-                // Another dev process created it first; fall through and load the winner.
-            }
-        }
+            WriteIfMissing(path);
 
         var rsa = RSA.Create(2048);
-        rsa.ImportPkcs8PrivateKey(File.ReadAllBytes(path), out _);
-        return new(rsa);
+
+        try
+        {
+            rsa.ImportPkcs8PrivateKey(File.ReadAllBytes(path), out _);
+            return new(rsa);
+        }
+        catch
+        {
+            rsa.Dispose();
+            throw;
+        }
     }
-
-    public RSA Signer => rsa;
-
-    public SecurityKey PublicKey => new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = KeyId };
 
     public static Guid PlayerId(string name)
     {
@@ -46,5 +38,25 @@ public sealed class DevIdentityKey
         uuid[6] = (byte)((uuid[6] & 0x0F) | 0x40);
         uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80);
         return new Guid(uuid, bigEndian: true);
+    }
+
+    public void Dispose() => rsa.Dispose();
+
+    private static void WriteIfMissing(string path)
+    {
+        string tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+
+        try
+        {
+            using var fresh = RSA.Create(2048);
+            File.WriteAllBytes(tempPath, fresh.ExportPkcs8PrivateKey());
+            File.Move(tempPath, path, overwrite: false);
+        }
+        catch (IOException)
+        {
+            // Another dev process created the key first; fall through and load the winner.
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
     }
 }

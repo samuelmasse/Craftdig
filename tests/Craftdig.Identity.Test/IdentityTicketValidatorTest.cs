@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class IdentityTicketValidatorTest
+public class IdentityTicketValidatorTest
 {
     [TestMethod]
     public void ValidRs256Ticket_ForAllowedContext_IsAccepted()
@@ -9,7 +9,7 @@ public sealed class IdentityTicketValidatorTest
         using var signingKey = RSA.Create(2048);
         using var proofKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         byte[] ticket = CreateTicket(signingKey, proofKey, "craftdig-auth", "localhost", 36676);
-        var validator = CreateValidator(signingKey, [("localhost", 36676)]);
+        using var validator = CreateValidator(signingKey, [("localhost", 36676)]);
 
         var validated = validator.Validate(ticket, out var failure);
 
@@ -25,7 +25,7 @@ public sealed class IdentityTicketValidatorTest
         using var signingKey = RSA.Create(2048);
         using var proofKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         byte[] ticket = CreateTicket(signingKey, proofKey, "craftdig-auth", "localhost", 36676);
-        var validator = CreateValidator(signingKey, []);
+        using var validator = CreateValidator(signingKey, []);
 
         Assert.IsNull(validator.Validate(ticket, out var failure));
         Assert.AreEqual(IdentityTicketFailure.ContextNotAllowed, failure);
@@ -37,7 +37,7 @@ public sealed class IdentityTicketValidatorTest
         using var signingKey = RSA.Create(2048);
         using var proofKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         byte[] ticket = CreateTicket(signingKey, proofKey, "craftdig-auth", "localhost", 36676);
-        var validator = CreateValidator(signingKey, [("127.0.0.1", 36676)]);
+        using var validator = CreateValidator(signingKey, [("127.0.0.1", 36676)]);
 
         Assert.IsNull(validator.Validate(ticket, out var failure));
         Assert.AreEqual(IdentityTicketFailure.ContextNotAllowed, failure);
@@ -49,7 +49,7 @@ public sealed class IdentityTicketValidatorTest
         using var signingKey = RSA.Create(2048);
         using var proofKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         byte[] ticket = CreateTicket(signingKey, proofKey, "craftdig-auth", "localhost", 36676);
-        var validator = CreateValidator(signingKey, []);
+        using var validator = CreateValidator(signingKey, []);
         Assert.IsTrue(ServerContext.TryCreate("localhost", 36676, out var matching));
         Assert.IsTrue(ServerContext.TryCreate("localhost", 36677, out var wrongPort));
 
@@ -65,7 +65,7 @@ public sealed class IdentityTicketValidatorTest
         using var trustedKey = RSA.Create(2048);
         using var untrustedKey = RSA.Create(2048);
         using var proofKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var validator = CreateValidator(trustedKey, [("localhost", 36676)]);
+        using var validator = CreateValidator(trustedKey, [("localhost", 36676)]);
 
         byte[] badSignature = CreateTicket(untrustedKey, proofKey, "craftdig-auth", "localhost", 36676);
         Assert.IsNull(validator.Validate(badSignature, out var signatureFailure));
@@ -81,7 +81,7 @@ public sealed class IdentityTicketValidatorTest
     {
         using var signingKey = RSA.Create(2048);
         using var proofKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var validator = CreateValidator(signingKey, [("localhost", 36676)]);
+        using var validator = CreateValidator(signingKey, [("localhost", 36676)]);
 
         byte[] futureTicket = CreateTicket(
             signingKey,
@@ -109,13 +109,9 @@ public sealed class IdentityTicketValidatorTest
         (string Host, int Port)[] allowedContexts)
     {
         var log = new LogRuntime(TextWriter.Null).Log;
-        var securityKey = new RsaSecurityKey(signingKey.ExportParameters(false)) { KeyId = "test-key" };
-        var jwks = new IdentityJwksCache(
-            log,
-            "https://craftdig.io/.well-known/jwks.json",
-            new Dictionary<string, SecurityKey>(StringComparer.Ordinal) { ["test-key"] = securityKey });
-
+        var jwks = IdentityJwksCache.Seeded(log, new("test-key", signingKey.ExportParameters(false)));
         var allowed = new List<ServerContext>();
+
         foreach ((string host, int port) in allowedContexts)
         {
             Assert.IsTrue(ServerContext.TryParseCanonical(host, port, out var context));
@@ -161,19 +157,19 @@ public sealed class IdentityTicketValidatorTest
                 {
                     kty = "EC",
                     crv = "P-256",
-                    x = Base64UrlEncoder.Encode(proofParameters.Q.X!),
-                    y = Base64UrlEncoder.Encode(proofParameters.Q.Y!),
+                    x = Base64Url.EncodeToString(proofParameters.Q.X!),
+                    y = Base64Url.EncodeToString(proofParameters.Q.Y!),
                 },
             },
         });
 
-        string encodedHeader = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(header));
-        string encodedClaims = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(claims));
+        string encodedHeader = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header));
+        string encodedClaims = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(claims));
         string signingInput = $"{encodedHeader}.{encodedClaims}";
         byte[] signature = signingKey.SignData(
             Encoding.ASCII.GetBytes(signingInput),
             HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1);
-        return Encoding.ASCII.GetBytes($"{signingInput}.{Base64UrlEncoder.Encode(signature)}");
+        return Encoding.ASCII.GetBytes($"{signingInput}.{Base64Url.EncodeToString(signature)}");
     }
 }

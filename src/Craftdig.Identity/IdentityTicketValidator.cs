@@ -1,24 +1,33 @@
 namespace Craftdig;
 
-public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext, bool>? allowedContexts = null)
+public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext, bool>? allowedContexts) : IDisposable
 {
-    private readonly JwtSecurityTokenHandler tokens = new()
+    public IdentityTicketValidator(IdentityJwksCache jwks) : this(jwks, null)
     {
-        MapInboundClaims = false,
-        MaximumTokenSizeInBytes = ProtocolLimits.MaxIdentityTicketSize,
-    };
+    }
+
+    public void Dispose() => jwks.Dispose();
+
+    public ValidatedIdentityTicket? Validate(ReadOnlySpan<byte> rawTicket, out IdentityTicketFailure failure) =>
+        ValidateCore(rawTicket, null, out failure, default);
 
     public ValidatedIdentityTicket? Validate(
         ReadOnlySpan<byte> rawTicket,
         out IdentityTicketFailure failure,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken) =>
         ValidateCore(rawTicket, null, out failure, cancellationToken);
 
     public ValidatedIdentityTicket? Validate(
         ReadOnlySpan<byte> rawTicket,
         ServerContext expectedContext,
+        out IdentityTicketFailure failure) =>
+        ValidateCore(rawTicket, expectedContext, out failure, default);
+
+    public ValidatedIdentityTicket? Validate(
+        ReadOnlySpan<byte> rawTicket,
+        ServerContext expectedContext,
         out IdentityTicketFailure failure,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken) =>
         ValidateCore(rawTicket, expectedContext, out failure, cancellationToken);
 
     private ValidatedIdentityTicket? ValidateCore(
@@ -28,25 +37,26 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
         CancellationToken cancellationToken)
     {
         failure = IdentityTicketFailure.Invalid;
+
         if (!PlayerIdentityCommandCodec.IsCompactJwt(rawTicket))
-        {
             return null;
-        }
 
         byte[] ticketBytes = rawTicket.ToArray();
+
         try
         {
             if (!TryParse(ticketBytes, expectedContext, out var parsed, out failure))
                 return null;
 
             var signingKey = jwks.GetKey(parsed.KeyId, cancellationToken);
+
             if (signingKey == null)
             {
                 failure = IdentityTicketFailure.SigningKeyUnavailable;
                 return null;
             }
 
-            if (!ValidateSignature(ticketBytes, signingKey))
+            if (!signingKey.Value.VerifySha256(ticketBytes.AsSpan(0, parsed.SecondDot), parsed.Signature))
             {
                 failure = IdentityTicketFailure.Signature;
                 return null;
@@ -54,16 +64,16 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
 
             return new(
                 ticketBytes,
-                parsed.PlayerId,
-                parsed.Username,
-                parsed.SessionId,
-                parsed.ServerContext,
-                parsed.PublicKey,
+                parsed.Identity.PlayerId,
+                parsed.Identity.Username,
+                parsed.Identity.SessionId,
+                parsed.Context.ServerContext,
+                parsed.Context.PublicKey,
                 parsed.KeyId,
-                parsed.TicketId,
-                parsed.IssuedAt,
-                parsed.NotBefore,
-                parsed.ExpiresAt);
+                parsed.Identity.TicketId,
+                parsed.Context.IssuedAt,
+                parsed.Context.NotBefore,
+                parsed.Context.ExpiresAt);
         }
         catch (Exception e) when (e is ArgumentException or JsonException or FormatException or CryptographicException)
         {
@@ -80,15 +90,27 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
     {
         parsed = null;
         failure = IdentityTicketFailure.Invalid;
-        if (!TryDecodeSegments(rawTicket, out var headerBytes, out var payloadBytes))
+
+        if (!TryDecodeSegments(rawTicket, out var headerBytes, out var payloadBytes, out var signatureBytes, out int secondDot))
             return false;
 
         using var headerDocument = JsonDocument.Parse(headerBytes, StrictJson.DocumentOptions);
         using var payloadDocument = JsonDocument.Parse(payloadBytes, StrictJson.DocumentOptions);
         var payload = payloadDocument.RootElement;
 
-        if (!TryReadHeader(headerDocument.RootElement, out string? keyId))
+        if (!TryReadHeader(headerDocument.RootElement, out string? keyId) ||
+            !TryReadIdentityClaims(payload, out var identity) ||
+            !TryReadContextAndLifetime(payload, expectedContext, out var context, out failure))
             return false;
+
+        failure = IdentityTicketFailure.None;
+        parsed = new(keyId, secondDot, signatureBytes, identity, context);
+        return true;
+    }
+
+    private static bool TryReadIdentityClaims(JsonElement payload, [NotNullWhen(true)] out IdentityClaims? claims)
+    {
+        claims = null;
 
         if (!StrictJson.HasPropertyCount(payload, 12) ||
             !StrictJson.TryGetString(payload, "iss", out string? issuer) || issuer != IdentityTicketFormat.Issuer ||
@@ -102,6 +124,19 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
             !SessionId.TryFromGuid(sessionGuid, out var sessionId) ||
             !StrictJson.TryGetCanonicalUuid(payload, "jti", out Guid ticketId))
             return false;
+
+        claims = new(playerId, username, sessionId, ticketId);
+        return true;
+    }
+
+    private bool TryReadContextAndLifetime(
+        JsonElement payload,
+        ServerContext? expectedContext,
+        [NotNullWhen(true)] out ContextClaims? claims,
+        out IdentityTicketFailure failure)
+    {
+        claims = null;
+        failure = IdentityTicketFailure.Invalid;
 
         if (!StrictJson.TryGetCanonicalInt64(payload, "iat", out long issuedAtSeconds) ||
             !StrictJson.TryGetCanonicalInt64(payload, "nbf", out long notBeforeSeconds) ||
@@ -130,18 +165,7 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
             return false;
         }
 
-        failure = IdentityTicketFailure.None;
-        parsed = new(
-            keyId,
-            playerId,
-            username,
-            sessionId,
-            ticketId,
-            serverContext,
-            publicKey,
-            issuedAt,
-            notBefore,
-            expiresAt);
+        claims = new(serverContext, publicKey, issuedAt, notBefore, expiresAt);
         return true;
     }
 
@@ -155,6 +179,7 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
     {
         notBefore = default;
         expiresAt = default;
+
         try
         {
             issuedAt = DateTimeOffset.FromUnixTimeSeconds(issuedAtSeconds);
@@ -174,37 +199,6 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
             expiresAt - issuedAt <= IdentityTicketFormat.MaximumLifetime;
     }
 
-    private bool ValidateSignature(ReadOnlySpan<byte> ticketBytes, SecurityKey signingKey)
-    {
-        try
-        {
-            tokens.ValidateToken(Encoding.ASCII.GetString(ticketBytes), new()
-            {
-                RequireSignedTokens = true,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = signingKey,
-                TryAllIssuerSigningKeys = false,
-                ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
-                ValidateIssuer = true,
-                ValidIssuer = IdentityTicketFormat.Issuer,
-                ValidateAudience = true,
-                ValidAudience = IdentityTicketFormat.Audience,
-                ValidateLifetime = true,
-                RequireExpirationTime = true,
-                ClockSkew = IdentityTicketFormat.ClockSkew,
-                ValidTypes = [IdentityTicketFormat.TicketType],
-            }, out var validatedToken);
-
-            return validatedToken is JwtSecurityToken token &&
-                token.Header.Alg == SecurityAlgorithms.RsaSha256 &&
-                token.Header.Typ == IdentityTicketFormat.TicketType;
-        }
-        catch (Exception e) when (e is SecurityTokenException or ArgumentException)
-        {
-            return false;
-        }
-    }
-
     private static bool TryReadServerContext(JsonElement value, [NotNullWhen(true)] out ServerContext? context)
     {
         context = null;
@@ -218,6 +212,7 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
     private static bool TryReadPublicKey(JsonElement confirmation, out P256PublicKey publicKey)
     {
         publicKey = default;
+
         if (!StrictJson.HasPropertyCount(confirmation, 1) || !StrictJson.TryGetUnique(confirmation, "jwk", out var jwk) ||
             !StrictJson.HasPropertyCount(jwk, 4) ||
             !StrictJson.TryGetString(jwk, "kty", out string? keyType) || keyType != "EC" ||
@@ -240,19 +235,24 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
     private static bool TryDecodeSegments(
         ReadOnlySpan<byte> rawTicket,
         [NotNullWhen(true)] out byte[]? headerBytes,
-        [NotNullWhen(true)] out byte[]? payloadBytes)
+        [NotNullWhen(true)] out byte[]? payloadBytes,
+        [NotNullWhen(true)] out byte[]? signatureBytes,
+        out int secondDot)
     {
         headerBytes = null;
         payloadBytes = null;
+        signatureBytes = null;
+        secondDot = -1;
         int firstDot = rawTicket.IndexOf((byte)'.');
         int secondDotOffset = firstDot < 1 ? -1 : rawTicket[(firstDot + 1)..].IndexOf((byte)'.');
+
         if (secondDotOffset < 1)
             return false;
 
-        int secondDot = firstDot + 1 + secondDotOffset;
+        secondDot = firstDot + 1 + secondDotOffset;
         return TryDecodeSegment(rawTicket[..firstDot], out headerBytes) &&
             TryDecodeSegment(rawTicket[(firstDot + 1)..secondDot], out payloadBytes) &&
-            TryDecodeSegment(rawTicket[(secondDot + 1)..], out var signatureBytes) &&
+            TryDecodeSegment(rawTicket[(secondDot + 1)..], out signatureBytes) &&
             signatureBytes.Length is >= 256 and <= 512;
     }
 
@@ -260,34 +260,27 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
     {
         keyId = null;
         return StrictJson.HasPropertyCount(header, 3) &&
-            StrictJson.TryGetString(header, "alg", out string? algorithm) && algorithm == SecurityAlgorithms.RsaSha256 &&
+            StrictJson.TryGetString(header, "alg", out string? algorithm) && algorithm == IdentityTicketFormat.Algorithm &&
             StrictJson.TryGetString(header, "typ", out string? ticketType) && ticketType == IdentityTicketFormat.TicketType &&
             StrictJson.TryGetString(header, "kid", out keyId) && IdentityTicketFormat.IsKeyId(keyId);
     }
 
-    private static bool TryDecodeSegment(ReadOnlySpan<byte> encoded, [NotNullWhen(true)] out byte[]? decoded)
-    {
-        decoded = null;
-        try
-        {
-            string text = Encoding.ASCII.GetString(encoded);
-            return StrictJson.TryDecodeCanonicalBase64Url(text, out decoded);
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
+    private static bool TryDecodeSegment(ReadOnlySpan<byte> encoded, [NotNullWhen(true)] out byte[]? decoded) =>
+        StrictJson.TryDecodeCanonicalBase64Url(Encoding.ASCII.GetString(encoded), out decoded);
 
-    private sealed record ParsedTicket(
-        string KeyId,
-        Guid PlayerId,
-        string Username,
-        SessionId SessionId,
-        Guid TicketId,
+    private record IdentityClaims(Guid PlayerId, string Username, SessionId SessionId, Guid TicketId);
+
+    private record ContextClaims(
         ServerContext ServerContext,
         P256PublicKey PublicKey,
         DateTimeOffset IssuedAt,
         DateTimeOffset NotBefore,
         DateTimeOffset ExpiresAt);
+
+    private record ParsedTicket(
+        string KeyId,
+        int SecondDot,
+        byte[] Signature,
+        IdentityClaims Identity,
+        ContextClaims Context);
 }

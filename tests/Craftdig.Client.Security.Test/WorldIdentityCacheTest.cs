@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class WorldIdentityCacheTest
+public class WorldIdentityCacheTest
 {
     [TestMethod]
     public void Publish_CopiesToAnImmutableSnapshot()

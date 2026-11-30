@@ -1,8 +1,23 @@
 namespace Craftdig;
 
-public sealed class ValidatedIdentityTicket
+public class ValidatedIdentityTicket
 {
     private readonly byte[] rawTicket;
+    private readonly TicketData data;
+
+    public Hash256 TicketHash => data.TicketHash;
+    public Guid PlayerId => data.PlayerId;
+    public string Username => data.Username;
+    public SessionId SessionId => data.SessionId;
+    public ServerContext ServerContext => data.ServerContext;
+    public P256PublicKey PublicKey => data.PublicKey;
+    public string KeyId => data.KeyId;
+    public Guid TicketId => data.TicketId;
+    public DateTimeOffset IssuedAt => data.IssuedAt;
+    public DateTimeOffset NotBefore => data.NotBefore;
+    public DateTimeOffset ExpiresAt => data.ExpiresAt;
+    public ReadOnlySpan<byte> RawTicket => rawTicket;
+    public int RawTicketSize => rawTicket.Length;
 
     public ValidatedIdentityTicket(
         ReadOnlySpan<byte> rawTicket,
@@ -31,33 +46,19 @@ public sealed class ValidatedIdentityTicket
             throw new ArgumentException("The ticket timestamps do not describe a valid 15-minute lifetime.", nameof(expiresAt));
 
         this.rawTicket = rawTicket.ToArray();
-        TicketHash = Hash256.Compute(this.rawTicket);
-        PlayerId = playerId;
-        Username = username;
-        SessionId = sessionId;
-        ServerContext = serverContext;
-        PublicKey = publicKey;
-        KeyId = keyId;
-        TicketId = ticketId;
-        IssuedAt = issuedAt;
-        NotBefore = notBefore;
-        ExpiresAt = expiresAt;
+        data = new(
+            Hash256.Compute(this.rawTicket),
+            playerId,
+            username,
+            sessionId,
+            serverContext,
+            publicKey,
+            keyId,
+            ticketId,
+            issuedAt,
+            notBefore,
+            expiresAt);
     }
-
-    public readonly Hash256 TicketHash;
-    public readonly Guid PlayerId;
-    public readonly string Username;
-    public readonly SessionId SessionId;
-    public readonly ServerContext ServerContext;
-    public readonly P256PublicKey PublicKey;
-    public readonly string KeyId;
-    public readonly Guid TicketId;
-    public readonly DateTimeOffset IssuedAt;
-    public readonly DateTimeOffset NotBefore;
-    public readonly DateTimeOffset ExpiresAt;
-
-    public ReadOnlySpan<byte> RawTicket => rawTicket;
-    public int RawTicketSize => rawTicket.Length;
 
     public bool TryCopyRawTicket(Span<byte> destination)
     {
@@ -67,4 +68,17 @@ public sealed class ValidatedIdentityTicket
         rawTicket.CopyTo(destination);
         return true;
     }
+
+    private readonly record struct TicketData(
+        Hash256 TicketHash,
+        Guid PlayerId,
+        string Username,
+        SessionId SessionId,
+        ServerContext ServerContext,
+        P256PublicKey PublicKey,
+        string KeyId,
+        Guid TicketId,
+        DateTimeOffset IssuedAt,
+        DateTimeOffset NotBefore,
+        DateTimeOffset ExpiresAt);
 }

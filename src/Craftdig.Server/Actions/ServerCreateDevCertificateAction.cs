@@ -8,16 +8,16 @@ public class ServerCreateDevCertificateAction(Log log)
         log.Info("Generating dev certificate");
 
         using var ca = CreateCACertificate();
-        using var leaf = CreateLeaftCertificate(ca);
+        using var leaf = CreateLeafCertificate(ca);
 
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var pfx = new X509Certificate2Collection(new X509Certificate2[] { leaf, ca })
+        var pfx = new X509Certificate2Collection { leaf, ca }
             .Export(X509ContentType.Pkcs12, password)!;
 
-        return X509CertificateLoader.LoadPkcs12(pfx, password,
-            X509KeyStorageFlags.UserKeySet |
-            X509KeyStorageFlags.PersistKeySet |
-            X509KeyStorageFlags.Exportable);
+        return X509CertificateLoader.LoadPkcs12(
+            pfx,
+            password,
+            X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
     }
 
     private X509Certificate2 CreateCACertificate()
@@ -36,7 +36,7 @@ public class ServerCreateDevCertificateAction(Log log)
             DateTimeOffset.UtcNow.AddYears(5));
     }
 
-    private X509Certificate2 CreateLeaftCertificate(X509Certificate2 ca)
+    private X509Certificate2 CreateLeafCertificate(X509Certificate2 ca)
     {
         using var rsa = RSA.Create(2048);
         var req = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

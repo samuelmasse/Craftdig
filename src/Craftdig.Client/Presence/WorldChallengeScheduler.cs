@@ -1,10 +1,11 @@
 namespace Craftdig;
 
-internal sealed class PlayerChallengeScheduler(
+[World]
+public class WorldChallengeScheduler(
     Log log,
     WorldIdentitySession identitySession,
-    PlayerPresenceInbox inbox,
-    WorldSocket socket)
+    WorldSocket socket,
+    WorldPresenceInbox inbox)
 {
     private static readonly TimeSpan ChallengeInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ChallengeFreshness = TimeSpan.FromSeconds(15);
@@ -33,7 +34,7 @@ internal sealed class PlayerChallengeScheduler(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
-        catch (Exception e)
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
         {
             log.Warn("Presence challenge worker failed with {0}; disconnecting", e.GetType().Name);
             socket.Disconnect();
@@ -46,14 +47,17 @@ internal sealed class PlayerChallengeScheduler(
         long offsetTicks = intervalTicks * OffsetMilliseconds() / 5000;
         long now = Stopwatch.GetTimestamp();
         long next = now - now % intervalTicks + offsetTicks;
+
         if (next <= now)
             next += intervalTicks;
 
         ulong sequence = 0;
         Span<byte> body = stackalloc byte[PresenceChallengeCommandCodec.Size];
+
         while (!cancellationToken.IsCancellationRequested && socket.Connected)
         {
             now = Stopwatch.GetTimestamp();
+
             if (next > now && cancellationToken.WaitHandle.WaitOne(MonotonicTime.ToTimeSpan(next - now)))
                 return;
 
@@ -66,9 +70,11 @@ internal sealed class PlayerChallengeScheduler(
 
             var challenge = new PresenceChallenge(++sequence, Nonce256.CreateRandom());
             long deadline = Stopwatch.GetTimestamp() + MonotonicTime.DurationTicks(ChallengeFreshness);
+
             lock (gate)
             {
                 pendingChallenges.Add((challenge.Sequence, challenge.Nonce, deadline));
+
                 if (pendingChallenges.Count > 2)
                     pendingChallenges.RemoveAt(0);
             }
@@ -79,6 +85,7 @@ internal sealed class PlayerChallengeScheduler(
 
             next += intervalTicks;
             now = Stopwatch.GetTimestamp();
+
             if (next <= now)
                 next = now + intervalTicks;
         }

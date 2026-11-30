@@ -1,68 +1,76 @@
 namespace Craftdig;
 
-public sealed class ServerPresenceRound
+public class ServerPresenceRound
 {
     public const int ProofBatchRecordCapacity = 16;
 
-    private readonly PresenceProofRecord[] pendingProofs = new PresenceProofRecord[ProofBatchRecordCapacity];
-    private int pendingProofCount;
-    private long pendingProofTimestamp;
+    public static readonly long DrainingRoundLifetime = MonotonicTime.DurationTicks(TimeSpan.FromSeconds(15));
+    public static readonly long RoundFanoutWindow = MonotonicTime.DurationTicks(TimeSpan.FromSeconds(4));
+    public static readonly long ProofFanoutDelay = MonotonicTime.DurationTicks(TimeSpan.FromSeconds(1));
+
+    private RoundData data;
+
+    public long Id => data.Id;
+    public long StartedTimestamp => data.StartedTimestamp;
+    public Hash256 RoundHash => data.RoundHash;
+    public PresenceChallengeRecord[] Records => data.Records;
+    public byte[][] Chunks => data.Chunks;
+    public List<byte[]> ProofBatches => data.ProofBatches;
 
     public ServerPresenceRound(long id, long startedTimestamp, PresenceChallengeRecord[] records)
     {
-        Id = id;
-        StartedTimestamp = startedTimestamp;
-        Records = records;
-
         if (!PresenceRoundDigest.TryCompute(records, out var roundHash))
             throw new InvalidDataException("The presence round was not canonically ordered.");
 
-        RoundHash = roundHash;
-        Chunks = EncodeChunks(records, roundHash);
+        data = new()
+        {
+            Id = id,
+            StartedTimestamp = startedTimestamp,
+            RoundHash = roundHash,
+            Records = records,
+            Chunks = EncodeChunks(records, roundHash),
+            ProofBatches = [],
+            PendingProofs = new PresenceProofRecord[ProofBatchRecordCapacity],
+        };
     }
 
-    public readonly long Id;
-    public readonly long StartedTimestamp;
-    public readonly Hash256 RoundHash;
-    public readonly PresenceChallengeRecord[] Records;
-    public readonly byte[][] Chunks;
-    public readonly List<byte[]> ProofBatches = [];
-
     public bool Contains(SessionId sessionId) =>
-        PresenceChallengeRecords.ContainsSession(Records, sessionId);
+        PresenceChallengeRecords.ContainsSession(data.Records, sessionId);
 
     public void AddProof(PresenceProofRecord proof, long timestamp)
     {
-        if (pendingProofCount == 0)
-            pendingProofTimestamp = timestamp;
+        if (data.PendingProofCount == 0)
+            data.PendingProofTimestamp = timestamp;
 
-        pendingProofs[pendingProofCount++] = proof;
-        if (pendingProofCount == pendingProofs.Length)
+        data.PendingProofs[data.PendingProofCount++] = proof;
+
+        if (data.PendingProofCount == data.PendingProofs.Length)
             FlushProofs();
     }
 
     public void FlushProofsIfDue(long timestamp, long maximumDelay)
     {
-        if (pendingProofCount != 0 && timestamp - pendingProofTimestamp >= maximumDelay)
+        if (data.PendingProofCount != 0 && timestamp - data.PendingProofTimestamp >= maximumDelay)
             FlushProofs();
     }
 
     public void FlushProofs()
     {
-        if (pendingProofCount == 0)
+        if (data.PendingProofCount == 0)
             return;
 
-        int bodySize = PresenceProofBatchCommandCodec.HeaderSize + pendingProofCount * PresenceProofRecord.Size;
+        int bodySize = PresenceProofBatchCommandCodec.HeaderSize + data.PendingProofCount * PresenceProofRecord.Size;
         var body = new byte[bodySize];
+
         if (!PresenceProofBatchCommandCodec.TryWrite(
                 body,
-                RoundHash,
-                pendingProofs.AsSpan(0, pendingProofCount),
+                data.RoundHash,
+                data.PendingProofs.AsSpan(0, data.PendingProofCount),
                 out int written) || written != body.Length)
             throw new InvalidDataException("The presence proof batch could not be encoded.");
 
-        ProofBatches.Add(body);
-        pendingProofCount = 0;
+        data.ProofBatches.Add(body);
+        data.PendingProofCount = 0;
     }
 
     private static byte[][] EncodeChunks(PresenceChallengeRecord[] records, Hash256 roundHash)
@@ -84,6 +92,7 @@ public sealed class ServerPresenceRound
                 (ushort)chunkIndex,
                 (ushort)chunkCount,
                 (uint)records.Length);
+
             if (!PresenceRoundChunkCommandCodec.TryWrite(
                     body,
                     header,
@@ -95,5 +104,18 @@ public sealed class ServerPresenceRound
         }
 
         return chunks;
+    }
+
+    private struct RoundData
+    {
+        public long Id;
+        public long StartedTimestamp;
+        public Hash256 RoundHash;
+        public PresenceChallengeRecord[] Records;
+        public byte[][] Chunks;
+        public List<byte[]> ProofBatches;
+        public PresenceProofRecord[] PendingProofs;
+        public int PendingProofCount;
+        public long PendingProofTimestamp;
     }
 }

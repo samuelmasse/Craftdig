@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace Craftdig;
 
 [World]
@@ -7,20 +5,20 @@ public class WorldIdentityCache
 {
     private readonly Lock entGate = new();
     private readonly HashSet<Guid> playerEnts = [];
-    private ImmutableDictionary<Guid, string?> onlinePlayers = ImmutableDictionary<Guid, string?>.Empty;
+    private ImmutableDictionary<Guid, string?> onlinePlayers = [];
     private IReadOnlyDictionary<Guid, PlayerIdentitySnapshot> players =
         FrozenDictionary<Guid, PlayerIdentitySnapshot>.Empty;
     private int playerListOpen;
 
     public IReadOnlyDictionary<Guid, PlayerIdentitySnapshot> Players => Volatile.Read(ref players);
-    internal IReadOnlyDictionary<Guid, string?> OnlinePlayers => Volatile.Read(ref onlinePlayers);
+    public IReadOnlyDictionary<Guid, string?> OnlinePlayers => Volatile.Read(ref onlinePlayers);
     public bool IsPlayerListOpen => Volatile.Read(ref playerListOpen) != 0;
 
     public bool TryGet(Guid playerId, [NotNullWhen(true)] out PlayerIdentitySnapshot? snapshot) =>
         Players.TryGetValue(playerId, out snapshot);
 
     // Membership messages run on the ordered connection loop. The verifier reads one snapshot per publication.
-    internal void PlayerJoined(PlayerJoinedCommand command, ReadOnlySpan<byte> name)
+    public void PlayerJoined(PlayerJoinedCommand command, ReadOnlySpan<byte> name)
     {
         var id = command.PlayerId;
         var developmentName = DevelopmentPlayerName.Decode(name);
@@ -34,7 +32,7 @@ public class WorldIdentityCache
         Volatile.Write(ref onlinePlayers, onlinePlayers.Add(id, developmentName));
     }
 
-    internal void PlayerLeft(PlayerLeftCommand command, ReadOnlySpan<byte> payload)
+    public void PlayerLeft(PlayerLeftCommand command, ReadOnlySpan<byte> payload)
     {
         if (command.PlayerId == Guid.Empty || !payload.IsEmpty)
             throw new InvalidDataException("Invalid roster departure.");
@@ -67,6 +65,17 @@ public class WorldIdentityCache
     {
         lock (entGate)
             return [.. playerEnts];
+    }
+
+    public void CopyEnts(List<Guid> destination)
+    {
+        destination.Clear();
+
+        lock (entGate)
+        {
+            foreach (Guid playerId in playerEnts)
+                destination.Add(playerId);
+        }
     }
 
     public void SetPlayerListOpen(bool open) => Volatile.Write(ref playerListOpen, open ? 1 : 0);

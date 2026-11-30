@@ -1,77 +1,79 @@
 namespace Craftdig;
 
-public class PlayerPresenceRound(PresenceRoundChunkHeader firstHeader, long order)
+public class WorldPresenceRound(PresenceRoundChunkHeader firstHeader, long order)
 {
     private readonly byte[]?[] chunks = new byte[firstHeader.ChunkCount][];
-    private int receivedChunks;
-    private int receivedRecords;
+    private RoundState state = new() { Records = [] };
 
-    public readonly Hash256 RoundHash = firstHeader.RoundHash;
-    public readonly ushort ChunkCount = firstHeader.ChunkCount;
-    public readonly uint TotalChallengeCount = firstHeader.TotalChallengeCount;
-    public readonly long Order = order;
-    public bool Invalid;
-    public bool Complete;
-    public bool Usable;
-    public bool Signed;
-    public PlayerPresenceRoundFault Fault;
-    public long LocalDeadline;
-    public SessionId OwnRoundSessionId;
-    public PresenceChallengeRecord[] Records = [];
+    public Hash256 RoundHash => firstHeader.RoundHash;
+    public ushort ChunkCount => firstHeader.ChunkCount;
+    public uint TotalChallengeCount => firstHeader.TotalChallengeCount;
+    public long Order => order;
+    public bool Invalid => state.Invalid;
+    public bool Complete => state.Complete;
+    public bool Usable => state.Usable;
+    public bool Signed { get => state.Signed; set => state.Signed = value; }
+    public WorldPresenceRoundFault Fault => state.Fault;
+    public long LocalDeadline => state.LocalDeadline;
+    public SessionId OwnRoundSessionId => state.OwnRoundSessionId;
+    public PresenceChallengeRecord[] Records => state.Records;
 
     public void AddChunk(PresenceRoundChunkHeader header, ReadOnlySpan<byte> recordBytes)
     {
-        if (Invalid)
+        if (state.Invalid)
             return;
 
         int recordCount = WireRecords.Count<PresenceChallengeRecord>(recordBytes);
-        if (Complete ||
+
+        if (state.Complete ||
             header.RoundHash != RoundHash ||
             header.ChunkCount != ChunkCount ||
             header.TotalChallengeCount != TotalChallengeCount ||
             chunks[header.ChunkIndex] != null ||
-            receivedRecords + recordCount > TotalChallengeCount)
+            state.ReceivedRecords + recordCount > TotalChallengeCount)
         {
-            Reject(PlayerPresenceRoundFault.ChunkMismatch);
+            Reject(WorldPresenceRoundFault.ChunkMismatch);
             return;
         }
 
         chunks[header.ChunkIndex] = recordBytes.ToArray();
-        receivedChunks++;
-        receivedRecords += recordCount;
+        state.ReceivedChunks++;
+        state.ReceivedRecords += recordCount;
     }
 
     public void CompleteRound(
         ReadOnlySpan<(ulong Sequence, Nonce256 Nonce, long Deadline)> pendingChallenges,
         long now)
     {
-        if (Invalid || Complete || receivedChunks != ChunkCount)
+        if (state.Invalid || state.Complete || state.ReceivedChunks != ChunkCount)
             return;
 
-        Complete = true;
-        if (receivedRecords != TotalChallengeCount || !TryAssembleRecords(out var records))
+        state.Complete = true;
+
+        if (state.ReceivedRecords != TotalChallengeCount || !TryAssembleRecords(out var records))
         {
-            Reject(PlayerPresenceRoundFault.ChunkMismatch);
+            Reject(WorldPresenceRoundFault.ChunkMismatch);
             return;
         }
 
         if (!PresenceRoundDigest.TryCompute(records, out var computedHash) || computedHash != RoundHash)
         {
-            Reject(PlayerPresenceRoundFault.DigestMismatch);
+            Reject(WorldPresenceRoundFault.DigestMismatch);
             return;
         }
 
-        Records = records;
+        state.Records = records;
         MatchOwnChallenge(pendingChallenges, now);
     }
 
     public bool ContainsSession(SessionId sessionId) =>
-        PresenceChallengeRecords.ContainsSession(Records, sessionId);
+        PresenceChallengeRecords.ContainsSession(state.Records, sessionId);
 
     private bool TryAssembleRecords([NotNullWhen(true)] out PresenceChallengeRecord[]? records)
     {
-        records = new PresenceChallengeRecord[receivedRecords];
+        records = new PresenceChallengeRecord[state.ReceivedRecords];
         int recordIndex = 0;
+
         foreach (var chunk in chunks)
         {
             if (chunk == null)
@@ -102,7 +104,8 @@ public class PlayerPresenceRound(PresenceRoundChunkHeader firstHeader, long orde
         int ownMatches = 0;
         long ownDeadline = 0;
         SessionId ownSessionId = default;
-        foreach (ref readonly var record in Records.AsSpan())
+
+        foreach (ref readonly var record in state.Records.AsSpan())
         {
             foreach (ref readonly var challenge in pendingChallenges)
             {
@@ -117,20 +120,31 @@ public class PlayerPresenceRound(PresenceRoundChunkHeader firstHeader, long orde
 
         if (ownMatches == 1 && now <= ownDeadline)
         {
-            Usable = true;
-            LocalDeadline = ownDeadline;
-            OwnRoundSessionId = ownSessionId;
+            state.Usable = true;
+            state.LocalDeadline = ownDeadline;
+            state.OwnRoundSessionId = ownSessionId;
         }
-        else
-        {
-            Fault = PlayerPresenceRoundFault.OwnChallengeUnusable;
-        }
+        else state.Fault = WorldPresenceRoundFault.OwnChallengeUnusable;
     }
 
-    private void Reject(PlayerPresenceRoundFault fault)
+    private void Reject(WorldPresenceRoundFault fault)
     {
-        Invalid = true;
-        Usable = false;
-        Fault = fault;
+        state.Invalid = true;
+        state.Usable = false;
+        state.Fault = fault;
+    }
+
+    private struct RoundState
+    {
+        public int ReceivedChunks;
+        public int ReceivedRecords;
+        public bool Invalid;
+        public bool Complete;
+        public bool Usable;
+        public bool Signed;
+        public WorldPresenceRoundFault Fault;
+        public long LocalDeadline;
+        public SessionId OwnRoundSessionId;
+        public PresenceChallengeRecord[] Records;
     }
 }

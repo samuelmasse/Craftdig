@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class WorldIdentitySessionTest
+public class WorldIdentitySessionTest
 {
     [TestMethod]
     public void Session_BelongsToTheWorldAcrossPlayerViews()

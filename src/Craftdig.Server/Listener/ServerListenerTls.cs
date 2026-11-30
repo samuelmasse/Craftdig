@@ -21,6 +21,7 @@ public class ServerListenerTls(
             return;
 
         var cert = loadCertificateAction.Run();
+        state.Certificate = cert;
         (state.Thread, state.Stop) = listenerLoop.Run(TlsPort, (tcp, stopToken) => BeginHandshake(tcp, cert, stopToken));
         state.Thread.Start();
 
@@ -32,7 +33,19 @@ public class ServerListenerTls(
     public void Join()
     {
         state.Thread?.Join();
+        WaitForPendingHandshakes();
+        state.Certificate?.Dispose();
+        state.Certificate = null;
         log.Info("Listener TLS stopped");
+    }
+
+    private void WaitForPendingHandshakes()
+    {
+        long start = Stopwatch.GetTimestamp();
+
+        while (Volatile.Read(ref state.PendingHandshakes) > 0 &&
+            Stopwatch.GetElapsedTime(start) < HandshakeTimeout)
+            Thread.Sleep(5);
     }
 
     private void BeginHandshake(TcpClient tcp, X509Certificate2 cert, CancellationToken stopToken)
@@ -101,6 +114,7 @@ public class ServerListenerTls(
 
     private struct RuntimeState
     {
+        public X509Certificate2? Certificate;
         public Thread? Thread;
         public Action? Stop;
         public int PendingHandshakes;

@@ -15,8 +15,10 @@ public static class StrictJson
             return false;
 
         int count = 0;
+
         foreach (var _ in value.EnumerateObject())
             count++;
+
         return count == expected;
     }
 
@@ -24,6 +26,7 @@ public static class StrictJson
     {
         value = default;
         bool found = false;
+
         if (parent.ValueKind != JsonValueKind.Object)
             return false;
 
@@ -45,6 +48,7 @@ public static class StrictJson
     public static bool TryGetString(JsonElement parent, string name, [NotNullWhen(true)] out string? value)
     {
         value = null;
+
         if (!TryGetUnique(parent, name, out var element) || element.ValueKind != JsonValueKind.String)
             return false;
 
@@ -55,6 +59,7 @@ public static class StrictJson
     public static bool TryGetCanonicalInt64(JsonElement parent, string name, out long value)
     {
         value = default;
+
         if (!TryGetUnique(parent, name, out var element) || element.ValueKind != JsonValueKind.Number)
             return false;
 
@@ -75,19 +80,17 @@ public static class StrictJson
     public static bool TryDecodeCanonicalBase64Url(string encoded, [NotNullWhen(true)] out byte[]? decoded)
     {
         decoded = null;
-        try
-        {
-            decoded = Base64UrlEncoder.DecodeBytes(encoded);
-        }
-        catch (FormatException)
-        {
+        byte[] buffer = new byte[Base64Url.GetMaxDecodedLength(encoded.Length)];
+
+        if (Base64Url.DecodeFromChars(encoded, buffer, out _, out int bytesWritten) != OperationStatus.Done)
             return false;
-        }
 
-        if (Base64UrlEncoder.Encode(decoded) == encoded)
-            return true;
+        byte[] result = bytesWritten == buffer.Length ? buffer : buffer[..bytesWritten];
 
-        decoded = null;
-        return false;
+        if (Base64Url.EncodeToString(result) != encoded)
+            return false;
+
+        decoded = result;
+        return true;
     }
 }

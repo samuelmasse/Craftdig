@@ -5,15 +5,12 @@
             <Static>true</Static>
         </Using>
         <Using Include="System.Collections.Frozen" />
+        <Using Include="System.Collections.Immutable" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Craftdig.Identity\Craftdig.Identity.csproj" />
         <ProjectReference Include="..\Craftdig.Player\Craftdig.Player.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <InternalsVisibleTo Include="Craftdig.Client.Security.Test" />
     </ItemGroup>
 
 </Project>

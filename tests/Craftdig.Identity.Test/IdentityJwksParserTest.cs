@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class IdentityJwksParserTest
+public class IdentityJwksParserTest
 {
     [TestMethod]
     public void StandardSingleKeySet_ParsesWithoutCustomMetadata()
@@ -35,15 +35,16 @@ public sealed class IdentityJwksParserTest
     [TestMethod]
     public void KeySet_RejectsBoundsNoncanonicalEncodingAndInvalidKeyIds()
     {
-        byte[] shortModulus = Enumerable.Repeat((byte)0xa5, 255).ToArray();
+        byte[] shortModulus = new byte[255];
+        shortModulus.AsSpan().Fill(0xa5);
         Assert.ThrowsExactly<InvalidDataException>(() =>
-            IdentityJwksCache.ParseKeys(KeySet("short", Base64UrlEncoder.Encode(shortModulus), StandardExponent())));
+            IdentityJwksCache.ParseKeys(KeySet("short", Base64Url.EncodeToString(shortModulus), StandardExponent())));
 
         Assert.ThrowsExactly<InvalidDataException>(() =>
             IdentityJwksCache.ParseKeys(KeySet(
                 "zero-exponent",
                 StandardModulus(),
-                Base64UrlEncoder.Encode(new byte[] { 0, 1, 0, 1 }))));
+                Base64Url.EncodeToString([0, 1, 0, 1]))));
 
         Assert.ThrowsExactly<InvalidDataException>(() =>
             IdentityJwksCache.ParseKeys(KeySet("padded", StandardModulus() + "=", StandardExponent())));
@@ -54,10 +55,14 @@ public sealed class IdentityJwksParserTest
             IdentityJwksCache.ParseKeys(KeySet("bad/kid", StandardModulus(), StandardExponent())));
     }
 
-    private static string StandardModulus() =>
-        Base64UrlEncoder.Encode(Enumerable.Repeat((byte)0xa5, 256).ToArray());
+    private static string StandardModulus()
+    {
+        byte[] modulus = new byte[256];
+        modulus.AsSpan().Fill(0xa5);
+        return Base64Url.EncodeToString(modulus);
+    }
 
-    private static string StandardExponent() => Base64UrlEncoder.Encode(new byte[] { 1, 0, 1 });
+    private static string StandardExponent() => Base64Url.EncodeToString([1, 0, 1]);
 
     private static string KeySet(string keyId, string modulus, string exponent) =>
         $"{{\"keys\":[{{\"kty\":\"RSA\",\"kid\":\"{keyId}\",\"use\":\"sig\",\"alg\":\"RS256\",\"n\":\"{modulus}\",\"e\":\"{exponent}\"}}]}}";
@@ -70,9 +75,9 @@ public sealed class IdentityJwksParserTest
 
     private static string CreateKeyJson(string keyId, RSAParameters parameters)
     {
-        string modulus = Base64UrlEncoder.Encode(parameters.Modulus!);
-        string exponent = Base64UrlEncoder.Encode(parameters.Exponent!);
-        string privateExponent = parameters.D == null ? "" : $",\"d\":\"{Base64UrlEncoder.Encode(parameters.D)}\"";
+        string modulus = Base64Url.EncodeToString(parameters.Modulus!);
+        string exponent = Base64Url.EncodeToString(parameters.Exponent!);
+        string privateExponent = parameters.D == null ? "" : $",\"d\":\"{Base64Url.EncodeToString(parameters.D)}\"";
         return $"{{\"kty\":\"RSA\",\"kid\":\"{keyId}\",\"use\":\"sig\",\"alg\":\"RS256\",\"n\":\"{modulus}\",\"e\":\"{exponent}\"{privateExponent}}}";
     }
 }

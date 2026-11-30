@@ -169,7 +169,7 @@ public sealed class ServerAuthTransportTest
         var allowlist = new ServerAllowlist(defaults, config);
         var guards = new ServerAuthGuards(log, config, sockets, allowlist);
         var contexts = new ServerPublicContexts(log, config);
-        var validator = new ServerIdentityTrust(log, config, contexts, new());
+        var validator = new ServerIdentityTrust(log, new(), config, contexts);
         var events = new ServerIdentitySessionEvents(config);
         return new(log, limits, guards, validator, events);
     }

@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal readonly record struct PlayerIdentityEvidence
+public readonly record struct PlayerIdentityEvidence
 {
     public required bool HasVerifiableTransport { get; init; }
     public required bool IdentityExpected { get; init; }
@@ -13,4 +13,25 @@ internal readonly record struct PlayerIdentityEvidence
     public long? VerifiedDeadline { get; init; }
     public DateTimeOffset? VerifiedTicketExpiresAt { get; init; }
     public DateTimeOffset? CurrentTicketExpiresAt { get; init; }
+
+    public PlayerIdentityStatus Evaluate()
+    {
+        if (!HasVerifiableTransport)
+            return PlayerIdentityStatus.Unverified;
+        if (Invalid)
+            return PlayerIdentityStatus.Invalid;
+
+        if (VerifiedDeadline is { } deadline &&
+            MonotonicNow <= deadline &&
+            VerifiedTicketExpiresAt > UtcNow &&
+            VerifiedRoundUsable)
+            return PlayerIdentityStatus.Verified;
+
+        if (VerifiedDeadline != null || ProofSeen || CurrentTicketExpiresAt <= UtcNow)
+            return PlayerIdentityStatus.Stale;
+
+        return CurrentTicketExpiresAt != null || (IdentityExpected && PlayerKnown)
+            ? PlayerIdentityStatus.Pending
+            : PlayerIdentityStatus.Unverified;
+    }
 }

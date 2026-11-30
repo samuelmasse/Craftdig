@@ -1,19 +1,22 @@
 namespace Craftdig;
 
 [Server]
-public class ServerIdentitySessionEvents(ServerConfig config)
+public class ServerIdentitySessionEvents(ServerConfig config) : IDisposable
 {
     private readonly Lock gate = new();
-    private readonly AutoResetEvent pulse = new(false);
-    private readonly Queue<ServerPresenceRegistration> registrations = [];
-    private readonly Queue<ServerPresenceConnection> disconnections = [];
-    private readonly Dictionary<ServerPresenceConnection, ServerPresenceChallengeInput> challenges = [];
-    private readonly Dictionary<(ServerPresenceConnection Connection, Hash256 RoundHash), ServerPresenceProofInput> proofs = [];
-    private readonly Dictionary<ServerPresenceConnection, int> proofCounts = [];
-    private readonly HashSet<ServerPresenceConnection> reservedConnections = [];
-    private readonly HashSet<SessionId> reservedSessionIds = [];
     private readonly int sessionCapacity = ValidateSessionCapacity(config.MaxPlayers);
-    private bool accepting = true;
+    private AutoResetEvent? pulse = new(false);
+    private InboxState state = new()
+    {
+        Registrations = [],
+        Disconnections = [],
+        Challenges = [],
+        Proofs = [],
+        ProofCounts = [],
+        ReservedConnections = [],
+        ReservedSessionIds = [],
+        Accepting = true,
+    };
 
     public bool TryPublishIdentity(
         NetSocket socket,
@@ -22,50 +25,49 @@ public class ServerIdentitySessionEvents(ServerConfig config)
         out ServerPresenceRegistration registration)
     {
         registration = null!;
-        var state = socket.ServerState;
+        var socketState = socket.ServerState;
         ServerPresenceConnection connection;
+
         if (refresh)
         {
-            connection = state.PresenceConnection!;
+            connection = socketState.PresenceConnection!;
+
             if (connection == null || connection.IsCanceled ||
-                connection.Generation != state.ConnectionGeneration ||
+                connection.Generation != socketState.ConnectionGeneration ||
                 connection.SessionId != identity.Ticket.SessionId)
                 return false;
         }
-        else
-        {
-            connection = new(socket, state.ConnectionGeneration, identity.Ticket.SessionId);
-        }
+        else connection = new(socket, socketState.ConnectionGeneration, identity.Ticket.SessionId);
 
         var candidate = new ServerPresenceRegistration(connection, identity, refresh);
+
         lock (gate)
         {
-            if (!accepting || registrations.Count >= sessionCapacity * 2 ||
-                refresh && !reservedConnections.Contains(connection) ||
+            if (!state.Accepting || state.Registrations.Count >= sessionCapacity * 2 ||
+                refresh && !state.ReservedConnections.Contains(connection) ||
                 !refresh && !TryReserve(connection))
                 return false;
 
-            registrations.Enqueue(candidate);
+            state.Registrations.Enqueue(candidate);
+            pulse?.Set();
         }
 
         registration = candidate;
-        pulse.Set();
         return true;
     }
 
-    public bool TryPublishUnverified(
-        NetSocket socket,
-        out ServerPresenceRegistration registration)
+    public bool TryPublishUnverified(NetSocket socket, out ServerPresenceRegistration registration)
     {
         lock (gate)
         {
-            if (!accepting || registrations.Count >= sessionCapacity * 2)
+            if (!state.Accepting || state.Registrations.Count >= sessionCapacity * 2)
             {
                 registration = null!;
                 return false;
             }
 
             ServerPresenceConnection connection;
+
             do
             {
                 connection = new(
@@ -73,7 +75,7 @@ public class ServerIdentitySessionEvents(ServerConfig config)
                     socket.ServerState.ConnectionGeneration,
                     SessionId.CreateRandom());
             }
-            while (reservedSessionIds.Contains(connection.SessionId));
+            while (state.ReservedSessionIds.Contains(connection.SessionId));
 
             if (!TryReserve(connection))
             {
@@ -82,10 +84,10 @@ public class ServerIdentitySessionEvents(ServerConfig config)
             }
 
             registration = new(connection, null, false);
-            registrations.Enqueue(registration);
+            state.Registrations.Enqueue(registration);
+            pulse?.Set();
         }
 
-        pulse.Set();
         return true;
     }
 
@@ -95,39 +97,38 @@ public class ServerIdentitySessionEvents(ServerConfig config)
             return;
 
         connection.Cancel();
+
         lock (gate)
         {
-            if (reservedConnections.Remove(connection))
-                reservedSessionIds.Remove(connection.SessionId);
+            if (state.ReservedConnections.Remove(connection))
+                state.ReservedSessionIds.Remove(connection.SessionId);
 
-            if (disconnections.Count < sessionCapacity * 2)
-                disconnections.Enqueue(connection);
+            if (state.Disconnections.Count < sessionCapacity * 2)
+                state.Disconnections.Enqueue(connection);
+
+            pulse?.Set();
         }
-
-        pulse.Set();
     }
 
     public bool TryPublishChallenge(ServerPresenceConnection connection, PresenceChallenge challenge)
     {
         lock (gate)
         {
-            if (!accepting || connection.IsCanceled)
+            if (!state.Accepting || connection.IsCanceled)
                 return false;
 
-            if (challenges.TryGetValue(connection, out var pending))
+            if (state.Challenges.TryGetValue(connection, out var pending))
             {
                 if (challenge.Sequence <= pending.Challenge.Sequence)
                     return true;
             }
-            else if (challenges.Count >= sessionCapacity)
-            {
+            else if (state.Challenges.Count >= sessionCapacity)
                 return false;
-            }
 
-            challenges[connection] = new(connection, challenge, Stopwatch.GetTimestamp());
+            state.Challenges[connection] = new(connection, challenge, Stopwatch.GetTimestamp());
+            pulse?.Set();
         }
 
-        pulse.Set();
         return true;
     }
 
@@ -135,21 +136,23 @@ public class ServerIdentitySessionEvents(ServerConfig config)
     {
         lock (gate)
         {
-            if (!accepting || connection.IsCanceled)
+            if (!state.Accepting || connection.IsCanceled)
                 return false;
 
             var key = (connection, proof.RoundHash);
-            if (proofs.ContainsKey(key))
+
+            if (state.Proofs.ContainsKey(key))
                 return true;
-            if (proofs.Count >= sessionCapacity * ProtocolLimits.MaxPresenceActiveRounds ||
-                proofCounts.GetValueOrDefault(connection) >= ProtocolLimits.MaxPresenceActiveRounds)
+
+            if (state.Proofs.Count >= sessionCapacity * ProtocolLimits.MaxPresenceActiveRounds ||
+                state.ProofCounts.GetValueOrDefault(connection) >= ProtocolLimits.MaxPresenceActiveRounds)
                 return false;
 
-            proofs.Add(key, new(connection, proof));
-            proofCounts[connection] = proofCounts.GetValueOrDefault(connection) + 1;
+            state.Proofs.Add(key, new(connection, proof));
+            state.ProofCounts[connection] = state.ProofCounts.GetValueOrDefault(connection) + 1;
+            pulse?.Set();
         }
 
-        pulse.Set();
         return true;
     }
 
@@ -157,13 +160,13 @@ public class ServerIdentitySessionEvents(ServerConfig config)
     {
         lock (gate)
         {
-            if (registrations.Count == 0)
+            if (state.Registrations.Count == 0)
             {
                 registration = null;
                 return false;
             }
 
-            registration = registrations.Dequeue();
+            registration = state.Registrations.Dequeue();
             return true;
         }
     }
@@ -172,13 +175,13 @@ public class ServerIdentitySessionEvents(ServerConfig config)
     {
         lock (gate)
         {
-            if (disconnections.Count == 0)
+            if (state.Disconnections.Count == 0)
             {
                 connection = null;
                 return false;
             }
 
-            connection = disconnections.Dequeue();
+            connection = state.Disconnections.Dequeue();
             return true;
         }
     }
@@ -187,17 +190,16 @@ public class ServerIdentitySessionEvents(ServerConfig config)
     {
         lock (gate)
         {
-            var enumerator = challenges.GetEnumerator();
+            using var enumerator = state.Challenges.GetEnumerator();
+
             if (enumerator.MoveNext())
             {
                 var item = enumerator.Current;
-                enumerator.Dispose();
                 input = item.Value;
-                challenges.Remove(item.Key);
+                state.Challenges.Remove(item.Key);
                 return true;
             }
 
-            enumerator.Dispose();
             input = default;
             return false;
         }
@@ -207,57 +209,80 @@ public class ServerIdentitySessionEvents(ServerConfig config)
     {
         lock (gate)
         {
-            var enumerator = proofs.GetEnumerator();
+            using var enumerator = state.Proofs.GetEnumerator();
+
             if (enumerator.MoveNext())
             {
                 var item = enumerator.Current;
-                enumerator.Dispose();
                 input = item.Value;
-                proofs.Remove(item.Key);
+                state.Proofs.Remove(item.Key);
                 DecrementProofCount(item.Value.Connection);
                 return true;
             }
 
-            enumerator.Dispose();
             input = default;
             return false;
         }
     }
 
-    public void Signal() => pulse.Set();
+    public void Signal()
+    {
+        lock (gate)
+            pulse?.Set();
+    }
 
-    public void Wait(TimeSpan timeout) => pulse.WaitOne(timeout);
+    public void Wait(TimeSpan timeout)
+    {
+        AutoResetEvent? handle;
+
+        lock (gate)
+            handle = pulse;
+
+        handle?.WaitOne(timeout);
+    }
 
     public ServerPresenceInboxDepths Depths()
     {
         lock (gate)
-            return new(registrations.Count + disconnections.Count, challenges.Count, proofs.Count);
+            return new(state.Registrations.Count + state.Disconnections.Count, state.Challenges.Count, state.Proofs.Count);
     }
 
     public void StopAccepting()
     {
         lock (gate)
-            accepting = false;
-        pulse.Set();
+        {
+            state.Accepting = false;
+            pulse?.Set();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            state.Accepting = false;
+            pulse?.Dispose();
+            pulse = null;
+        }
     }
 
     private bool TryReserve(ServerPresenceConnection connection)
     {
-        if (reservedConnections.Count >= sessionCapacity ||
-            !reservedSessionIds.Add(connection.SessionId))
+        if (state.ReservedConnections.Count >= sessionCapacity ||
+            !state.ReservedSessionIds.Add(connection.SessionId))
             return false;
 
-        reservedConnections.Add(connection);
+        state.ReservedConnections.Add(connection);
         return true;
     }
 
     private void DecrementProofCount(ServerPresenceConnection connection)
     {
-        int remaining = proofCounts[connection] - 1;
+        int remaining = state.ProofCounts[connection] - 1;
+
         if (remaining == 0)
-            proofCounts.Remove(connection);
-        else
-            proofCounts[connection] = remaining;
+            state.ProofCounts.Remove(connection);
+        else state.ProofCounts[connection] = remaining;
     }
 
     private static int ValidateSessionCapacity(int configured)
@@ -267,5 +292,17 @@ public class ServerIdentitySessionEvents(ServerConfig config)
                 $"MaxPlayers must be between 1 and {ProtocolLimits.MaxPresencePlayers}.");
 
         return configured;
+    }
+
+    private struct InboxState
+    {
+        public Queue<ServerPresenceRegistration> Registrations;
+        public Queue<ServerPresenceConnection> Disconnections;
+        public Dictionary<ServerPresenceConnection, ServerPresenceChallengeInput> Challenges;
+        public Dictionary<(ServerPresenceConnection Connection, Hash256 RoundHash), ServerPresenceProofInput> Proofs;
+        public Dictionary<ServerPresenceConnection, int> ProofCounts;
+        public HashSet<ServerPresenceConnection> ReservedConnections;
+        public HashSet<SessionId> ReservedSessionIds;
+        public bool Accepting;
     }
 }

@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class ServerPresencePerformanceTest
+public class ServerPresencePerformanceTest
 {
     private const int AverageTicketBytes = 1024;
     private const int RefreshIntervalSeconds = 10 * 60;
@@ -84,7 +84,7 @@ public sealed class ServerPresencePerformanceTest
     public void ThousandPlayerInboxBurst_RemainsBounded()
     {
         const int playerCount = ProtocolLimits.MaxPresencePlayers;
-        var events = new ServerIdentitySessionEvents(new() { MaxPlayers = playerCount });
+        using var events = new ServerIdentitySessionEvents(new() { MaxPlayers = playerCount });
         var socket = new NetSocket(new LogRuntime(TextWriter.Null).Log, new TcpClient(), Stream.Null);
         var records = Challenges(playerCount);
         var connections = records

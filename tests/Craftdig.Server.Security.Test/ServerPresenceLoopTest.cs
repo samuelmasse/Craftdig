@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class ServerPresenceLoopTest
+public class ServerPresenceLoopTest
 {
     [TestMethod]
     public void Stop_CancelsRegistrationPendingActivation()

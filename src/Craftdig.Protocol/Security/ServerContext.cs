@@ -1,10 +1,16 @@
 namespace Craftdig;
 
-public sealed class ServerContext : IEquatable<ServerContext>
+public class ServerContext : IEquatable<ServerContext>
 {
     private static ReadOnlySpan<byte> DomainSeparator => "Craftdig Server Context v1\0"u8;
 
     private readonly byte[] hostBytes;
+
+    public readonly ServerHostKind HostKind;
+    public readonly string Host;
+    public readonly ushort Port;
+
+    public int EncodedSize => DomainSeparator.Length + sizeof(byte) + sizeof(ushort) + hostBytes.Length + sizeof(ushort);
 
     private ServerContext(ServerHostKind hostKind, string host, ushort port, byte[] hostBytes)
     {
@@ -14,15 +20,10 @@ public sealed class ServerContext : IEquatable<ServerContext>
         this.hostBytes = hostBytes;
     }
 
-    public readonly ServerHostKind HostKind;
-    public readonly string Host;
-    public readonly ushort Port;
-
-    public int EncodedSize => DomainSeparator.Length + sizeof(byte) + sizeof(ushort) + hostBytes.Length + sizeof(ushort);
-
     public static bool TryCreate(string host, int port, [NotNullWhen(true)] out ServerContext? context)
     {
         context = null;
+
         if (port is < 1 or > ushort.MaxValue || string.IsNullOrEmpty(host) || host != host.Trim())
             return false;
 
@@ -70,6 +71,7 @@ public sealed class ServerContext : IEquatable<ServerContext>
     public bool TryWriteCanonical(Span<byte> destination, out int written)
     {
         written = 0;
+
         if (destination.Length < EncodedSize)
             return false;
 
@@ -103,18 +105,19 @@ public sealed class ServerContext : IEquatable<ServerContext>
     public override bool Equals(object? obj) => Equals(obj as ServerContext);
     public override int GetHashCode() => HashCode.Combine(HostKind, Port, string.GetHashCode(Host, StringComparison.Ordinal));
 
-    public static bool operator ==(ServerContext? left, ServerContext? right) =>
-        left is null ? right is null : left.Equals(right);
+    public static bool operator ==(ServerContext? left, ServerContext? right) => Equals(left, right);
 
     public static bool operator !=(ServerContext? left, ServerContext? right) => !(left == right);
 
     private static bool TryCanonicalizeDns(string host, [NotNullWhen(true)] out string? canonicalHost)
     {
         canonicalHost = null;
+
         if (host[^1] == '.')
             return false;
 
         string ascii;
+
         try
         {
             ascii = new IdnMapping().GetAscii(host).ToLowerInvariant();
@@ -128,18 +131,21 @@ public sealed class ServerContext : IEquatable<ServerContext>
             return false;
 
         int labelStart = 0;
+
         for (int i = 0; i <= ascii.Length; i++)
         {
             if (i != ascii.Length && ascii[i] != '.')
                 continue;
 
             int labelLength = i - labelStart;
+
             if (labelLength is < 1 or > 63 || ascii[labelStart] == '-' || ascii[i - 1] == '-')
                 return false;
 
             for (int j = labelStart; j < i; j++)
             {
                 char c = ascii[j];
+
                 if (!char.IsAsciiLetterOrDigit(c) && c != '-')
                     return false;
             }

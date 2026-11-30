@@ -3,59 +3,66 @@ namespace Craftdig;
 [Server]
 public class ServerPresenceMetrics
 {
-    private long activeSessions;
-    private long lifecycleQueueDepth;
-    private long challengeQueueDepth;
-    private long proofQueueDepth;
-    private long rounds;
-    private long currentRoundAgeMilliseconds;
-    private long lastRoundChallenges;
-    private long challengesAccepted;
-    private long challengesRejected;
-    private long proofsAccepted;
-    private long proofsRejected;
-    private long bytesQueued;
-    private long backpressureEvents;
-    private long slowSocketDisconnects;
+    private MetricsState state;
 
     public ServerPresenceMetricsSnapshot Snapshot() => new(
-        Interlocked.Read(ref activeSessions),
-        Interlocked.Read(ref lifecycleQueueDepth),
-        Interlocked.Read(ref challengeQueueDepth),
-        Interlocked.Read(ref proofQueueDepth),
-        Interlocked.Read(ref rounds),
-        Interlocked.Read(ref currentRoundAgeMilliseconds),
-        Interlocked.Read(ref lastRoundChallenges),
-        Interlocked.Read(ref challengesAccepted),
-        Interlocked.Read(ref challengesRejected),
-        Interlocked.Read(ref proofsAccepted),
-        Interlocked.Read(ref proofsRejected),
-        Interlocked.Read(ref bytesQueued),
-        Interlocked.Read(ref backpressureEvents),
-        Interlocked.Read(ref slowSocketDisconnects));
+        Volatile.Read(ref state.ActiveSessions),
+        Volatile.Read(ref state.LifecycleQueueDepth),
+        Volatile.Read(ref state.ChallengeQueueDepth),
+        Volatile.Read(ref state.ProofQueueDepth),
+        Volatile.Read(ref state.Rounds),
+        Volatile.Read(ref state.CurrentRoundAgeMilliseconds),
+        Volatile.Read(ref state.LastRoundChallenges),
+        Volatile.Read(ref state.ChallengesAccepted),
+        Volatile.Read(ref state.ChallengesRejected),
+        Volatile.Read(ref state.ProofsAccepted),
+        Volatile.Read(ref state.ProofsRejected),
+        Volatile.Read(ref state.BytesQueued),
+        Volatile.Read(ref state.BackpressureEvents),
+        Volatile.Read(ref state.SlowSocketDisconnects));
 
-    public void SetActiveSessions(int count) => Interlocked.Exchange(ref activeSessions, count);
+    public void SetActiveSessions(int count) => Volatile.Write(ref state.ActiveSessions, count);
+
     public void SetQueueDepths(ServerPresenceInboxDepths depths)
     {
-        Interlocked.Exchange(ref lifecycleQueueDepth, depths.Lifecycle);
-        Interlocked.Exchange(ref challengeQueueDepth, depths.Challenges);
-        Interlocked.Exchange(ref proofQueueDepth, depths.Proofs);
+        Volatile.Write(ref state.LifecycleQueueDepth, depths.Lifecycle);
+        Volatile.Write(ref state.ChallengeQueueDepth, depths.Challenges);
+        Volatile.Write(ref state.ProofQueueDepth, depths.Proofs);
     }
 
     public void SetCurrentRoundAge(long milliseconds) =>
-        Interlocked.Exchange(ref currentRoundAgeMilliseconds, milliseconds);
+        Volatile.Write(ref state.CurrentRoundAgeMilliseconds, milliseconds);
 
     public void RecordRound(int challengeCount)
     {
-        Interlocked.Increment(ref rounds);
-        Interlocked.Exchange(ref lastRoundChallenges, challengeCount);
+        Volatile.Write(ref state.Rounds, state.Rounds + 1);
+        Volatile.Write(ref state.LastRoundChallenges, challengeCount);
     }
 
-    public void RecordChallengeAccepted() => Interlocked.Increment(ref challengesAccepted);
-    public void RecordChallengeRejected() => Interlocked.Increment(ref challengesRejected);
-    public void RecordProofAccepted() => Interlocked.Increment(ref proofsAccepted);
-    public void RecordProofRejected() => Interlocked.Increment(ref proofsRejected);
-    public void RecordBytesQueued(int count) => Interlocked.Add(ref bytesQueued, count);
-    public void RecordBackpressure() => Interlocked.Increment(ref backpressureEvents);
-    public void RecordSlowSocketDisconnect() => Interlocked.Increment(ref slowSocketDisconnects);
+    public void RecordChallengeAccepted() => Volatile.Write(ref state.ChallengesAccepted, state.ChallengesAccepted + 1);
+    public void RecordChallengeRejected() => Interlocked.Increment(ref state.ChallengesRejected);
+    public void RecordProofAccepted() => Volatile.Write(ref state.ProofsAccepted, state.ProofsAccepted + 1);
+    public void RecordProofRejected() => Interlocked.Increment(ref state.ProofsRejected);
+    public void RecordBytesQueued(int count) => Volatile.Write(ref state.BytesQueued, state.BytesQueued + count);
+    public void RecordBackpressure() => Volatile.Write(ref state.BackpressureEvents, state.BackpressureEvents + 1);
+    public void RecordSlowSocketDisconnect() =>
+        Volatile.Write(ref state.SlowSocketDisconnects, state.SlowSocketDisconnects + 1);
+
+    private struct MetricsState
+    {
+        public long ActiveSessions;
+        public long LifecycleQueueDepth;
+        public long ChallengeQueueDepth;
+        public long ProofQueueDepth;
+        public long Rounds;
+        public long CurrentRoundAgeMilliseconds;
+        public long LastRoundChallenges;
+        public long ChallengesAccepted;
+        public long ChallengesRejected;
+        public long ProofsAccepted;
+        public long ProofsRejected;
+        public long BytesQueued;
+        public long BackpressureEvents;
+        public long SlowSocketDisconnects;
+    }
 }

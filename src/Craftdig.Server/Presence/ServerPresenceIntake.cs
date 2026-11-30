@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal sealed class ServerPresenceIntake(
+public class ServerPresenceIntake(
     ServerIdentitySessionEvents inbox,
     ServerPresenceMetrics metrics,
     ServerPresenceSessions sessions)
@@ -39,6 +39,7 @@ internal sealed class ServerPresenceIntake(
     public void DrainProofs(long now, ServerPresenceRound? currentRound, ServerPresenceRound? previousRound)
     {
         RefillProofTokens(now);
+
         while (proofInputTokens >= 1d && inbox.TryTakeProof(out var input))
         {
             proofInputTokens -= 1d;
@@ -49,6 +50,7 @@ internal sealed class ServerPresenceIntake(
     private void RefillProofTokens(long now)
     {
         long elapsed = now - lastProofTokenTimestamp;
+
         if (elapsed <= 0)
             return;
 
@@ -86,6 +88,7 @@ internal sealed class ServerPresenceIntake(
             session.ServerContextHash,
             round.RoundHash,
             identity.Ticket.TicketHash);
+
         if (!session.VerifyProof(digest, input.Proof.Signature))
         {
             metrics.RecordProofRejected();
@@ -115,9 +118,11 @@ internal sealed class ServerPresenceIntake(
     {
         if (currentRound is { } current && current.RoundHash == roundHash)
             return current;
+
         if (previousRound is { } previous && previous.RoundHash == roundHash &&
-            now - previous.StartedTimestamp <= ServerPresenceTiming.DrainingRoundLifetime)
+            now - previous.StartedTimestamp <= ServerPresenceRound.DrainingRoundLifetime)
             return previous;
+
         return null;
     }
 }

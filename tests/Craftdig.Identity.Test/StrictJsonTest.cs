@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class StrictJsonTest
+public class StrictJsonTest
 {
     [TestMethod]
     [DataRow("1", true, 1L)]

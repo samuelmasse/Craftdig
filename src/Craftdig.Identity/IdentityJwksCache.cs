@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public class IdentityJwksCache(Log log, string endpointUrl)
+public class IdentityJwksCache(Log log, string endpointUrl) : IDisposable
 {
     private const int MaxJwksBytes = 64 * 1024;
     private const int RequiredKeyCount = 1;
@@ -9,39 +9,70 @@ public class IdentityJwksCache(Log log, string endpointUrl)
     private static readonly TimeSpan MaximumFreshness = TimeSpan.FromHours(1);
     private static readonly TimeSpan MaximumStalePeriod = TimeSpan.FromHours(1);
     private static readonly TimeSpan MinimumRefreshInterval = TimeSpan.FromSeconds(30);
+    private static readonly string[] PrivateKeyProperties = ["d", "p", "q", "dp", "dq", "qi", "oth"];
 
-    private readonly Log log = log;
     private readonly HttpClient http = new();
     private readonly SemaphoreSlim refreshGate = new(1, 1);
+    private readonly Lock gate = new();
     private readonly Uri endpoint = ParseEndpoint(endpointUrl);
-    private IReadOnlyDictionary<string, SecurityKey> keys = new Dictionary<string, SecurityKey>(StringComparer.Ordinal);
-    private DateTimeOffset freshUntil = DateTimeOffset.MinValue;
-    private DateTimeOffset staleUntil = DateTimeOffset.MinValue;
-    private DateTimeOffset nextRefreshAt = DateTimeOffset.MinValue;
-    private DateTimeOffset nextEarlyRefreshAt = DateTimeOffset.MinValue;
-    private Task? earlyRefreshTask;
-
-    internal IdentityJwksCache(
-        Log log,
-        string endpointUrl,
-        IReadOnlyDictionary<string, SecurityKey> initialKeys) : this(log, endpointUrl)
+    private CacheState state = new()
     {
-        keys = initialKeys;
-        freshUntil = DateTimeOffset.MaxValue;
-        staleUntil = DateTimeOffset.MaxValue;
+        Keys = new Dictionary<string, IdentitySigningKey>(StringComparer.Ordinal),
+        FreshUntil = DateTimeOffset.MinValue,
+        StaleUntil = DateTimeOffset.MinValue,
+        NextRefreshAt = DateTimeOffset.MinValue,
+        NextEarlyRefreshAt = DateTimeOffset.MinValue,
+    };
+
+    // Dev-only or seeded cache permanently populated with a single trusted key and no network fetch.
+    public static IdentityJwksCache Seeded(Log log, IdentitySigningKey key)
+    {
+        var cache = new IdentityJwksCache(log, "https://craftdig.io/.well-known/jwks.json");
+        cache.state.Keys = new Dictionary<string, IdentitySigningKey>(StringComparer.Ordinal) { [key.KeyId] = key };
+        cache.state.FreshUntil = DateTimeOffset.MaxValue;
+        cache.state.StaleUntil = DateTimeOffset.MaxValue;
+        return cache;
     }
 
-    // Dev-only: a cache permanently seeded with a locally trusted key and no network endpoint.
-    public static IdentityJwksCache Seeded(Log log, SecurityKey key) =>
-        new(log, "https://craftdig.io/.well-known/jwks.json",
-            new Dictionary<string, SecurityKey>(StringComparer.Ordinal) { [key.KeyId] = key });
+    public static IReadOnlyDictionary<string, IdentitySigningKey> ParseKeys(string json)
+    {
+        using var document = JsonDocument.Parse(json, StrictJson.DocumentOptions);
+        var root = document.RootElement;
 
-    public SecurityKey? GetKey(string keyId, CancellationToken cancellationToken = default) =>
+        if (!StrictJson.TryGetUnique(root, "keys", out var keysElement) ||
+            keysElement.ValueKind != JsonValueKind.Array ||
+            keysElement.GetArrayLength() != RequiredKeyCount)
+            throw new InvalidDataException("Identity JWKS must contain exactly one signing key.");
+
+        var fetchedKeys = new Dictionary<string, IdentitySigningKey>(StringComparer.Ordinal);
+
+        foreach (var entry in keysElement.EnumerateArray())
+        {
+            if (TryParseKey(entry, out var signingKey) && !fetchedKeys.TryAdd(signingKey.KeyId, signingKey))
+                throw new InvalidDataException("Identity JWKS contains an invalid or duplicate signing key.");
+        }
+
+        if (fetchedKeys.Count != RequiredKeyCount)
+            throw new InvalidDataException("Identity JWKS contains no usable public RS256 signing key.");
+
+        return fetchedKeys;
+    }
+
+    public IdentitySigningKey? GetKey(string keyId) => GetKey(keyId, default);
+
+    public IdentitySigningKey? GetKey(string keyId, CancellationToken cancellationToken) =>
         GetKeyAsync(keyId, cancellationToken).GetAwaiter().GetResult();
 
-    private async Task<SecurityKey?> GetKeyAsync(string keyId, CancellationToken cancellationToken)
+    public void Dispose()
+    {
+        http.Dispose();
+        refreshGate.Dispose();
+    }
+
+    private async Task<IdentitySigningKey?> GetKeyAsync(string keyId, CancellationToken cancellationToken)
     {
         var (key, earlyRefresh, needsRefresh) = Decide(keyId);
+
         if (earlyRefresh != null)
             return await ResolveAfterEarlyRefreshAsync(keyId, earlyRefresh, cancellationToken).ConfigureAwait(false);
         if (!needsRefresh)
@@ -50,64 +81,70 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         return await RefreshAndResolveAsync(keyId, cancellationToken).ConfigureAwait(false);
     }
 
-    private (SecurityKey? Key, Task? EarlyRefresh, bool NeedsRefresh) Decide(string keyId)
+    private (IdentitySigningKey? Key, Task? EarlyRefresh, bool NeedsRefresh) Decide(string keyId)
     {
         var now = DateTimeOffset.UtcNow;
-        lock (this)
+
+        lock (gate)
         {
-            keys.TryGetValue(keyId, out var cached);
-            if (now < freshUntil)
+            bool found = state.Keys.TryGetValue(keyId, out var cached);
+
+            if (now < state.FreshUntil)
             {
-                if (cached != null)
+                if (found)
                     return (cached, null, false);
-                if (earlyRefreshTask != null)
-                    return (null, earlyRefreshTask, false);
-                if (now >= nextEarlyRefreshAt)
+                if (state.EarlyRefreshTask != null)
+                    return (null, state.EarlyRefreshTask, false);
+                if (now >= state.NextEarlyRefreshAt)
                 {
-                    nextEarlyRefreshAt = now + MinimumRefreshInterval;
-                    earlyRefreshTask = RefreshEarlyAsync(freshUntil);
-                    return (null, earlyRefreshTask, false);
+                    state.NextEarlyRefreshAt = now + MinimumRefreshInterval;
+                    state.EarlyRefreshTask = RefreshEarlyAsync(state.FreshUntil);
+                    return (null, state.EarlyRefreshTask, false);
                 }
 
                 return (null, null, false);
             }
 
-            if (now < nextRefreshAt)
-                return (cached != null && now < staleUntil ? cached : null, null, false);
+            if (now < state.NextRefreshAt)
+                return (found && now < state.StaleUntil ? cached : null, null, false);
 
             return (null, null, true);
         }
     }
 
-    private async Task<SecurityKey?> ResolveAfterEarlyRefreshAsync(
+    private async Task<IdentitySigningKey?> ResolveAfterEarlyRefreshAsync(
         string keyId,
         Task earlyRefresh,
         CancellationToken cancellationToken)
     {
         await earlyRefresh.WaitAsync(cancellationToken).ConfigureAwait(false);
-        lock (this)
+
+        lock (gate)
         {
-            return DateTimeOffset.UtcNow < staleUntil && keys.TryGetValue(keyId, out var refreshed)
+            return DateTimeOffset.UtcNow < state.StaleUntil && state.Keys.TryGetValue(keyId, out var refreshed)
                 ? refreshed
                 : null;
         }
     }
 
-    private async Task<SecurityKey?> RefreshAndResolveAsync(string keyId, CancellationToken cancellationToken)
+    private async Task<IdentitySigningKey?> RefreshAndResolveAsync(string keyId, CancellationToken cancellationToken)
     {
         await refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+
         try
         {
             var now = DateTimeOffset.UtcNow;
-            lock (this)
-            {
-                keys.TryGetValue(keyId, out var cached);
-                if (now < freshUntil)
-                    return cached;
-                if (now < nextRefreshAt)
-                    return cached != null && now < staleUntil ? cached : null;
 
-                nextRefreshAt = now + MinimumRefreshInterval;
+            lock (gate)
+            {
+                bool found = state.Keys.TryGetValue(keyId, out var cached);
+
+                if (now < state.FreshUntil)
+                    return found ? cached : null;
+                if (now < state.NextRefreshAt)
+                    return found && now < state.StaleUntil ? cached : null;
+
+                state.NextRefreshAt = now + MinimumRefreshInterval;
             }
 
             return await FetchAndInstallAsync(keyId, cancellationToken).ConfigureAwait(false);
@@ -118,15 +155,16 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         }
     }
 
-    private async Task<SecurityKey?> FetchAndInstallAsync(string keyId, CancellationToken cancellationToken)
+    private async Task<IdentitySigningKey?> FetchAndInstallAsync(string keyId, CancellationToken cancellationToken)
     {
         try
         {
             var fetched = await FetchAsync(cancellationToken).ConfigureAwait(false);
-            lock (this)
+
+            lock (gate)
             {
                 Install(fetched);
-                return keys.TryGetValue(keyId, out var refreshed) ? refreshed : null;
+                return state.Keys.TryGetValue(keyId, out var refreshed) ? refreshed : null;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -136,9 +174,10 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         catch (Exception e) when (IsRefreshFailure(e))
         {
             log.Warn("Identity JWKS refresh failed", e);
-            lock (this)
+
+            lock (gate)
             {
-                if (keys.TryGetValue(keyId, out var stale) && DateTimeOffset.UtcNow < staleUntil)
+                if (state.Keys.TryGetValue(keyId, out var stale) && DateTimeOffset.UtcNow < state.StaleUntil)
                 {
                     log.Warn("Identity signing key {0} is using the stale JWKS cache after refresh failure", keyId);
                     return stale;
@@ -152,23 +191,26 @@ public class IdentityJwksCache(Log log, string endpointUrl)
 
     private async Task RefreshEarlyAsync(DateTimeOffset observedFreshUntil)
     {
-        // Yield so the finally below can never clear earlyRefreshTask before Decide assigns it.
+        // Yield so the finally below can never clear EarlyRefreshTask before Decide assigns it.
         await Task.Yield();
         bool acquired = false;
+
         try
         {
             await refreshGate.WaitAsync().ConfigureAwait(false);
             acquired = true;
-            lock (this)
+
+            lock (gate)
             {
-                if (freshUntil != observedFreshUntil)
+                if (state.FreshUntil != observedFreshUntil)
                     return;
             }
 
             try
             {
                 var fetched = await FetchAsync(default).ConfigureAwait(false);
-                lock (this)
+
+                lock (gate)
                     Install(fetched);
             }
             catch (Exception e) when (IsRefreshFailure(e))
@@ -178,8 +220,9 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         }
         finally
         {
-            lock (this)
-                earlyRefreshTask = null;
+            lock (gate)
+                state.EarlyRefreshTask = null;
+
             if (acquired)
                 refreshGate.Release();
         }
@@ -187,15 +230,15 @@ public class IdentityJwksCache(Log log, string endpointUrl)
 
     private void Install(JwksFetch fetched)
     {
-        keys = fetched.Keys;
-        freshUntil = fetched.FreshUntil;
-        staleUntil = fetched.StaleUntil;
-        nextEarlyRefreshAt = DateTimeOffset.UtcNow + MinimumRefreshInterval;
+        state.Keys = fetched.Keys;
+        state.FreshUntil = fetched.FreshUntil;
+        state.StaleUntil = fetched.StaleUntil;
+        state.NextEarlyRefreshAt = DateTimeOffset.UtcNow + MinimumRefreshInterval;
         log.Info(
             "Installed {0} Identity signing key(s); fresh for {1:N0}s and stale fallback for {2:N0}s",
-            keys.Count,
-            Math.Max(0, (freshUntil - DateTimeOffset.UtcNow).TotalSeconds),
-            Math.Max(0, (staleUntil - freshUntil).TotalSeconds));
+            state.Keys.Count,
+            Math.Max(0, (state.FreshUntil - DateTimeOffset.UtcNow).TotalSeconds),
+            Math.Max(0, (state.StaleUntil - state.FreshUntil).TotalSeconds));
     }
 
     private async Task<JwksFetch> FetchAsync(CancellationToken cancellationToken)
@@ -216,6 +259,7 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         var fetchedAt = DateTimeOffset.UtcNow;
         var freshness = response.Headers.CacheControl?.MaxAge ??
             (response.Content.Headers.Expires is { } expires ? expires - fetchedAt : DefaultFreshness);
+
         if (freshness < TimeSpan.Zero)
             freshness = TimeSpan.Zero;
         if (freshness > MaximumFreshness)
@@ -225,36 +269,44 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         return new(fetchedKeys, fetchedFreshUntil, fetchedFreshUntil + MaximumStalePeriod);
     }
 
-    internal static IReadOnlyDictionary<string, SecurityKey> ParseKeys(string json)
+    private static bool TryParseKey(JsonElement key, out IdentitySigningKey signingKey)
     {
-        var parsed = new JsonWebKeySet(json);
-        if (parsed.Keys.Count != RequiredKeyCount)
-            throw new InvalidDataException("Identity JWKS must contain exactly one signing key.");
+        signingKey = default;
 
-        var fetchedKeys = new Dictionary<string, SecurityKey>(StringComparer.Ordinal);
-        foreach (var key in parsed.Keys)
+        if (key.ValueKind != JsonValueKind.Object)
+            return false;
+
+        foreach (string privateProperty in PrivateKeyProperties)
         {
-            if (key.Kty != "RSA" || string.IsNullOrEmpty(key.Kid) || !IdentityTicketFormat.IsKeyId(key.Kid) ||
-                (key.Use != null && key.Use != "sig") ||
-                (key.Alg != null && key.Alg != SecurityAlgorithms.RsaSha256) ||
-                string.IsNullOrEmpty(key.N) || string.IsNullOrEmpty(key.E) ||
-                !string.IsNullOrEmpty(key.D) || !string.IsNullOrEmpty(key.P) || !string.IsNullOrEmpty(key.Q) ||
-                !string.IsNullOrEmpty(key.DP) || !string.IsNullOrEmpty(key.DQ) || !string.IsNullOrEmpty(key.QI))
-                continue;
-
-            if (!StrictJson.TryDecodeCanonicalBase64Url(key.N, out byte[]? modulus) ||
-                !StrictJson.TryDecodeCanonicalBase64Url(key.E, out byte[]? exponent))
-                continue;
-
-            if (modulus.Length is < 256 or > 512 || exponent.Length is < 1 or > 8 ||
-                exponent[0] == 0 || (exponent[^1] & 1) == 0 ||
-                !fetchedKeys.TryAdd(key.Kid, key))
-                throw new InvalidDataException("Identity JWKS contains an invalid or duplicate signing key.");
+            if (key.TryGetProperty(privateProperty, out _))
+                return false;
         }
 
-        if (fetchedKeys.Count != RequiredKeyCount)
-            throw new InvalidDataException("Identity JWKS contains no usable public RS256 signing key.");
-        return fetchedKeys;
+        if (!StrictJson.TryGetString(key, "kty", out string? kty) || kty != "RSA" ||
+            !StrictJson.TryGetString(key, "kid", out string? kid) || !IdentityTicketFormat.IsKeyId(kid) ||
+            !StrictJson.TryGetString(key, "n", out string? n) ||
+            !StrictJson.TryGetString(key, "e", out string? e))
+            return false;
+
+        if (StrictJson.TryGetUnique(key, "use", out var use) &&
+            (use.ValueKind != JsonValueKind.String || use.GetString() != "sig"))
+            return false;
+
+        if (StrictJson.TryGetUnique(key, "alg", out var alg) &&
+            (alg.ValueKind != JsonValueKind.String || alg.GetString() != IdentityTicketFormat.Algorithm))
+            return false;
+
+        if (!StrictJson.TryDecodeCanonicalBase64Url(n, out byte[]? modulus) ||
+            !StrictJson.TryDecodeCanonicalBase64Url(e, out byte[]? exponent))
+            return false;
+
+        if (modulus.Length is < 256 or > 512 || exponent.Length is < 1 or > 8 ||
+            exponent[0] == 0 || (exponent[^1] & 1) == 0)
+            throw new InvalidDataException("Identity JWKS contains an invalid or duplicate signing key.");
+
+        var parameters = new RSAParameters { Modulus = modulus, Exponent = exponent };
+        signingKey = new(kid, parameters);
+        return true;
     }
 
     private static bool IsRefreshFailure(Exception e) => e is
@@ -262,8 +314,7 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         TaskCanceledException or
         JsonException or
         InvalidDataException or
-        ArgumentException or
-        SecurityTokenException;
+        ArgumentException;
 
     private static Uri ParseEndpoint(string value)
     {
@@ -278,8 +329,18 @@ public class IdentityJwksCache(Log log, string endpointUrl)
         return uri;
     }
 
-    private sealed record JwksFetch(
-        IReadOnlyDictionary<string, SecurityKey> Keys,
+    private struct CacheState
+    {
+        public IReadOnlyDictionary<string, IdentitySigningKey> Keys;
+        public DateTimeOffset FreshUntil;
+        public DateTimeOffset StaleUntil;
+        public DateTimeOffset NextRefreshAt;
+        public DateTimeOffset NextEarlyRefreshAt;
+        public Task? EarlyRefreshTask;
+    }
+
+    private record JwksFetch(
+        IReadOnlyDictionary<string, IdentitySigningKey> Keys,
         DateTimeOffset FreshUntil,
         DateTimeOffset StaleUntil);
 }

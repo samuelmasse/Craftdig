@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal sealed class ServerPresenceFanout(
+public class ServerPresenceFanout(
     ServerPresenceMetrics metrics,
     ServerPresenceSessions sessions,
     double egressRate)
@@ -12,6 +12,8 @@ internal sealed class ServerPresenceFanout(
     private double tokens;
     private double tokenCapacity;
     private long lastTokenTimestamp;
+
+    public double EgressRate => egressRate;
 
     public void Initialize(long now)
     {
@@ -25,6 +27,7 @@ internal sealed class ServerPresenceFanout(
     public void Refill(long now)
     {
         long elapsed = now - lastTokenTimestamp;
+
         if (elapsed <= 0)
             return;
 
@@ -35,10 +38,12 @@ internal sealed class ServerPresenceFanout(
     public void Schedule(long now, ServerPresenceRound? currentRound, ServerPresenceRound? previousRound)
     {
         var all = sessions.All;
+
         if (all.Count == 0)
             return;
 
         int idleAttempts = 0;
+
         while (all.Count != 0 && idleAttempts < all.Count)
         {
             if (schedulerIndex >= all.Count)
@@ -46,10 +51,10 @@ internal sealed class ServerPresenceFanout(
 
             var session = all[schedulerIndex++];
             var result = TrySendNext(session, now, currentRound, previousRound);
+
             if (result == SendAttempt.Sent)
                 idleAttempts = 0;
-            else
-                idleAttempts++;
+            else idleAttempts++;
         }
     }
 
@@ -64,6 +69,7 @@ internal sealed class ServerPresenceFanout(
             return SendAttempt.None;
 
         var outputRound = SessionOutputRound(session, now, currentRound);
+
         if (outputRound != null && session.NextRoundChunk < outputRound.Chunks.Length)
             return SendRoundChunk(session, outputRound, now);
 
@@ -72,6 +78,7 @@ internal sealed class ServerPresenceFanout(
 
         var proofRound = SelectProofRound(session, now, outputRound, previousRound, out bool drainingProof);
         bool hasIdentity = session.TryPeekIdentity(out var ticket);
+
         if (!hasIdentity && proofRound == null)
             return SendAttempt.None;
 
@@ -90,7 +97,7 @@ internal sealed class ServerPresenceFanout(
             return null;
 
         if (session.NextRoundChunk < round.Chunks.Length &&
-            now - round.StartedTimestamp > ServerPresenceTiming.RoundFanoutWindow)
+            now - round.StartedTimestamp > ServerPresenceRound.RoundFanoutWindow)
         {
             session.OutputRoundId = 0;
             return null;
@@ -102,8 +109,10 @@ internal sealed class ServerPresenceFanout(
     private SendAttempt SendRoundChunk(ServerPresenceSession session, ServerPresenceRound round, long now)
     {
         var result = TryQueue<PresenceRoundChunkCommand>(session, round.Chunks[session.NextRoundChunk], now);
+
         if (result == SendAttempt.Sent)
             session.NextRoundChunk++;
+
         return result;
     }
 
@@ -117,9 +126,11 @@ internal sealed class ServerPresenceFanout(
         }
 
         result = TryQueue<PlayerIdentityCommand>(session, ticket.RawTicket, now);
+
         if (result == SendAttempt.Sent)
         {
             session.DequeueIdentity();
+
             if (session.QueuedIdentityCount == 0)
                 session.InitialIdentitySnapshotPending = false;
         }
@@ -135,15 +146,16 @@ internal sealed class ServerPresenceFanout(
         out bool draining)
     {
         draining = false;
+
         if (previousRound is { } drainingRound && session.DrainingRoundId == drainingRound.Id &&
-            now - drainingRound.StartedTimestamp <= ServerPresenceTiming.DrainingRoundLifetime &&
+            now - drainingRound.StartedTimestamp <= ServerPresenceRound.DrainingRoundLifetime &&
             session.NextDrainingProofBatch < drainingRound.ProofBatches.Count)
         {
             draining = true;
             return drainingRound;
         }
 
-        if (outputRound != null && now - outputRound.StartedTimestamp >= ServerPresenceTiming.ProofFanoutDelay &&
+        if (outputRound != null && now - outputRound.StartedTimestamp >= ServerPresenceRound.ProofFanoutDelay &&
             session.NextProofBatch < outputRound.ProofBatches.Count)
             return outputRound;
 
@@ -153,11 +165,13 @@ internal sealed class ServerPresenceFanout(
     private SendAttempt SendIdentity(ServerPresenceSession session, ValidatedIdentityTicket ticket, long now)
     {
         var result = TryQueue<PlayerIdentityCommand>(session, ticket.RawTicket, now);
+
         if (result == SendAttempt.Sent)
         {
             session.DequeueIdentity();
             session.PreferIdentityOutput = false;
         }
+
         return result;
     }
 
@@ -165,14 +179,16 @@ internal sealed class ServerPresenceFanout(
     {
         int batch = draining ? session.NextDrainingProofBatch : session.NextProofBatch;
         var result = TryQueue<PresenceProofBatchCommand>(session, round.ProofBatches[batch], now);
+
         if (result == SendAttempt.Sent)
         {
             if (draining)
                 session.NextDrainingProofBatch++;
-            else
-                session.NextProofBatch++;
+            else session.NextProofBatch++;
+
             session.PreferIdentityOutput = true;
         }
+
         return result;
     }
 
@@ -180,6 +196,7 @@ internal sealed class ServerPresenceFanout(
         where C : ICommand
     {
         int framedSize = ProtocolLimits.FrameHeaderSize + body.Length;
+
         if (tokens < framedSize)
             return SendAttempt.None;
 
@@ -195,6 +212,7 @@ internal sealed class ServerPresenceFanout(
         metrics.RecordBackpressure();
         session.SlowSendStrikes++;
         session.NextSendAttemptTimestamp = now + SendRetryDelay;
+
         if (session.SlowSendStrikes >= SlowSendStrikeLimit)
         {
             metrics.RecordSlowSocketDisconnect();
