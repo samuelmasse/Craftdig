@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionPlayerSpawn(DimensionEnt dimension, WorldMeta world)
+public class DimensionPlayerSpawn(WorldMeta world, DimensionEnt dimension)
 {
     public void Initialize(EntMutIdx player)
     {

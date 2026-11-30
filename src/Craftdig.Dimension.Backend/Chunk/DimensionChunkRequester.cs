@@ -2,8 +2,8 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionChunkRequester(
-    DimensionEnt dimension,
     AppRenderDistance renderDistance,
+    DimensionEnt dimension,
     DimensionSeerBag seerBag,
     DimensionChunks chunks,
     DimensionChunkPending chunkPending,

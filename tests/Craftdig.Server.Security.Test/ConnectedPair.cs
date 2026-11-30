@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal sealed class ConnectedPair : IDisposable
+public class ConnectedPair : IDisposable
 {
     private readonly TcpListener listener;
     private readonly TcpClient client;

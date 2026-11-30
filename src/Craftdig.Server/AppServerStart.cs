@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [App]
-public class AppServerStart(AppScope app, InjectorScopeGraph graph)
+public class AppServerStart(InjectorScopeGraph graph, AppScope app)
 {
     public void Run(ReadOnlySpan<ModEntry> mods, ServerDefaults defaults, string[] args)
     {

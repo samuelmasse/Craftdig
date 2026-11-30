@@ -2,10 +2,10 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionSingleplayerEnterWorldAction(
+    InjectorScopeGraph graph,
     RootState state,
     WorldSingleplayerUnloadAction unload,
-    DimensionScope scope,
-    InjectorScopeGraph graph)
+    DimensionScope scope)
 {
     public void Run(EntMutIdx playerEnt)
     {

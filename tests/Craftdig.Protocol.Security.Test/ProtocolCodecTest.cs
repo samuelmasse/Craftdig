@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class ProtocolCodecTest
+public class ProtocolCodecTest
 {
     [TestMethod]
     public void AuthenticationCodecs_EnforceExactBoundaries()
@@ -16,7 +16,7 @@ public sealed class ProtocolCodecTest
         Assert.IsFalse(ReadyAuthCommandCodec.TryRead(readyBuffer, out _));
 
         byte[] ticket = Encoding.ASCII.GetBytes(ProtocolTestData.CompactTicket);
-        byte[] signatureBytes = Enumerable.Repeat((byte)0xa5, P256Signature.Size).ToArray();
+        byte[] signatureBytes = [.. Enumerable.Repeat((byte)0xa5, P256Signature.Size)];
         Assert.IsTrue(P256Signature.TryRead(signatureBytes, out var signature));
         var completeBuffer = new byte[ticket.Length + P256Signature.Size + 1];
         Assert.IsTrue(CompleteAuthCommandCodec.TryWrite(completeBuffer, ticket, signature, out int completeWritten));
@@ -81,7 +81,7 @@ public sealed class ProtocolCodecTest
 
         var roundHash = ProtocolTestData.Hash("5cdad7d3a18bc03b25571781361d5f2c3df7177898abc484eec05d8dc364b6d6");
         var ticketHash = ProtocolTestData.Hash("a903196b95559d4b25a2f01a9bc40f0ebdfb000b45e41956b05c99be71c532a9");
-        byte[] signatureBytes = Enumerable.Range(0, P256Signature.Size).Select(static i => (byte)(i + 1)).ToArray();
+        byte[] signatureBytes = [.. Enumerable.Range(0, P256Signature.Size).Select(static i => (byte)(i + 1))];
         Assert.IsTrue(P256Signature.TryRead(signatureBytes, out var signature));
         var proof = new PresenceProof(roundHash, ticketHash, signature);
         var proofBuffer = new byte[PresenceProofCommandCodec.Size + 1];

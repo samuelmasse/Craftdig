@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class CommandIdTest
+public class CommandIdTest
 {
     [TestMethod]
     public void Commands_V1Ids_AreFrozen()

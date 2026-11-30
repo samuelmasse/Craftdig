@@ -62,18 +62,7 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
                 return null;
             }
 
-            return new(
-                ticketBytes,
-                parsed.Identity.PlayerId,
-                parsed.Identity.Username,
-                parsed.Identity.SessionId,
-                parsed.Context.ServerContext,
-                parsed.Context.PublicKey,
-                parsed.KeyId,
-                parsed.Identity.TicketId,
-                parsed.Context.IssuedAt,
-                parsed.Context.NotBefore,
-                parsed.Context.ExpiresAt);
+            return parsed.ToValidated(ticketBytes);
         }
         catch (Exception e) when (e is ArgumentException or JsonException or FormatException or CryptographicException)
         {
@@ -282,5 +271,19 @@ public class IdentityTicketValidator(IdentityJwksCache jwks, Func<ServerContext,
         int SecondDot,
         byte[] Signature,
         IdentityClaims Identity,
-        ContextClaims Context);
+        ContextClaims Context)
+    {
+        public ValidatedIdentityTicket ToValidated(byte[] ticketBytes) => new(
+            ticketBytes,
+            Identity.PlayerId,
+            Identity.Username,
+            Identity.SessionId,
+            Context.ServerContext,
+            Context.PublicKey,
+            KeyId,
+            Identity.TicketId,
+            Context.IssuedAt,
+            Context.NotBefore,
+            Context.ExpiresAt);
+    }
 }

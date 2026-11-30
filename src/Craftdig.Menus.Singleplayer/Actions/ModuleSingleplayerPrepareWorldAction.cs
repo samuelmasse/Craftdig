@@ -3,10 +3,10 @@ namespace Craftdig;
 [Module]
 public class ModuleSingleplayerPrepareWorldAction(
     Log log,
+    InjectorScopeGraph graph,
     ModuleScope scope,
     ModuleWorldSession session,
     ModuleEnts definitions,
-    InjectorScopeGraph graph,
     ModuleReadWorldMetaAction readWorldMetaAction)
 {
     public void Run(WorldPaths paths)

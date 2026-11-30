@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Module]
-public class ModuleMultiplayerJoinAction(ModuleScope module, ModuleWorldSession session, InjectorScopeGraph graph)
+public class ModuleMultiplayerJoinAction(InjectorScopeGraph graph, ModuleScope module, ModuleWorldSession session)
 {
     public void Run(WorldSocket socket, WorldIdentitySession identity)
     {

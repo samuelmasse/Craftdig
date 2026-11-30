@@ -2,14 +2,12 @@ namespace Craftdig;
 
 public class SectionThreadSamples
 {
-    public Ent[] Blocks { get; }
-    public LightLevels[] Lights { get; }
+    private const int Size = SectionSize + 2;
+    private const int Volume = Size * Size * Size;
 
-    public SectionThreadSamples()
-    {
-        int size = SectionSize + 2;
-        int volume = size * size * size;
-        Blocks = new Ent[volume];
-        Lights = new LightLevels[volume];
-    }
+    private readonly Ent[] blocks = new Ent[Volume];
+    private readonly LightLevels[] lights = new LightLevels[Volume];
+
+    public Ent[] Blocks => blocks;
+    public LightLevels[] Lights => lights;
 }

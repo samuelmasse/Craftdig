@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [App]
-public class AppLoadIconAction(AppFiles files, RootPngs pngs, RootScreen screen)
+public class AppLoadIconAction(RootPngs pngs, RootScreen screen, AppFiles files)
 {
     public void Run()
     {

@@ -2,8 +2,8 @@ namespace Craftdig;
 
 [Module]
 public class ModuleSingleplayerListWorldsAction(
-    AppPaths paths,
     Log log,
+    AppPaths paths,
     ModuleReadWorldMetaAction readWorldMetaAction,
     ModuleReadWorldStateAction readWorldStateAction)
 {

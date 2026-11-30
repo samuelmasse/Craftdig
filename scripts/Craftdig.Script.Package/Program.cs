@@ -6,6 +6,7 @@ Console.WriteLine("Packaging");
 
 var distDirectory = Path.Combine(repositoryRoot, "dist");
 Console.WriteLine($"Deleting {distDirectory}");
+
 if (Directory.Exists(distDirectory))
     Directory.Delete(distDirectory, recursive: true);
 
@@ -25,7 +26,7 @@ foreach (var mod in clientMods)
         $"Failed to build mod {mod}");
 }
 
-var runtimes = new List<(string Name, bool CompileClient, bool CompileServer)>()
+var runtimes = new List<(string Name, bool CompileClient, bool CompileServer)>
 {
     ("win-x64", true, true),
     ("linux-x64", true, true),
@@ -34,6 +35,7 @@ var runtimes = new List<(string Name, bool CompileClient, bool CompileServer)>()
 };
 
 var exes = new List<string>();
+
 foreach (var (name, compileClient, compileServer) in runtimes)
 {
     if (compileClient)
@@ -43,6 +45,7 @@ foreach (var (name, compileClient, compileServer) in runtimes)
 }
 
 Console.WriteLine("Packaged");
+
 foreach (var exe in exes)
     Console.WriteLine($"-> {exe}");
 
@@ -80,7 +83,16 @@ string Publish(
         },
         $"Failed to publish {outputName} for {runtime}");
 
+    CopyResourcesAndMods(projectName, outputDirectory, mods);
+
+    var extension = runtime.StartsWith("win") ? ".exe" : "";
+    return Path.Combine(outputDirectory, $"{exeName}{extension}");
+}
+
+void CopyResourcesAndMods(string projectName, string outputDirectory, string[] mods)
+{
     var projectResourceDirectory = Path.Combine(repositoryRoot, "res", projectName);
+
     if (Directory.Exists(projectResourceDirectory))
         CopyDirectory(projectResourceDirectory, outputDirectory);
 
@@ -92,20 +104,19 @@ string Publish(
         File.Copy(dll, Path.Combine(modOutputDirectory, $"{mod}.dll"), overwrite: true);
 
         var modResourceDirectory = Path.Combine(repositoryRoot, "res", mod);
+
         if (Directory.Exists(modResourceDirectory))
             CopyDirectory(modResourceDirectory, modOutputDirectory);
     }
 
     File.WriteAllLines(Path.Combine(outputDirectory, "Load.txt"), mods);
-
-    var extension = runtime.StartsWith("win") ? ".exe" : "";
-    return Path.Combine(outputDirectory, $"{exeName}{extension}");
 }
 
 string? FindRepositoryRoot(string start)
 {
     var current = new DirectoryInfo(Path.GetFullPath(start));
-    while (current is not null)
+
+    while (current != null)
     {
         if (Directory.Exists(Path.Combine(current.FullName, ".git")) || File.Exists(Path.Combine(current.FullName, ".git")))
             return current.FullName;

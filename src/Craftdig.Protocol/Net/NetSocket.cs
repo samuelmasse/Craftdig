@@ -4,19 +4,17 @@ public class NetSocket(Log log, TcpClient tcp, Stream stream)
 {
     private readonly NetSocketRing ring = new();
     private byte[] buffer = [];
-    private long maxMessageSize = ProtocolLimits.MaxMessageSize;
-    private string tag = "";
     private SocketLayerState layers;
-    private TransportState transport;
+    private TransportState transport = new() { MaxMessageSize = ProtocolLimits.MaxMessageSize, Tag = "" };
 
     public bool Connected => Volatile.Read(ref transport.Disconnected) == 0 && tcp.Connected;
     public EndPoint? Ip => tcp.Client.RemoteEndPoint;
-    public ref long MaxMessageSize => ref maxMessageSize;
+    public ref long MaxMessageSize => ref transport.MaxMessageSize;
 
     public string Tag
     {
-        get => Volatile.Read(ref tag);
-        set => Volatile.Write(ref tag, value);
+        get => Volatile.Read(ref transport.Tag);
+        set => Volatile.Write(ref transport.Tag, value);
     }
 
     public bool IsTransportSecure
@@ -71,7 +69,8 @@ public class NetSocket(Log log, TcpClient tcp, Stream stream)
             return false;
 
         int size = BinaryPrimitives.ReadInt32BigEndian(sb);
-        if (size < 0 || size > maxMessageSize)
+
+        if (size < 0 || size > transport.MaxMessageSize)
             throw new InvalidDataException($"Message size is invalid: {size}");
 
         if (buffer.Length < size)
@@ -219,6 +218,8 @@ public class NetSocket(Log log, TcpClient tcp, Stream stream)
 
     private struct TransportState
     {
+        public long MaxMessageSize;
+        public string Tag;
         public int Disconnected;
         public bool IsSecure;
     }

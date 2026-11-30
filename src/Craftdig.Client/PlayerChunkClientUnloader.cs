@@ -2,9 +2,9 @@ namespace Craftdig;
 
 [Player]
 public class PlayerChunkClientUnloader(
+    WorldSocket socket,
     DimensionBlocksRaw blocksRaw,
-    PlayerEntSync entSync,
-    WorldSocket socket)
+    PlayerEntSync entSync)
 {
     public void Unload(EntMutIdx ent)
     {

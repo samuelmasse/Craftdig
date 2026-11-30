@@ -2,9 +2,9 @@ namespace Craftdig;
 
 [World]
 public class WorldSingleplayerUnloadAction(
+    InjectorScopeGraph graph,
     WorldScope worldScope,
-    WorldDimensions dimensions,
-    InjectorScopeGraph graph)
+    WorldDimensions dimensions)
 {
     private PlayerScope? playerScope;
 

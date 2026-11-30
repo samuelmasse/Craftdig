@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class PresenceBudgetTest
+public class PresenceBudgetTest
 {
     [TestMethod]
     [DataRow(20, 3_040L, 60_800L, 6_080L, 2_240L, 3_840L, 686L, 6_766L)]

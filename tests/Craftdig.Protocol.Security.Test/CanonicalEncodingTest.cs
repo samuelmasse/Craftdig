@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class CanonicalEncodingTest
+public class CanonicalEncodingTest
 {
     [TestMethod]
     public void UuidCodec_Rfc9562_UsesNetworkByteOrder()

@@ -6,8 +6,8 @@ public class DimensionSharedVertexBufferMenu(
     RootKeyboard keyboard,
     RootRoboto roboto,
     RootSprites sprites,
-    DimensionSharedVertexBuffer svb,
-    AppStyle s)
+    AppStyle s,
+    DimensionSharedVertexBuffer svb)
 {
     public void Create(EntMut root)
     {

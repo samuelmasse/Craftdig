@@ -2,11 +2,11 @@ namespace Craftdig;
 
 [Player]
 public class PlayerEntSync(
+    WorldSocket socket,
     PlayerEntUpdateValidator validator,
     PlayerEntUpdateApplier applier,
     PlayerEntReplicas replicas,
-    PlayerEntUpdateQueue updates,
-    WorldSocket socket)
+    PlayerEntUpdateQueue updates)
 {
     public bool OwnerReady => replicas.OwnerReady;
 

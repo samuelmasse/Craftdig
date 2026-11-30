@@ -7,56 +7,59 @@ public class DimensionRegionThreadStates(
     DimensionRegionThreadBuckets buckets,
     DimensionRegionThreadFileHandles fileHandles)
 {
-    private readonly Dictionary<Vec2i, RegionState> dict = [];
-    private readonly Dictionary<Vec2i, long> access = [];
-    private readonly List<Vec2i> remove = [];
-    private readonly List<string> flush = [];
-    private readonly byte[] indexBuffer = new byte[RegionIndex.FileSize];
+    private CacheState cache = new()
+    {
+        Regions = [],
+        Access = [],
+        Remove = [],
+        Flush = [],
+        IndexBuffer = new byte[RegionIndex.FileSize],
+    };
 
     public RegionState this[Vec2i rloc]
     {
         get
         {
-            if (!dict.TryGetValue(rloc, out var state))
+            if (!cache.Regions.TryGetValue(rloc, out var state))
             {
                 state = New(rloc);
-                dict.Add(rloc, state);
+                cache.Regions.Add(rloc, state);
             }
 
-            access[rloc] = Stopwatch.GetTimestamp();
+            cache.Access[rloc] = Stopwatch.GetTimestamp();
             return state;
         }
     }
 
     public void Drain()
     {
-        if (dict.Count < 8)
+        if (cache.Regions.Count < 8)
             return;
 
-        foreach (var (rloc, time) in access)
+        foreach (var (rloc, time) in cache.Access)
         {
             if (Stopwatch.GetElapsedTime(time).TotalSeconds > 5)
-                remove.Add(rloc);
+                cache.Remove.Add(rloc);
         }
 
-        foreach (var rloc in remove)
+        foreach (var rloc in cache.Remove)
         {
-            var state = dict[rloc];
+            var state = cache.Regions[rloc];
 
             foreach (var item in state.Files.Buckets)
-                flush.Add(item);
+                cache.Flush.Add(item);
 
-            access.Remove(rloc);
-            dict.Remove(rloc);
+            cache.Access.Remove(rloc);
+            cache.Regions.Remove(rloc);
         }
 
-        remove.Clear();
+        cache.Remove.Clear();
 
-        if (flush.Count == 0)
+        if (cache.Flush.Count == 0)
             return;
 
-        fileHandles.Drain(CollectionsMarshal.AsSpan(flush));
-        flush.Clear();
+        fileHandles.Drain(CollectionsMarshal.AsSpan(cache.Flush));
+        cache.Flush.Clear();
     }
 
     private RegionState New(Vec2i rloc)
@@ -74,18 +77,18 @@ public class DimensionRegionThreadStates(
         }
 
         using var stream = File.OpenRead(state.Files.Index);
-        int length = stream.ReadAtLeast(indexBuffer, indexBuffer.Length, false);
+        int length = stream.ReadAtLeast(cache.IndexBuffer, cache.IndexBuffer.Length, false);
 
-        if (stream.Length != indexBuffer.Length || length != indexBuffer.Length)
+        if (stream.Length != cache.IndexBuffer.Length || length != cache.IndexBuffer.Length)
         {
             log.Warn(
                 "Keeping complete entries in {0}: index length {1}, expected {2}",
                 state.Files.Index,
                 stream.Length,
-                indexBuffer.Length);
+                cache.IndexBuffer.Length);
         }
 
-        state.Index.Read(indexBuffer.AsSpan(0, length));
+        state.Index.Read(cache.IndexBuffer.AsSpan(0, length));
 
         for (int i = 0; i < state.Index.Entries.Length; i++)
         {
@@ -103,7 +106,7 @@ public class DimensionRegionThreadStates(
         return state;
     }
 
-    private bool HasBucketFiles(string directory)
+    private static bool HasBucketFiles(string directory)
     {
         if (!Directory.Exists(directory))
             return false;
@@ -112,5 +115,14 @@ public class DimensionRegionThreadStates(
             return true;
 
         return false;
+    }
+
+    private struct CacheState
+    {
+        public Dictionary<Vec2i, RegionState> Regions;
+        public Dictionary<Vec2i, long> Access;
+        public List<Vec2i> Remove;
+        public List<string> Flush;
+        public byte[] IndexBuffer;
     }
 }

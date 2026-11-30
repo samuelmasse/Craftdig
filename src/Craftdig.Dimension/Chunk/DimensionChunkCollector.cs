@@ -7,11 +7,13 @@ public class DimensionChunkCollector(
     DimensionSeerBag seerBag,
     DimensionChunkUnloader chunkUnloader)
 {
+    public const int ArrivalRadius = 2;
+
     private readonly Stopwatch watch = new();
     private long index;
+    private Vec2i? arrivalChunk;
 
-    public const int ArrivalRadius = 2;
-    public Vec2i? ArrivalChunk { get; set; }
+    public Vec2i? ArrivalChunk { get => arrivalChunk; set => arrivalChunk = value; }
 
     public void Frame()
     {
@@ -33,9 +35,10 @@ public class DimensionChunkCollector(
 
     private bool ShouldCollect(Ent chunk)
     {
-        if (ArrivalChunk is { } center)
+        if (arrivalChunk is { } center)
         {
             var delta = Vec2i.Abs(chunk.Cloc - center);
+
             if (delta.X + delta.Y <= ArrivalRadius)
                 return false;
         }
@@ -45,10 +48,9 @@ public class DimensionChunkCollector(
         foreach (var seer in seerBag.Ents)
         {
             var pcloc = seer.Position.ToLoc().Xy.ToCloc();
-
             var delta = Vec2i.Abs(chunk.Cloc - pcloc);
-            var dist = delta.X + delta.Y;
-            if (dist < far + 5)
+
+            if (delta.X + delta.Y < far + 5)
                 return false;
         }
 

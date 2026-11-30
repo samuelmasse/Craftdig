@@ -9,10 +9,14 @@ public class PlayerChunks(
     PlayerChunkLightUpdateQueue lightUpdateQueue,
     PlayerEntSync entSync)
 {
-    private readonly int maxChunkCompletionsPerFrame = 2;
-    private readonly Dictionary<Vec2i, ChunkBlocks> pendingBlocks = [];
-    private readonly Dictionary<Vec2i, PlayerChunkLightUpdate> pendingLights = [];
-    private readonly Stopwatch watch = new();
+    private const int MaxChunkCompletionsPerFrame = 2;
+
+    private QueueState state = new()
+    {
+        PendingBlocks = [],
+        PendingLights = [],
+        Watch = new(),
+    };
 
     public bool IsReady(Vec2i cloc) =>
         chunks.TryGet(cloc, out var chunk) &&
@@ -20,24 +24,26 @@ public class PlayerChunks(
         chunk.IsLightReady;
 
     public bool IsPending(Vec2i cloc) =>
-        pendingBlocks.ContainsKey(cloc) || pendingLights.ContainsKey(cloc);
+        state.PendingBlocks.ContainsKey(cloc) || state.PendingLights.ContainsKey(cloc);
 
     public void Frame()
     {
         int blockCount = chunkUpdateQueue.Count;
         int lightCount = lightUpdateQueue.Count;
         int completed = 0;
-        watch.Restart();
+        state.Watch.Restart();
 
         while ((blockCount > 0 || lightCount > 0) &&
-               completed < maxChunkCompletionsPerFrame &&
-               watch.Elapsed.TotalMilliseconds < 2)
+               completed < MaxChunkCompletionsPerFrame &&
+               state.Watch.Elapsed.TotalMilliseconds < 2)
         {
             bool progressed = false;
+
             if (blockCount > 0 && chunkUpdateQueue.TryDequeue(out var item))
             {
                 var (cloc, blocks) = item;
-                pendingBlocks[cloc] = blocks;
+                state.PendingBlocks[cloc] = blocks;
+
                 if (TryComplete(cloc))
                     completed++;
 
@@ -45,7 +51,7 @@ public class PlayerChunks(
                 progressed = true;
             }
 
-            if (completed < maxChunkCompletionsPerFrame &&
+            if (completed < MaxChunkCompletionsPerFrame &&
                 lightCount > 0 &&
                 lightUpdateQueue.TryDequeue(out var update))
             {
@@ -53,10 +59,11 @@ public class PlayerChunks(
                     Apply(chunk, update);
                 else
                 {
-                    if (pendingLights.Remove(update.Cloc, out var previous))
+                    if (state.PendingLights.Remove(update.Cloc, out var previous))
                         previous.Light.Clear();
 
-                    pendingLights.Add(update.Cloc, update);
+                    state.PendingLights.Add(update.Cloc, update);
+
                     if (TryComplete(update.Cloc))
                         completed++;
                 }
@@ -72,10 +79,11 @@ public class PlayerChunks(
 
     private bool TryComplete(Vec2i cloc)
     {
-        if (!pendingBlocks.Remove(cloc, out var blocks) || !pendingLights.Remove(cloc, out var update))
+        if (!state.PendingBlocks.Remove(cloc, out var blocks) || !state.PendingLights.Remove(cloc, out var update))
         {
             if (blocks != null)
-                pendingBlocks.Add(cloc, blocks);
+                state.PendingBlocks.Add(cloc, blocks);
+
             return false;
         }
 
@@ -93,6 +101,7 @@ public class PlayerChunks(
     private void Apply(EntMutIdx chunk, PlayerChunkLightUpdate update)
     {
         var current = chunk.ChunkLight;
+
         if (update.Full || current == null)
         {
             current?.Clear();
@@ -109,5 +118,12 @@ public class PlayerChunks(
             if ((update.SectionMask & (1u << sz)) != 0)
                 lightChanges.AddSection(new(chunk.Cloc, sz));
         }
+    }
+
+    private struct QueueState
+    {
+        public Dictionary<Vec2i, ChunkBlocks> PendingBlocks;
+        public Dictionary<Vec2i, PlayerChunkLightUpdate> PendingLights;
+        public Stopwatch Watch;
     }
 }

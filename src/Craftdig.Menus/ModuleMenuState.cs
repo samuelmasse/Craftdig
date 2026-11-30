@@ -4,29 +4,24 @@ namespace Craftdig;
 public class ModuleMenuState(
     RootBackbuffer backbuffer,
     RootScreen screen,
-    AppMenuVisibility visibility,
     RootKeyboard keyboard,
+    AppMenuVisibility visibility,
     AppStyle s,
     ModuleMainBackgroundMenu mainBackgroundMenu,
     ModuleMainMenu mainMenu) : State
 {
     private readonly EntMut menus = Node(visibility.Root)
         .InnerAlignmentSnapV(s.ItemSpacingXS);
-    private readonly Stopwatch watch = new();
-    private int frame;
-    private bool gc;
+    private BootState boot = new() { Watch = new() };
 
     public override void Load()
     {
         menus.Mutate().StackRootV(menus);
         PushMenu(menus, mainMenu.Create, mainBackgroundMenu.Create);
-        watch.Start();
+        boot.Watch.Start();
     }
 
-    public override void Unload()
-    {
-        NodesRemove(visibility.Root, menus);
-    }
+    public override void Unload() => NodesRemove(visibility.Root, menus);
 
     public override void Update(double time)
     {
@@ -39,10 +34,10 @@ public class ModuleMenuState(
 
     public override void Frame(double time)
     {
-        if (watch.ElapsedMilliseconds > 30)
+        if (boot.Watch.ElapsedMilliseconds > 30)
             screen.IsVisible = true;
 
-        if (!gc && frame >= 3 && watch.ElapsedMilliseconds > 15)
+        if (!boot.Gc && boot.Frame >= 3 && boot.Watch.ElapsedMilliseconds > 15)
         {
             GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
@@ -50,11 +45,18 @@ public class ModuleMenuState(
             GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
 
-            gc = true;
+            boot.Gc = true;
         }
 
-        frame++;
+        boot.Frame++;
     }
 
     public override void Render() => backbuffer.Clear();
+
+    private struct BootState
+    {
+        public Stopwatch Watch;
+        public int Frame;
+        public bool Gc;
+    }
 }

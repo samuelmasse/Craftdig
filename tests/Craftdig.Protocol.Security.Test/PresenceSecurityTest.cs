@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class PresenceSecurityTest
+public class PresenceSecurityTest
 {
     [TestMethod]
     public void ValidatedTicket_RequiresTimeAfterNotBefore()

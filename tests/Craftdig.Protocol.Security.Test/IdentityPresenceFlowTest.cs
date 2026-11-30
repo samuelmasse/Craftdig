@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class IdentityPresenceFlowTest
+public class IdentityPresenceFlowTest
 {
     [TestMethod]
     public void TicketKey_AuthenticatesAndProducesViewerVerifiablePresence()

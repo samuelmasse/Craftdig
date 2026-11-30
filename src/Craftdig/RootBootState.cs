@@ -2,8 +2,8 @@ namespace Craftdig;
 
 [Root]
 public class RootBootState(
-    RootScope scope,
     InjectorScopeGraph graph,
+    RootScope scope,
     RootFiles files,
     RootModFinder modFinder) : State
 {

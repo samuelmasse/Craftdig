@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [TestClass]
-public sealed class ServerAuthTransportTest
+public class ServerAuthTransportTest
 {
     [TestMethod]
     public async Task AuthenticationSuccess_UsesAnExactlyEmptyResultBody()

@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Server]
-public class ServerConfig
+public record ServerConfig
 {
     public string? RootPath { get; init; }
     public bool PublicServer { get; init; }
