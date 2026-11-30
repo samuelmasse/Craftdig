@@ -68,7 +68,7 @@ public class PlayerInventoryGestures(
         }
     }
 
-    private ItemSlot Read(InventorySlot address) => address.Resolve(player)?[address.Index] ?? default;
+    private ItemSlot Read(InventorySlot address) => address.Read(player);
 
     private ItemSlot Display(InventorySlot address)
     {
@@ -213,7 +213,7 @@ public class PlayerInventoryGestures(
         if ((painting.Mask & address.Bit) != 0 || painting.Spread.Count >= player.Offhand.Count)
             return;
 
-        if (address.Allows(player, painting.Item) && Slots.Space(Read(address), painting.Item) > 0)
+        if (address.Allows(player, painting.Item) && Slots.Space(Read(address), player.Offhand) > 0)
             painting.Mask |= address.Bit;
     }
 

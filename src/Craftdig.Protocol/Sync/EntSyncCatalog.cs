@@ -60,10 +60,14 @@ public abstract class EntSyncCatalog
             type = typeof(EntSyncModuleComponent<>).MakeGenericType(component.NameType);
         else if (component.ValueType == typeof(EntMutIdx))
             type = typeof(EntSyncEntComponent<>).MakeGenericType(component.NameType);
+        else if (component.ValueType == typeof(ItemSlot))
+            type = typeof(EntSyncItemSlotComponent<>).MakeGenericType(component.NameType);
         else if (component.ValueType == typeof(Ent[]))
             type = typeof(EntSyncModuleArrayComponent<>).MakeGenericType(component.NameType);
         else if (component.ValueType == typeof(EntMutIdx[]))
             type = typeof(EntSyncEntArrayComponent<>).MakeGenericType(component.NameType);
+        else if (component.ValueType == typeof(ItemSlot[]))
+            type = typeof(EntSyncItemSlotArrayComponent<>).MakeGenericType(component.NameType);
         else if (component.ValueType.IsArray)
             type = typeof(EntSyncUnmanagedArrayComponent<,>).MakeGenericType(component.ValueType.GetElementType()!, component.NameType);
         else

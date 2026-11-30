@@ -23,7 +23,7 @@ public class ModuleNativeFrontendLoader(
         Faces(m.GlowstoneBlock, "Glowstone");
         Faces(m.TorchItem, "Torch");
 
-        foreach (var block in m.TorchItem.MountedVariants!.Values)
+        foreach (var block in m.TorchItem.AttachmentVariants!.Value)
             ents[block.ModuleName].Mutate().Faces(m.TorchItem.Faces);
 
         Faces(m.ScoriaBlock, "Scoria");

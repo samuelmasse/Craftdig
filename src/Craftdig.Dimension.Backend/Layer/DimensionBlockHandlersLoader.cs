@@ -2,6 +2,7 @@ namespace Craftdig;
 
 [DimensionLoader]
 public class DimensionBlockHandlersLoader(
+    DimensionEntIdxContext context,
     DimensionBlocks blocks,
     DimensionLighting lighting,
     DimensionAttachments attachments,
@@ -12,6 +13,10 @@ public class DimensionBlockHandlersLoader(
 {
     public void Run()
     {
+        context.OnDisposing(stations.Untrack);
+        context.AddIndex(stations.Remove)
+            .OnChange<StationKind, DimensionComponents.StoredStation>(stations.UpdateStation)
+            .OnChange<Vec3d, DimensionComponents.Position>(stations.UpdatePosition);
         blocks.Changed += lighting.BlockChanged;
         blocks.Changed += attachments.BlockChanged;
         received.Add(attachments.ChunkLoaded);
@@ -23,6 +28,6 @@ public class DimensionBlockHandlersLoader(
     private void OnEntLoaded(EntPtrIdx ent)
     {
         if (ent.StoredStation != StationKind.None)
-            stations.Track(ent);
+            stations.TrackAllocation(ent);
     }
 }

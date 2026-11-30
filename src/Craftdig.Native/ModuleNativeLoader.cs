@@ -190,9 +190,9 @@ public class ModuleNativeLoader(
         var pick = Tool(ToolKind.Pickaxe, speed, durability);
         pick.PickaxeTier = tier;
         recipes.AddShaped((3, 3), [head, head, head, default, stick, default, default, stick, default], pick, 1);
-        recipes.AddShaped((2, 3), [head, head, head, stick, default, stick], Tool(ToolKind.Axe, speed, durability), 1, allowMirror: true);
+        recipes.AddShaped((2, 3), [head, head, head, stick, default, stick], Tool(ToolKind.Axe, speed, durability), 1, true);
         recipes.AddShaped((1, 3), [head, stick, stick], Tool(ToolKind.Shovel, speed, durability), 1);
-        recipes.AddShaped((2, 3), [head, head, default, stick, default, stick], Tool(ToolKind.Hoe, 1, hoeDurability), 1, allowMirror: true);
+        recipes.AddShaped((2, 3), [head, head, default, stick, default, stick], Tool(ToolKind.Hoe, 1, hoeDurability), 1, true);
         recipes.AddShaped((1, 3), [head, head, stick], Tool(ToolKind.Sword, 1.5f, durability), 1);
 
         EntMut Tool(ToolKind kind, float miningSpeed, int uses)
@@ -206,22 +206,33 @@ public class ModuleNativeLoader(
 
     private void LoadTorches(Ent coal)
     {
-        var variants = new Dictionary<Vec3i, Ent>();
-        Mount("Floor", (0, 0, 1));
-        Mount("East", (1, 0, 0));
-        Mount("West", (-1, 0, 0));
-        Mount("North", (0, 1, 0));
-        Mount("South", (0, -1, 0));
-        m.TorchItem.Mutate().Name("Torch").MaxStack(64).IsBuildable(true).MountedVariants(variants);
+        var variants = new BlockAttachmentVariants(
+            Mount("Floor", (0, 0, 1)),
+            default,
+            Mount("East", (1, 0, 0)),
+            Mount("West", (-1, 0, 0)),
+            Mount("North", (0, 1, 0)),
+            Mount("South", (0, -1, 0)));
+        m.TorchItem.Mutate().Name("Torch").MaxStack(64).IsBuildable(true).AttachmentVariants(variants);
         recipes.AddShaped((1, 2), [coal, m.StickGroup], m.TorchItem, 4);
 
-        void Mount(string name, Vec3i normal)
+        Ent Mount(string name, Vec3i normal)
         {
             var block = ents.GetOrAdd("Torch" + name + "Block");
-            block.Mutate().Name("Torch").IsBlock(true).TorchMount(new(normal)).LightEmission(14)
+            block.Mutate().Name("Torch").IsBlock(true).Attachment(new(normal, TorchBounds(normal))).LightEmission(14)
                 .BreakTicks(1).BreakDrop(m.TorchItem).MinDropCount(1).MaxDropCount(1);
-            variants.Add(normal, block);
+            return block;
         }
+    }
+
+    private Box3 TorchBounds(Vec3i normal)
+    {
+        const float radius = 1f / 16;
+        var horizontal = new Vec3((Vec2)normal.Xy, 0);
+        var foot = new Vec3(0.5f, 0.5f, normal.Z == 0 ? 0.25f : 0) - horizontal * (0.5f - radius);
+        var tip = foot + horizontal * 0.25f + new Vec3(0, 0, 10f / 16);
+        var margin = new Vec3(0.1f, 0.1f, 0);
+        return new(Vec3.Max(Vec3.Zero, Vec3.Min(foot, tip) - margin), Vec3.Min(Vec3.One, Vec3.Max(foot, tip) + margin));
     }
 
     private (EntMut Block, EntMut Resource) Ore(string name, string resource, string label, PickaxeTier tier,

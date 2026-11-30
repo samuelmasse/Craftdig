@@ -18,7 +18,7 @@ public class PlayerOverlayMenu(AppStyle s, PlayerEnt ent)
 
             Node(bar, out var square)
                 .Mutate(s.Slot)
-                .GetSlotValueF(() => ent.HotBarSlots[k]);
+                .GetSlotValueF(() => Slots.Read(ent.HotBarSlots, k));
         }
 
         Node(root, out var puck)
@@ -62,7 +62,7 @@ public class PlayerOverlayMenu(AppStyle s, PlayerEnt ent)
             .SizeTextRelativeV(s.Horizontal + s.Vertical * 2)
             .TextF(() =>
             {
-                var selected = ent.HotBarSlots[ent.HotBarIndex];
+                var selected = Slots.Read(ent.HotBarSlots, ent.HotBarIndex);
 
                 if (lastSelected != selected.Item)
                 {

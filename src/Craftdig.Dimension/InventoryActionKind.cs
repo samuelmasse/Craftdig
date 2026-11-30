@@ -8,7 +8,7 @@ public enum InventoryActionKind : byte
     OpenInventory,
     OpenTable,
     OpenStation,
-    CloseCrafting,
+    CloseContainer,
     TakeResult,
     QuickCraft,
     Distribute,

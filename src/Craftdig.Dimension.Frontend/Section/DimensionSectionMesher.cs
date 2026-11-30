@@ -50,8 +50,8 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
 
         if (!block.IsSolid)
         {
-            if (block.TorchMount is { } mount)
-                RenderTorch(vertices, new(x, z, y), mount, block.Faces.Front, lightSamples[index]);
+            if (block.Attachment is { } attachment)
+                RenderTorch(vertices, new(x, z, y), attachment.Normal, block.Faces.Front, lightSamples[index]);
 
             return;
         }
@@ -137,13 +137,16 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
             blockSamples[SampleIndex(sample.X, sample.Y, sample.Z)].LightOpacity >= LightLevel.Max;
     }
 
-    private void RenderTorch(List<BlockVertex> vertices, Vec3 origin, TorchMount mount, int texture, LightLevels light)
+    private void RenderTorch(List<BlockVertex> vertices, Vec3 origin, Vec3i normal, int texture, LightLevels light)
     {
-        var foot = origin + mount.Foot.Swizzle();
-        var stem = (mount.Tip - mount.Foot).Swizzle();
-        const float radius = TorchMount.Radius;
+        const float radius = 1f / 16;
         const float left = 7f / 16;
         const float right = 9f / 16;
+        var horizontal = new Vec3((Vec2)normal.Xy, 0);
+        var localFoot = new Vec3(0.5f, 0.5f, normal.Z == 0 ? 0.25f : 0) - horizontal * (0.5f - radius);
+        var localStem = horizontal * 0.25f + new Vec3(0, 0, 10f / 16);
+        var foot = origin + localFoot.Swizzle();
+        var stem = localStem.Swizzle();
 
         foreach (var face in cube.Faces)
         {

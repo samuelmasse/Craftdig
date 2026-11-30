@@ -6,32 +6,27 @@ public class DimensionChunkRigids
     private readonly HashSet<EntMutIdx> empty = [];
     private readonly Dictionary<Vec2i, HashSet<EntMutIdx>> dict = [];
 
-    public HashSet<EntMutIdx> this[Vec2i index]
-    {
-        get
-        {
-            if (dict.TryGetValue(index, out var value))
-                return value;
-            else return empty;
-        }
-    }
+    public ChunkRigidSet this[Vec2i index] => new(dict.TryGetValue(index, out var value) ? value : empty);
 
     public void UpdatePosition(EntMutIdx ent, in EntChange<Vec3d> change)
     {
-        Vec2i? previous = ent.IsRigid ? change.Before.ToLoc().Xy.ToCloc() : null;
-        Vec2i? current = ent.IsRigid ? change.After.ToLoc().Xy.ToCloc() : null;
+        Vec2i? previous = ent.IsRigid && change.WasPresent ? change.Before.ToLoc().Xy.ToCloc() : null;
+        Vec2i? current = ent.IsRigid && change.IsPresent ? change.After.ToLoc().Xy.ToCloc() : null;
         Move(ent, previous, current);
     }
 
     public void UpdateRigid(EntMutIdx ent, in EntChange<bool> change)
     {
+        if (!ent.Has<Vec3d, DimensionComponents.Position>())
+            return;
+
         var cloc = ent.Position.ToLoc().Xy.ToCloc();
         Move(ent, change.Before ? cloc : null, change.After ? cloc : null);
     }
 
     public void Remove(EntMutIdx ent)
     {
-        if (ent.IsRigid)
+        if (ent.IsRigid && ent.Has<Vec3d, DimensionComponents.Position>())
             Remove(ent, ent.Position.ToLoc().Xy.ToCloc());
     }
 
@@ -57,7 +52,9 @@ public class DimensionChunkRigids
 
     private void Remove(EntMutIdx ent, Vec2i cloc)
     {
-        var set = dict[cloc];
+        if (!dict.TryGetValue(cloc, out var set))
+            return;
+
         set.Remove(ent);
 
         if (set.Count == 0)

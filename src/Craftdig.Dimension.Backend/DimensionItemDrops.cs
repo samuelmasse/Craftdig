@@ -90,7 +90,8 @@ public class DimensionItemDrops(
 
             if (distance > PickupRadius * PickupRadius || nearest.TryGetValue(drop, out var closer) && closer.DistanceSquared <= distance)
                 continue;
-            if (Slots.FindRoom(player, drop.DroppedItem) == null)
+
+            if (!Slots.HasRoom(player, new(drop.DroppedItem, 1, drop.DropDamage)))
                 continue;
 
             nearest[drop] = (player.Id, distance);

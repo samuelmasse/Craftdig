@@ -5,31 +5,26 @@ public class ModuleCraftingRecipes
 {
     private readonly List<CraftingRecipe> recipes = [];
 
-    public void AddShaped(Vec2i size, Ent[] pattern, Ent result, int count, bool allowMirror = false)
+    public void AddShaped(Vec2i size, ReadOnlySpan<Ent> pattern, Ent result, int count) =>
+        AddShaped(size, pattern, result, count, false);
+
+    public void AddShaped(Vec2i size, ReadOnlySpan<Ent> pattern, Ent result, int count, bool allowMirror)
     {
         if (size.X is < 1 or > 3 || size.Y is < 1 or > 3 || pattern.Length != size.X * size.Y)
             throw new ArgumentException("A crafting pattern must fit the 3 by 3 grid.");
 
-        if (Array.TrueForAll(pattern, item => item == default))
+        if (!HasIngredient(pattern))
             throw new ArgumentException("A shaped recipe requires an ingredient.");
 
-        Add(new(size, pattern, result, count, allowMirror));
+        Add(new(size, pattern.ToArray(), result, count, allowMirror));
     }
 
-    public void AddShapeless(Ent[] ingredients, Ent result, int count)
+    public void AddShapeless(ReadOnlySpan<Ent> ingredients, Ent result, int count)
     {
-        if (ingredients.Length is < 1 or > 9 || Array.IndexOf(ingredients, default) >= 0)
+        if (ingredients.Length is < 1 or > 9 || HasEmpty(ingredients))
             throw new ArgumentException("A shapeless recipe requires one to nine ingredients.");
 
-        Add(new(default, ingredients, result, count, false));
-    }
-
-    private void Add(CraftingRecipe recipe)
-    {
-        if (recipe.Result == default || recipe.Count < 1 || recipe.Count > recipe.Result.MaxStack)
-            throw new ArgumentException("A recipe must produce one valid item stack.");
-
-        recipes.Add(recipe);
+        Add(new(default, ingredients.ToArray(), result, count, false));
     }
 
     public CraftingRecipe? Match(ReadOnlySpan<Ent> grid, int size)
@@ -57,7 +52,7 @@ public class ModuleCraftingRecipes
         {
             if (recipe.Size == default)
             {
-                if (count == recipe.Pattern.Length && recipe.MatchesUnordered(occupied[..count], 0, 0))
+                if (count == recipe.Pattern.Length && recipe.MatchesUnordered(occupied[..count]))
                     return recipe;
             }
             else if (recipe.Size == max - min + Vec2i.One)
@@ -68,5 +63,35 @@ public class ModuleCraftingRecipes
         }
 
         return null;
+    }
+
+    private void Add(CraftingRecipe recipe)
+    {
+        if (recipe.Result == default || recipe.Count < 1 || recipe.Count > recipe.Result.MaxStack)
+            throw new ArgumentException("A recipe must produce one valid item stack.");
+
+        recipes.Add(recipe);
+    }
+
+    private bool HasIngredient(ReadOnlySpan<Ent> items)
+    {
+        foreach (var item in items)
+        {
+            if (item != default)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool HasEmpty(ReadOnlySpan<Ent> items)
+    {
+        foreach (var item in items)
+        {
+            if (item == default)
+                return true;
+        }
+
+        return false;
     }
 }

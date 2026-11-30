@@ -13,18 +13,18 @@ public class PlayerInventorySnapshot
 
     public void Capture(EntMutIdx player)
     {
-        player.ArmorSlots.CopyTo(armor);
-        player.InventorySlots.CopyTo(inventory);
-        player.HotBarSlots.CopyTo(hotBar);
-        player.CraftSlots.CopyTo(craft);
+        Slots.CopyTo(player.ArmorSlots, armor);
+        Slots.CopyTo(player.InventorySlots, inventory);
+        Slots.CopyTo(player.HotBarSlots, hotBar);
+        Slots.CopyTo(player.CraftSlots, craft);
         metadata.GridSize = player.CraftGridSize;
         metadata.StationKind = player.OpenStation;
         metadata.StationCount = player.StationSlotCount;
 
         if (metadata.StationCount > 0)
-            player.StationSlots.CopyTo(station);
+            Slots.CopyTo(player.StationViewSlots, station);
 
-        metadata.Table = player.CraftTableLocation;
+        metadata.ContainerLocation = player.OpenContainerLocation;
         metadata.Cursor = player.Offhand;
         metadata.HotBarIndex = player.HotBarIndex;
         metadata.Revision = player.InventoryRevision;
@@ -32,18 +32,15 @@ public class PlayerInventorySnapshot
 
     public void Restore(EntMutIdx player)
     {
-        player.ArmorSlots.CopyFrom(armor);
-        player.InventorySlots.CopyFrom(inventory);
-        player.HotBarSlots.CopyFrom(hotBar);
-        player.CraftSlots.CopyFrom(craft);
+        player.ArmorSlots = Slots.CopyFrom(player.ArmorSlots, armor);
+        player.InventorySlots = Slots.CopyFrom(player.InventorySlots, inventory);
+        player.HotBarSlots = Slots.CopyFrom(player.HotBarSlots, hotBar);
+        player.CraftSlots = Slots.CopyFrom(player.CraftSlots, craft);
         player.CraftGridSize = metadata.GridSize;
         player.OpenStation = metadata.StationKind;
         player.StationSlotCount = metadata.StationCount;
-
-        if (metadata.StationCount > 0)
-            player.StationSlots.CopyFrom(station);
-
-        player.CraftTableLocation = metadata.Table;
+        player.StationViewSlots = metadata.StationCount > 0 ? Slots.CopyFrom(player.StationViewSlots, station) : null;
+        player.OpenContainerLocation = metadata.ContainerLocation;
         player.Offhand = metadata.Cursor;
         player.HotBarIndex = metadata.HotBarIndex;
         player.InventoryRevision = metadata.Revision;
@@ -54,7 +51,7 @@ public class PlayerInventorySnapshot
         public StationKind StationKind;
         public int StationCount;
         public int GridSize;
-        public Vec3i Table;
+        public Vec3i ContainerLocation;
         public ItemSlot Cursor;
         public int HotBarIndex;
         public long Revision;

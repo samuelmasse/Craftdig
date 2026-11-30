@@ -19,24 +19,26 @@ public class DimensionFurnaces(DimensionStationIndex stations, DimensionBlocks b
         }
     }
 
-    private void Cook(EntPtrIdx furnace, Vec3i loc, Ent block)
+    private void Cook(EntMutIdx furnace, Vec3i loc, Ent block)
     {
-        var slots = furnace.StoredSlots;
-        var input = slots[Slots.FurnaceInput];
-        var output = slots[Slots.FurnaceOutput];
+        var existing = furnace.StoredSlots;
+        ItemSlot[]? updated = null;
+        var input = Slots.Read(existing, Slots.FurnaceInput);
+        var output = Slots.Read(existing, Slots.FurnaceOutput);
         var result = input.Item == default ? default : input.Item.SmeltsInto;
         bool canCook = result != default && Slots.Space(output, result) > 0;
         int burn = furnace.BurnRemaining;
 
         if (burn == 0 && canCook)
         {
-            var fuel = slots[Slots.FurnaceFuel];
+            var fuel = Slots.Read(existing, Slots.FurnaceFuel);
             burn = fuel.Item == default ? 0 : fuel.Item.FuelTicks;
 
             if (burn > 0)
             {
                 furnace.BurnDuration = burn;
-                slots[Slots.FurnaceFuel] = Consume(fuel);
+                updated ??= Slots.Ensure(existing, Slots.FurnaceCount);
+                updated[Slots.FurnaceFuel] = Consume(fuel);
             }
         }
 
@@ -44,13 +46,17 @@ public class DimensionFurnaces(DimensionStationIndex stations, DimensionBlocks b
         {
             if (++furnace.CookTicks == CookDuration)
             {
-                slots[Slots.FurnaceInput] = Consume(input);
-                slots[Slots.FurnaceOutput] = new(result, output.Count + 1);
+                updated ??= Slots.Ensure(existing, Slots.FurnaceCount);
+                updated[Slots.FurnaceInput] = Consume(input);
+                updated[Slots.FurnaceOutput] = new(result, output.Count + 1);
                 furnace.CookTicks = 0;
             }
         }
         else if (furnace.CookTicks != 0)
             furnace.CookTicks = 0;
+
+        if (updated != null)
+            furnace.StoredSlots = updated;
 
         if (burn > 0)
             furnace.BurnRemaining = burn - 1;
@@ -61,5 +67,5 @@ public class DimensionFurnaces(DimensionStationIndex stations, DimensionBlocks b
             blocks.TrySet(loc, block.ColdVariant);
     }
 
-    private static ItemSlot Consume(ItemSlot slot) => slot.WithCount(slot.Count - 1);
+    private ItemSlot Consume(ItemSlot slot) => slot.WithCount(slot.Count - 1);
 }

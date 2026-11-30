@@ -17,112 +17,198 @@ public static class Slots
 
     extension<T>(T ent) where T : IEntMut
     {
-        public ItemSlot Offhand
-        {
-            get => new(ent.OffhandEnt, ent.OffhandCount, ent.OffhandDamage);
-            set
-            {
-                ent.OffhandEnt = value.Item;
-                ent.OffhandCount = value.Count;
-                ent.OffhandDamage = value.Damage;
-            }
-        }
-
-        public SlotArray CraftSlots => From<
-            DimensionComponents.CraftSlotCounts,
-            DimensionComponents.CraftSlotEnts,
-            DimensionComponents.CraftSlotDamage,
-            T>(ent, CraftCount);
-
-        public SlotArray StationSlots => From<
-            DimensionComponents.StationViewCounts,
-            DimensionComponents.StationViewItems,
-            DimensionComponents.StationViewDamage,
-            T>(ent, DoubleChestCount);
-
-        public SlotArray StoredSlots => From<
-            DimensionComponents.StoredCounts,
-            DimensionComponents.StoredItems,
-            DimensionComponents.StoredDamage,
-            T>(ent, ent.StoredStation == StationKind.Furnace ? FurnaceCount : ChestCount);
-
         public int OpenSlotCount => ent.OpenStation != StationKind.None ? ent.StationSlotCount : ent.CraftGridSize;
-
-        public SlotArray ArmorSlots => From<
-            DimensionComponents.ArmorSlotCounts,
-            DimensionComponents.ArmorSlotEnts,
-            DimensionComponents.ArmorSlotDamage,
-            T>(ent, ArmorCount);
-
-        public SlotArray HotBarSlots => From<
-            DimensionComponents.HotBarSlotCounts,
-            DimensionComponents.HotBarSlotEnts,
-            DimensionComponents.HotBarSlotDamage,
-            T>(ent, HotBarCount);
-
-        public SlotArray InventorySlots => From<
-            DimensionComponents.InventorySlotCounts,
-            DimensionComponents.InventorySlotEnts,
-            DimensionComponents.InventorySlotDamage,
-            T>(ent, InventoryCount);
     }
 
-    public static int Store(IEntMut player, ItemSlot stack, InventoryContainer? destination = null)
-    {
-        int left = stack.Count;
+    public static bool CanStack(ItemSlot target, ItemSlot source) =>
+        target == default || target.Item == source.Item && target.Damage == source.Damage;
 
-        while (left > 0 && FindRoom(player, stack.Item, destination) is { } room)
+    public static int Space(ItemSlot target, ItemSlot source) =>
+        CanStack(target, source) ? source.Item.MaxStack - target.Count : 0;
+
+    public static int Space(ItemSlot target, Ent item) =>
+        Space(target, new ItemSlot(item, 1, 0));
+
+    public static ItemSlot Read(ItemSlot[]? slots, int index) =>
+        slots != null && (uint)index < (uint)slots.Length ? slots[index] : default;
+
+    public static ItemSlot Read(EntMutIdx ent, InventoryContainer container, int index) => container switch
+    {
+        InventoryContainer.Inventory => Read(ent.InventorySlots, index),
+        InventoryContainer.HotBar => Read(ent.HotBarSlots, index),
+        InventoryContainer.Craft => Read(ent.CraftSlots, index),
+        InventoryContainer.Armor => Read(ent.ArmorSlots, index),
+        InventoryContainer.Station => Read(ent.StationViewSlots, index),
+        _ => default,
+    };
+
+    public static void Write(EntMutIdx ent, InventoryContainer container, int index, ItemSlot value)
+    {
+        switch (container)
         {
-            var (slots, index) = room;
-            int previous = slots[index].Count;
-            int move = Math.Min(left, stack.Item.MaxStack - previous);
-            slots[index] = stack.WithCount(previous + move);
-            left -= move;
+            case InventoryContainer.Inventory:
+                WriteInventory(ent, index, value);
+                break;
+            case InventoryContainer.HotBar:
+                WriteHotBar(ent, index, value);
+                break;
+            case InventoryContainer.Craft:
+                WriteCraft(ent, index, value);
+                break;
+            case InventoryContainer.Armor:
+                WriteArmor(ent, index, value);
+                break;
+            case InventoryContainer.Station:
+                WriteStationView(ent, index, value);
+                break;
+        }
+    }
+
+    public static void WriteHotBar(EntMutIdx ent, int index, ItemSlot value)
+    {
+        if (Read(ent.HotBarSlots, index) == value)
+            return;
+
+        var slots = Ensure(ent.HotBarSlots, HotBarCount);
+        slots[index] = value;
+        ent.HotBarSlots = slots;
+    }
+
+    public static void WriteInventory(EntMutIdx ent, int index, ItemSlot value)
+    {
+        if (Read(ent.InventorySlots, index) == value)
+            return;
+
+        var slots = Ensure(ent.InventorySlots, InventoryCount);
+        slots[index] = value;
+        ent.InventorySlots = slots;
+    }
+
+    public static void WriteCraft(EntMutIdx ent, int index, ItemSlot value)
+    {
+        if (Read(ent.CraftSlots, index) == value)
+            return;
+
+        var slots = Ensure(ent.CraftSlots, CraftCount);
+        slots[index] = value;
+        ent.CraftSlots = slots;
+    }
+
+    public static void WriteArmor(EntMutIdx ent, int index, ItemSlot value)
+    {
+        if (Read(ent.ArmorSlots, index) == value)
+            return;
+
+        var slots = Ensure(ent.ArmorSlots, ArmorCount);
+        slots[index] = value;
+        ent.ArmorSlots = slots;
+    }
+
+    public static void WriteStationView(EntMutIdx ent, int index, ItemSlot value)
+    {
+        if (Read(ent.StationViewSlots, index) == value)
+            return;
+
+        var slots = Ensure(ent.StationViewSlots, DoubleChestCount);
+        slots[index] = value;
+        ent.StationViewSlots = slots;
+    }
+
+    public static ItemSlot[] Ensure(ItemSlot[]? existing, int length)
+    {
+        if (existing != null && existing.Length == length)
+            return existing;
+
+        var slots = new ItemSlot[length];
+        existing?.AsSpan(0, Math.Min(existing.Length, length)).CopyTo(slots);
+        return slots;
+    }
+
+    public static void CopyTo(ItemSlot[]? source, Span<ItemSlot> target)
+    {
+        if (source == null)
+        {
+            target.Clear();
+            return;
         }
 
+        int count = Math.Min(source.Length, target.Length);
+        source.AsSpan(0, count).CopyTo(target);
+        target[count..].Clear();
+    }
+
+    public static ItemSlot[] CopyFrom(ItemSlot[]? existing, ReadOnlySpan<ItemSlot> source)
+    {
+        var slots = existing != null && existing.Length == source.Length ? existing : new ItemSlot[source.Length];
+        source.CopyTo(slots);
+        return slots;
+    }
+
+    public static bool HasRoom(EntMutIdx player, ItemSlot stack) =>
+        HasSlot(player.HotBarSlots, HotBarCount, stack) || HasSlot(player.InventorySlots, InventoryCount, stack);
+
+    public static int Store(EntMutIdx player, ItemSlot stack)
+    {
+        int left = stack.Count;
+        left = StorePass(player, InventoryContainer.HotBar, stack, left, false);
+        left = StorePass(player, InventoryContainer.Inventory, stack, left, false);
+        left = StorePass(player, InventoryContainer.HotBar, stack, left, true);
+        left = StorePass(player, InventoryContainer.Inventory, stack, left, true);
         return left;
     }
 
-    public static (SlotArray, int)? FindRoom(IEntMut player, Ent item, InventoryContainer? destination = null)
+    public static int Store(EntMutIdx player, ItemSlot stack, InventoryContainer destination)
     {
-        if (destination.HasValue)
-        {
-            bool hotBar = destination == InventoryContainer.HotBar;
-            var slots = hotBar ? player.HotBarSlots : player.InventorySlots;
-            int length = hotBar ? HotBarCount : InventoryCount;
-            return FindSlot(slots, length, item, false) ?? FindSlot(slots, length, item, true);
-        }
-
-        return FindSlot(player.HotBarSlots, Slots.HotBarCount, item, false) ??
-            FindSlot(player.InventorySlots, Slots.InventoryCount, item, false) ??
-            FindSlot(player.HotBarSlots, Slots.HotBarCount, item, true) ??
-            FindSlot(player.InventorySlots, Slots.InventoryCount, item, true);
+        int left = StorePass(player, destination, stack, stack.Count, false);
+        return StorePass(player, destination, stack, left, true);
     }
 
-    public static int Space(ItemSlot slot, Ent item) =>
-        slot.Item == default || slot.Item == item ? item.MaxStack - slot.Count : 0;
-
-    private static (SlotArray, int)? FindSlot(SlotArray slots, int count, Ent item, bool empty)
+    private static bool HasSlot(ItemSlot[]? slots, int count, ItemSlot stack)
     {
         for (int i = 0; i < count; i++)
         {
-            var slot = slots[i];
-
-            if (empty ? slot == default : slot.Item == item && slot.Count < item.MaxStack)
-                return (slots, i);
+            if (Space(Read(slots, i), stack) > 0)
+                return true;
         }
-        return null;
+
+        return false;
     }
 
-    public static SlotArray<C, E, D> From<C, E, D, T>(T ent, int length) where T : IEntMut
+    private static int StorePass(EntMutIdx player, InventoryContainer container, ItemSlot stack, int left, bool empty)
     {
-        var array = ent.Get<SlotArray<C, E, D>, SlotArray<C, E, D>>();
-        if (array == null)
+        if (left <= 0)
+            return 0;
+
+        bool hotBar = container == InventoryContainer.HotBar;
+        int count = hotBar ? HotBarCount : InventoryCount;
+        var existing = hotBar ? player.HotBarSlots : player.InventorySlots;
+        ItemSlot[]? updated = null;
+
+        for (int i = 0; i < count && left > 0; i++)
         {
-            array = new SlotArray<C, E, D>(ent, length);
-            ent.Set<SlotArray<C, E, D>, SlotArray<C, E, D>>(array);
+            var slot = Read(updated ?? existing, i);
+
+            if ((slot == default) != empty)
+                continue;
+
+            int room = Space(slot, stack);
+
+            if (room <= 0)
+                continue;
+
+            updated ??= Ensure(existing, count);
+            int move = Math.Min(left, room);
+            updated[i] = stack.WithCount(slot.Count + move);
+            left -= move;
         }
 
-        return array;
+        if (updated != null)
+        {
+            if (hotBar)
+                player.HotBarSlots = updated;
+            else player.InventorySlots = updated;
+        }
+
+        return left;
     }
 }

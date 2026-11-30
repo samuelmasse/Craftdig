@@ -7,6 +7,6 @@ public readonly record struct InventoryDistribution(UInt128 Mask, InventoryClick
     public int Addition(ItemSlot cursor, ItemSlot target)
     {
         int share = Click == InventoryClick.Secondary ? 1 : cursor.Count / Count;
-        return Math.Min(share, Slots.Space(target, cursor.Item));
+        return Math.Min(share, Slots.Space(target, cursor));
     }
 }

@@ -3,7 +3,7 @@ namespace Craftdig;
 [Dimension]
 public class DimensionCrafting(ModuleCraftingRecipes recipes)
 {
-    public ItemSlot Preview(IEntMut player)
+    public ItemSlot Preview(EntMutIdx player)
     {
         int size = player.CraftGridSize;
 
@@ -14,34 +14,23 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
         var slots = player.CraftSlots;
 
         for (int i = 0; i < size * size; i++)
-            grid[i] = slots[i].Item;
+            grid[i] = Slots.Read(slots, i).Item;
 
         var recipe = recipes.Match(grid, size);
         return recipe == null ? default : new(recipe.Result, recipe.Count);
     }
 
-    public InventoryApplyResult Take(IEntMut player, int? hotBar = null)
+    public InventoryApplyResult Take(EntMutIdx player) => TakeCore(player, null);
+
+    public InventoryApplyResult Take(EntMutIdx player, int hotBar)
     {
         if (hotBar is < 0 or >= Slots.HotBarCount)
             return InventoryApplyResult.Rejected;
 
-        var result = Preview(player);
-        var destination = hotBar.HasValue ? player.HotBarSlots[hotBar.Value] : player.Offhand;
-
-        if (result == default || Slots.Space(destination, result.Item) < result.Count)
-            return InventoryApplyResult.Rejected;
-
-        Consume(player, 1);
-        var stack = new ItemSlot(result.Item, destination.Count + result.Count);
-
-        if (hotBar.HasValue)
-            player.HotBarSlots[hotBar.Value] = stack;
-        else player.Offhand = stack;
-
-        return InventoryApplyResult.Changed;
+        return TakeCore(player, hotBar);
     }
 
-    public InventoryApplyResult QuickCraft(IEntMut player)
+    public InventoryApplyResult QuickCraft(EntMutIdx player)
     {
         var result = Preview(player);
 
@@ -51,16 +40,16 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
         int room = 0;
 
         for (int i = 0; i < Slots.InventoryCount; i++)
-            room += Slots.Space(player.InventorySlots[i], result.Item);
+            room += Slots.Space(Slots.Read(player.InventorySlots, i), result);
 
         for (int i = 0; i < Slots.HotBarCount; i++)
-            room += Slots.Space(player.HotBarSlots[i], result.Item);
+            room += Slots.Space(Slots.Read(player.HotBarSlots, i), result);
 
         int batches = room / result.Count;
 
         for (int i = 0; i < player.CraftGridSize * player.CraftGridSize; i++)
         {
-            var input = player.CraftSlots[i];
+            var input = Slots.Read(player.CraftSlots, i);
 
             if (input != default)
                 batches = Math.Min(batches, input.Count);
@@ -74,45 +63,39 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
         return InventoryApplyResult.Changed;
     }
 
-    private void Consume(IEntMut player, int batches)
-    {
-        var slots = player.CraftSlots;
-        int count = player.CraftGridSize * player.CraftGridSize;
-
-        for (int i = 0; i < count; i++)
-        {
-            var slot = slots[i];
-
-            if (slot != default)
-                slots[i] = slot.WithCount(slot.Count - batches);
-        }
-    }
-
-    public InventoryApplyResult Open(IEntMut player, int size, Vec3i loc)
+    public InventoryApplyResult Open(EntMutIdx player, int size, Vec3i loc)
     {
         if (player.OpenSlotCount != 0)
             return InventoryApplyResult.Rejected;
 
         player.CraftGridSize = size;
-        player.CraftTableLocation = loc;
+        player.OpenContainerLocation = loc;
         return InventoryApplyResult.Changed;
     }
 
-    public InventoryApplyResult Close(IEntMut player, Action<ItemSlot>? overflow = null)
+    public bool Clear(EntMutIdx player, List<ItemSlot>? overflow)
     {
-        bool changed = player.OpenSlotCount != 0;
-        var slots = player.CraftSlots;
+        bool changed = player.CraftGridSize != 0;
+        var craft = player.CraftSlots;
+        bool clearedCraft = false;
 
-        for (int i = 0; i < Slots.CraftCount; i++)
+        if (craft != null)
         {
-            var slot = slots[i];
+            for (int i = 0; i < Slots.CraftCount && i < craft.Length; i++)
+            {
+                var slot = craft[i];
 
-            if (slot == default)
-                continue;
+                if (slot == default)
+                    continue;
 
-            Return(player, slot, overflow);
-            slots[i] = default;
-            changed = true;
+                Return(player, slot, overflow);
+                craft[i] = default;
+                clearedCraft = true;
+                changed = true;
+            }
+
+            if (clearedCraft)
+                player.CraftSlots = craft;
         }
 
         if (player.Offhand != default)
@@ -123,19 +106,58 @@ public class DimensionCrafting(ModuleCraftingRecipes recipes)
         }
 
         player.CraftGridSize = 0;
-        player.OpenStation = StationKind.None;
-        player.StationSlotCount = 0;
-        player.FirstStationId = default;
-        player.SecondStationId = default;
-        player.CraftTableLocation = default;
-        return changed ? InventoryApplyResult.Changed : InventoryApplyResult.Accepted;
+        player.OpenContainerLocation = default;
+        return changed;
     }
 
-    private static void Return(IEntMut player, ItemSlot stack, Action<ItemSlot>? overflow)
+    private InventoryApplyResult TakeCore(EntMutIdx player, int? hotBar)
+    {
+        var result = Preview(player);
+        var destination = hotBar.HasValue ? Slots.Read(player.HotBarSlots, hotBar.Value) : player.Offhand;
+
+        if (result == default || Slots.Space(destination, result) < result.Count)
+            return InventoryApplyResult.Rejected;
+
+        Consume(player, 1);
+        var stack = new ItemSlot(result.Item, destination.Count + result.Count);
+
+        if (hotBar.HasValue)
+            Slots.WriteHotBar(player, hotBar.Value, stack);
+        else player.Offhand = stack;
+
+        return InventoryApplyResult.Changed;
+    }
+
+    private void Consume(EntMutIdx player, int batches)
+    {
+        var slots = player.CraftSlots;
+
+        if (slots == null)
+            return;
+
+        int count = Math.Min(player.CraftGridSize * player.CraftGridSize, slots.Length);
+        bool changed = false;
+
+        for (int i = 0; i < count; i++)
+        {
+            var slot = slots[i];
+
+            if (slot != default)
+            {
+                slots[i] = slot.WithCount(slot.Count - batches);
+                changed = true;
+            }
+        }
+
+        if (changed)
+            player.CraftSlots = slots;
+    }
+
+    private void Return(EntMutIdx player, ItemSlot stack, List<ItemSlot>? overflow)
     {
         int left = Slots.Store(player, stack);
 
         if (left > 0)
-            overflow?.Invoke(stack.WithCount(left));
+            overflow?.Add(stack.WithCount(left));
     }
 }

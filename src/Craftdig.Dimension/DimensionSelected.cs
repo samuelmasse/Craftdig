@@ -73,8 +73,8 @@ public class DimensionSelected(DimensionBlocks blocks, DimensionPlayerBag player
         if (block.IsSolid)
             return new(loc, normal, new(Vec3.Zero, Vec3.One));
 
-        if (block.TorchMount is { } mount)
-            return HitBounds(loc, mount.Bounds, origin, lookAt, reach);
+        if (block.Attachment is { } attachment)
+            return HitBounds(loc, attachment.Bounds, origin, lookAt, reach);
 
         return null;
     }

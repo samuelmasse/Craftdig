@@ -5,10 +5,3 @@ public struct ConstructionStep
 {
     public ConstructionAction Action;
 }
-
-public enum ConstructionAction : byte
-{
-    None,
-    Use,
-    Remove
-}

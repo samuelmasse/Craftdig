@@ -26,7 +26,7 @@ public class PlayerConstruction(
         if (reject || ent.OpenSlotCount != 0)
             return;
 
-        var hand = ent.HotBarSlots[ent.HotBarIndex].Item;
+        var hand = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
 
         if (mouse.IsMainDown())
         {
@@ -39,7 +39,10 @@ public class PlayerConstruction(
             }
         }
 
-        if ((hand.IsBuildable || hand.ToolKind == ToolKind.Hoe) && mouse.IsSecondaryDown() && secondaryCooldown <= 0 && TargetMenu() == null)
+        if ((hand.IsBuildable || hand.ToolKind == ToolKind.Hoe) &&
+            mouse.IsSecondaryDown() &&
+            secondaryCooldown <= 0 &&
+            TargetMenu() == null)
         {
             ent.Construction = new() { Action = ConstructionAction.Use };
             viewModelAnimation.Secondary();

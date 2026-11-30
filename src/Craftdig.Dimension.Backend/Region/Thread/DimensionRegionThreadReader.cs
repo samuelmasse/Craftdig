@@ -72,7 +72,7 @@ public class DimensionRegionThreadReader(
         {
             var block = moduleIndices[run.Value];
 
-            if (block.TorchMount != null)
+            if (block.Attachment != null)
                 blocks.MarkAttachmentSection(sz);
 
             section[..run.Count].Fill(block);

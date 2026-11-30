@@ -63,7 +63,7 @@ public class PlayerViewModelAnimation(WorldTick tick, PlayerEnt ent)
 
     private void UpdateItem(double delta)
     {
-        var item = ent.HotBarSlots[ent.HotBarIndex].Item;
+        var item = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
         if (!initialized)
         {
             displayedItem = item;

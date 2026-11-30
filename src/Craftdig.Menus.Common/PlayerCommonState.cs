@@ -144,7 +144,7 @@ public class PlayerCommonState(
             if (NodeStackCount(menus) > 0)
             {
                 if (inv)
-                    inventoryActions.Submit(InventoryOperation.CloseCrafting());
+                    inventoryActions.Submit(InventoryOperation.CloseContainer());
 
                 PopMenu(menus);
             }
@@ -158,7 +158,7 @@ public class PlayerCommonState(
         {
             if (openSlots != 0)
             {
-                inventoryActions.Submit(InventoryOperation.CloseCrafting());
+                inventoryActions.Submit(InventoryOperation.CloseContainer());
                 PopMenu(menus);
             }
             else if (NodeStackCount(menus) == 0)
@@ -170,7 +170,7 @@ public class PlayerCommonState(
                 OpenInventory(creativeInventoryMenu.Create);
             else if (inv && openSlots == 0)
             {
-                inventoryActions.Submit(InventoryOperation.CloseCrafting());
+                inventoryActions.Submit(InventoryOperation.CloseContainer());
                 PopMenu(menus);
             }
         }

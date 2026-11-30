@@ -1,46 +1,68 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionStationIndex(DimensionEntArena arena, DimensionBlocksRaw blocks)
+public class DimensionStationIndex(Log log, DimensionEntArena arena, DimensionBlocksRaw blocks)
 {
-    private readonly Dictionary<Vec3i, EntPtrIdx> stations = [];
-    private readonly Dictionary<Vec2i, List<EntPtrIdx>> byChunk = [];
-    private readonly HashSet<EntPtrIdx> loadedFurnaces = [];
+    private readonly Dictionary<EntMutIdx, EntPtrIdx> allocations = [];
+    private readonly Dictionary<Vec3i, EntMutIdx> stations = [];
+    private readonly Dictionary<Vec2i, List<EntMutIdx>> byChunk = [];
+    private readonly HashSet<EntMutIdx> loadedFurnaces = [];
 
-    public HashSet<EntPtrIdx>.Enumerator Furnaces() => loadedFurnaces.GetEnumerator();
-    public EntPtrIdx this[Vec3i loc] => stations[loc];
+    public HashSet<EntMutIdx>.Enumerator Furnaces() => loadedFurnaces.GetEnumerator();
+    public EntMutIdx this[Vec3i loc] => stations[loc];
 
-    public bool TryGet(Vec3i loc, out EntPtrIdx ent) => stations.TryGetValue(loc, out ent);
+    public bool TryGet(Vec3i loc, out EntMutIdx ent) => stations.TryGetValue(loc, out ent);
 
-    public EntPtrIdx GetOrCreate(Vec3i loc, StationKind kind)
+    public EntMutIdx GetOrCreate(Vec3i loc, StationKind kind)
     {
         if (TryGet(loc, out var ent))
             return ent;
 
-        ent = arena.Alloc();
-        ent.Position = loc;
-        ent.StoredStation = kind;
-        Track(ent);
-        return ent;
+        var allocated = arena.Alloc();
+        allocations.Add(allocated, allocated);
+        allocated.Position = loc;
+        allocated.StoredStation = kind;
+        return allocated;
     }
 
-    public void Track(EntPtrIdx station)
-    {
-        var loc = station.Position.ToLoc();
-        stations.Add(loc, station);
+    public void TrackAllocation(EntPtrIdx station) => allocations[station] = station;
 
-        if (station.StoredStation != StationKind.Furnace)
+    public void Dispose(EntMutIdx station) => allocations[station].Dispose();
+
+    public void Untrack(EntMutIdx station) => allocations.Remove(station);
+
+    public void UpdatePosition(EntMutIdx ent, in EntChange<Vec3d> change)
+    {
+        var kind = ent.StoredStation;
+
+        if (kind == StationKind.None)
             return;
 
-        var cloc = loc.Xy.ToCloc();
+        if (change.WasPresent)
+            UntrackStation(ent, change.Before.ToLoc(), kind);
 
-        if (!byChunk.TryGetValue(cloc, out var list))
-            byChunk.Add(cloc, list = []);
+        if (change.IsPresent)
+            TrackStation(ent, change.After.ToLoc(), kind);
+    }
 
-        list.Add(station);
+    public void UpdateStation(EntMutIdx ent, in EntChange<StationKind> change)
+    {
+        if (!ent.Has<Vec3d, DimensionComponents.Position>())
+            return;
 
-        if (blocks.TryGetChunkBlocks(cloc, out _))
-            loadedFurnaces.Add(station);
+        var loc = ent.Position.ToLoc();
+
+        if (change.Before != StationKind.None)
+            UntrackStation(ent, loc, change.Before);
+
+        if (change.After != StationKind.None)
+            TrackStation(ent, loc, change.After);
+    }
+
+    public void Remove(EntMutIdx ent)
+    {
+        if (ent.StoredStation != StationKind.None && ent.Has<Vec3d, DimensionComponents.Position>())
+            UntrackStation(ent, ent.Position.ToLoc(), ent.StoredStation);
     }
 
     public void LoadChunk(EntMutIdx chunk)
@@ -61,22 +83,50 @@ public class DimensionStationIndex(DimensionEntArena arena, DimensionBlocksRaw b
         }
     }
 
-    public void Remove(EntPtrIdx station)
+    private void TrackStation(EntMutIdx station, Vec3i loc, StationKind kind)
     {
-        var loc = station.Position.ToLoc();
+        if (!stations.TryAdd(loc, station))
+        {
+            if (stations[loc] != station)
+                log.Warn("Ignoring duplicate station Ent {0} at {1}", station.Id, loc);
+
+            return;
+        }
+
+        if (kind != StationKind.Furnace)
+            return;
+
+        var cloc = loc.Xy.ToCloc();
+
+        if (!byChunk.TryGetValue(cloc, out var list))
+            byChunk.Add(cloc, list = []);
+
+        list.Add(station);
+
+        if (blocks.TryGetChunkBlocks(cloc, out _))
+            loadedFurnaces.Add(station);
+    }
+
+    private void UntrackStation(EntMutIdx station, Vec3i loc, StationKind kind)
+    {
+        if (!stations.TryGetValue(loc, out var existing) || existing != station)
+            return;
+
         stations.Remove(loc);
 
-        if (station.StoredStation == StationKind.Furnace)
+        if (kind != StationKind.Furnace)
+            return;
+
+        var cloc = loc.Xy.ToCloc();
+
+        if (byChunk.TryGetValue(cloc, out var list))
         {
-            var cloc = loc.Xy.ToCloc();
-            var list = byChunk[cloc];
             list.Remove(station);
-            loadedFurnaces.Remove(station);
 
             if (list.Count == 0)
                 byChunk.Remove(cloc);
         }
 
-        station.Dispose();
+        loadedFurnaces.Remove(station);
     }
 }

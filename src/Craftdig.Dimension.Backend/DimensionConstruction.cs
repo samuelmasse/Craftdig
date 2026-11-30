@@ -51,7 +51,7 @@ public class DimensionConstruction(
 
         if (constr.Action == ConstructionAction.Use && selected[ent] is { } face)
         {
-            var hand = ent.HotBarSlots[ent.HotBarIndex].Item;
+            var hand = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
 
             if (hand != default && hand.ToolKind == ToolKind.Hoe)
                 Till(ent, face.Loc);
@@ -70,12 +70,12 @@ public class DimensionConstruction(
         }
 
         target = hit;
-        return block.IsSolid || block.TorchMount != null;
+        return block.IsSolid || block.Attachment != null;
     }
 
     private void Mine(EntMutIdx ent, Vec3i loc, Ent block)
     {
-        var tool = ent.HotBarSlots[ent.HotBarIndex].Item;
+        var tool = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
 
         if (ent.MiningLocation != loc || ent.MiningBlock != block || ent.MiningTool != tool)
             ResetMining(ent);
@@ -154,21 +154,20 @@ public class DimensionConstruction(
 
     private void WearTool(EntMutIdx ent, int amount)
     {
-        var slots = ent.HotBarSlots;
         int index = ent.HotBarIndex;
-        var slot = slots[index];
+        var slot = Slots.Read(ent.HotBarSlots, index);
 
         if (slot.Item == default || slot.Item.Durability <= 0)
             return;
 
         int damage = slot.Damage + amount;
-        slots[index] = damage >= slot.Item.Durability ? default : slot with { Damage = damage };
+        Slots.WriteHotBar(ent, index, damage >= slot.Item.Durability ? default : slot with { Damage = damage });
         ent.InventoryRevision++;
     }
 
     private void Place(EntMutIdx ent, BlockSelection face)
     {
-        var slot = ent.HotBarSlots[ent.HotBarIndex];
+        var slot = Slots.Read(ent.HotBarSlots, ent.HotBarIndex);
         var loc = face.Loc + face.Normal;
 
         if (slot.Item == default || !slot.Item.IsBuildable || slot.Count <= 0)
@@ -179,9 +178,9 @@ public class DimensionConstruction(
 
         var placed = slot.Item;
 
-        if (slot.Item.MountedVariants is { } variants)
+        if (slot.Item.AttachmentVariants is { } variants)
         {
-            if (!variants.TryGetValue(face.Normal, out placed) || !blocks.TryGet(face.Loc, out var support) || !support.SupportsAttachments)
+            if (!variants.TryGet(face.Normal, out placed) || !blocks.TryGet(face.Loc, out var support) || !support.SupportsAttachments)
                 return;
         }
 
@@ -193,7 +192,7 @@ public class DimensionConstruction(
 
         if (blocks.TrySet(loc, placed) && !ent.IsCreativePlayer)
         {
-            ent.HotBarSlots[ent.HotBarIndex] = slot.WithCount(slot.Count - 1);
+            Slots.WriteHotBar(ent, ent.HotBarIndex, slot.WithCount(slot.Count - 1));
             ent.InventoryRevision++;
         }
     }

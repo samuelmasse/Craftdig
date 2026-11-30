@@ -6,11 +6,9 @@ public class PlayerEnt(EntMutIdx ent) : IEntMut
 {
     private readonly EntMutIdx ent = ent;
 
-    public static implicit operator Ent(PlayerEnt a) => (Ent)a.ent;
-    public static implicit operator EntMutIdx(PlayerEnt a) => a.ent;
-
     public EntHandle Handle => ent.Handle;
     public bool IsAlive => ent.IsAlive;
+
     public bool Has<T, N>() => ent.Has<T, N>();
     public T? Get<T, N>() => ent.Get<T, N>();
     public void Set<T, N>(in T value) => ent.Set<T, N>(value);
@@ -29,4 +27,7 @@ public class PlayerEnt(EntMutIdx ent) : IEntMut
     public bool UnsetArchetypal<T, N, A>() => ent.UnsetArchetypal<T, N, A>();
 
     public override string ToString() => ent.ToString();
+
+    public static implicit operator Ent(PlayerEnt a) => (Ent)a.ent;
+    public static implicit operator EntMutIdx(PlayerEnt a) => a.ent;
 }

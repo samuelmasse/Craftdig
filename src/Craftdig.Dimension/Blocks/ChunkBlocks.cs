@@ -63,7 +63,7 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
         ref var section = ref sections[sz];
         section.Uniform = uniform;
 
-        if (uniform.TorchMount != null)
+        if (uniform.Attachment != null)
             MarkAttachmentSection(sz);
         else attachmentSections &= ~(1u << sz);
 
