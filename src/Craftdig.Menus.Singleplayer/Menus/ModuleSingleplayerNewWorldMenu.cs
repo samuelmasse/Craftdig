@@ -92,7 +92,12 @@ public class ModuleSingleplayerNewWorldMenu(
                             {
                                 if (string.IsNullOrEmpty(worldSeed))
                                     numberSeed = new Random().Next();
-                                else numberSeed = worldSeed.GetHashCode();
+                                else
+                                {
+                                    Span<byte> bytes = stackalloc byte[Encoding.UTF8.GetByteCount(worldSeed)];
+                                    Encoding.UTF8.GetBytes(worldSeed, bytes);
+                                    numberSeed = (int)XxHash3.HashToUInt64(bytes);
+                                }
                             }
 
                             var paths = singleplayerCreateWorldAction.Run(new(worldName, numberSeed, gameMode, difficulty));

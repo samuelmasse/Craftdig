@@ -150,9 +150,9 @@ public class DimensionChunkLightBuilder(
             if (level > current && (channel != LightChannel.Sky || !light.IsDirectSky(node.Loc)))
                 light.SetStored(channel, node.Loc, level);
 
-            foreach (var direction in propagation.Directions)
+            for (int i = 0; i < DimensionLightPropagation.DirectionCount; i++)
             {
-                var neighbor = node.Loc + direction;
+                var neighbor = node.Loc + propagation.Direction(i);
                 if ((uint)neighbor.Z >= HeightSize ||
                     neighbor.X < minX || neighbor.X > maxX ||
                     neighbor.Y < minY || neighbor.Y > maxY)
@@ -176,7 +176,7 @@ public class DimensionChunkLightBuilder(
         }
     }
 
-    private sealed class WorkState
+    private class WorkState
     {
         public readonly Queue<LightNode> SkyIncrease = new(SectionVolume);
         public readonly Queue<LightNode> BlockIncrease = new(SectionVolume);

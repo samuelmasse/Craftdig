@@ -1,7 +1,11 @@
 namespace Craftdig;
 
 [PlayerLoader]
-public class PlayerFrontendUnloader(PlayerGl gl)
+public class PlayerFrontendUnloader(PlayerGl gl, PlayerRigidRenderer rigidRenderer)
 {
-    public void Run() => gl.Dispose();
+    public void Run()
+    {
+        rigidRenderer.Free();
+        gl.Dispose();
+    }
 }

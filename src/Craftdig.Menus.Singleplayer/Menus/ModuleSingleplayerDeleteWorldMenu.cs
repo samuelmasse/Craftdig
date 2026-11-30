@@ -26,6 +26,7 @@ public class ModuleSingleplayerDeleteWorldMenu(
                 Node(buttons)
                     .OnPressF(() =>
                     {
+                        using (world.Paths.OpenWriterLock()) { }
                         Directory.Delete(world.Dir, true);
 
                         PopMenu(root);

@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-internal struct SectionLight
+public struct SectionLight
 {
     public byte SkyUniform;
     public Memory<byte> SkyData;

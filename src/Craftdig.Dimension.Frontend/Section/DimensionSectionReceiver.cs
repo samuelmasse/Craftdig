@@ -42,15 +42,19 @@ public class DimensionSectionReceiver(
             CollectionsMarshal.AsSpan(output.Buffer),
             section.TerrainMesh);
 
-        if (section.TerrainMesh.Count > 0 && !section.Chunk.Rendered.ContainsKey(section.Sloc.Z))
-            section.Chunk.Rendered.Add(section.Sloc.Z, section.Sloc.Z);
+        var chunk = section.Chunk;
+        uint bit = 1u << section.Sloc.Z;
+
+        if (section.TerrainMesh.Count > 0)
+            chunk.Rendered |= bit;
+        else chunk.Rendered &= ~bit;
 
         if (section.IsMeshDirty)
         {
             section.IsMeshDirty = false;
-            if (section.Chunk.IsReadyToRender && !section.Chunk.Unrendered.ContainsKey(section.Sloc.Z))
-                section.Chunk.Unrendered.Add(section.Sloc.Z, section.Sloc.Z);
-        }
 
+            if (chunk.IsReadyToRender)
+                chunk.Unrendered |= bit;
+        }
     }
 }

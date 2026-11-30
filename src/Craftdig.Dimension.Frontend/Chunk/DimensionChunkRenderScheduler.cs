@@ -39,12 +39,15 @@ public class DimensionChunkRenderScheduler(DimensionChunks chunks, DimensionBloc
 
         if (!chunk.IsUnrenderedListBuilt)
         {
+            uint unrendered = chunk.Unrendered;
+
             for (int sz = 0; sz < SectionHeight; sz++)
             {
                 if (ShouldMesh(cloc, blocks, sz))
-                    chunk.Unrendered.Add(sz, sz);
+                    unrendered |= 1u << sz;
             }
 
+            chunk.Unrendered = unrendered;
             chunk.IsUnrenderedListBuilt = true;
         }
 

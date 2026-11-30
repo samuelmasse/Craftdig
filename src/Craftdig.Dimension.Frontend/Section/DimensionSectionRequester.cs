@@ -35,20 +35,21 @@ public class DimensionSectionRequester(
 
         chunks.TryGet(cloc, out var chunk);
 
-        int closestIndex = 0;
+        int sz = 0;
         int closestDistance = int.MaxValue;
 
-        for (int i = 0; i < chunk.Unrendered.Count; i++)
+        for (uint mask = chunk.Unrendered; mask != 0; mask &= mask - 1)
         {
-            int distance = Math.Abs(chunk.Unrendered.Keys[i] - sloc.Z);
+            int candidate = BitOperations.TrailingZeroCount(mask);
+            int distance = Math.Abs(candidate - sloc.Z);
+
             if (distance >= closestDistance)
                 continue;
 
-            closestIndex = i;
+            sz = candidate;
             closestDistance = distance;
         }
 
-        int sz = chunk.Unrendered.Values[closestIndex];
         var nsloc = new Vec3i(chunk.Cloc.X, chunk.Cloc.Y, sz);
 
         sections.TryGet(nsloc, out var section);
@@ -80,7 +81,7 @@ public class DimensionSectionRequester(
                 }
 
                 bool Visit(Vec2i delta) =>
-                    chunks.TryGet(center + delta, out var chunk) && chunk.IsReadyToRender && chunk.Unrendered.Count != 0;
+                    chunks.TryGet(center + delta, out var chunk) && chunk.IsReadyToRender && chunk.Unrendered != 0;
             }
         }
 

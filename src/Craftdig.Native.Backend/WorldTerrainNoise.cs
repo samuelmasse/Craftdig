@@ -1,42 +1,23 @@
 namespace Craftdig;
 
 [World]
-public class WorldTerrainNoise
+public class WorldTerrainNoise(FnGraph graph, WorldMeta world)
 {
-    private readonly float[] sampleX = new float[SectionVolume];
-    private readonly float[] sampleY = new float[SectionVolume];
-    private readonly float[] sampleZ = new float[SectionVolume];
-    private readonly FnGraphNode noise;
-    private readonly int seed;
+    private const float Gain = 0.5f;
+    private const float Amplitude = 1f / (1f + Gain + Gain * Gain);
 
-    public WorldTerrainNoise(FnGraph graph, WorldMeta world)
-    {
-        seed = world.Seed;
-
-        for (int i = 0; i < SectionVolume; i++)
-        {
-            var offset = Rotate(new Vec3(i % SectionSize, i / SectionSize % SectionSize, i / (SectionSize * SectionSize)));
-            sampleX[i] = offset.X;
-            sampleY[i] = offset.Y;
-            sampleZ[i] = offset.Z;
-        }
-
-        const float gain = 0.5f;
-        const float amplitude = 1f / (1f + gain + gain * gain);
-        var simplex = graph.Create(FnNodeType.Simplex)
-            .Float(FnFloatVariable.FeatureScale, 100)
-            .Float(FnFloatVariable.OutputMinimum, -amplitude)
-            .Float(FnFloatVariable.OutputMaximum, amplitude);
-        noise = graph.Create(FnNodeType.FractalFbm)
+    private readonly FnGraphNode noise = graph.Create(FnNodeType.DomainRotatePlane)
+        .RotationType(FnRotationType.ImproveXyPlanes)
+        .Source(FnSource.Source, graph.Create(FnNodeType.FractalFbm)
             .Integer(FnIntegerVariable.Octaves, 3)
             .Float(FnFloatVariable.Lacunarity, 2)
-            .Hybrid(FnHybrid.Gain, gain)
+            .Hybrid(FnHybrid.Gain, Gain)
             .Hybrid(FnHybrid.WeightedStrength, 0)
-            .Source(FnSource.Source, simplex);
-    }
+            .Source(FnSource.Source, graph.Create(FnNodeType.Simplex)
+                .Float(FnFloatVariable.FeatureScale, 100)
+                .Float(FnFloatVariable.OutputMinimum, -Amplitude)
+                .Float(FnFloatVariable.OutputMaximum, Amplitude)));
 
     public void SampleSection(Vec3i origin, Span<float> samples) =>
-        noise.GenPositionArray3D(samples[..SectionVolume], sampleX, sampleY, sampleZ, Rotate(origin), seed);
-
-    private Vec3 Rotate(Vec3 point) => new Vec3((point.X + point.Y + point.Z) * (2f / 3f)) - point;
+        noise.GenUniformGrid3D(samples[..SectionVolume], origin, new(SectionSize), Vec3.One, world.Seed);
 }

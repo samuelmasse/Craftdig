@@ -1,7 +1,8 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTreeGenerator trees, DimensionOreGenerator ores)
+public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTreeGenerator trees, DimensionCaveGenerator caves,
+    DimensionOreGenerator ores)
     : IBiomeGenerator
 {
     public void Generate(ChunkBlocks chunk, Vec2i cloc)
@@ -35,7 +36,12 @@ public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTree
                         chunk[(x, y, z)] = blocks.GrassBlock;
 
                         for (int depth = 1; depth <= 2 && depth <= z; depth++)
-                            chunk[(x, y, z - depth)] = blocks.DirtBlock;
+                        {
+                            var below = new Vec3i(x, y, z - depth);
+
+                            if (chunk[below] == blocks.StoneBlock)
+                                chunk[below] = blocks.DirtBlock;
+                        }
                     }
 
                     wasAir = !solid;
@@ -43,6 +49,7 @@ public class DimensionOverworldBiomeGenerator(ModuleNative blocks, DimensionTree
             }
         }
 
+        caves.Carve(chunk, cloc, surface, topSection);
         ores.Generate(chunk, cloc);
         trees.Generate(chunk, cloc, surface);
     }

@@ -1,9 +1,14 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionAttachments(DimensionEnt dimension, DimensionBlocks blocks, DimensionBlocksRaw raw, DimensionItemDrops drops)
+public class DimensionAttachments(
+    DimensionEnt dimension,
+    DimensionBlocks blocks,
+    DimensionBlocksRaw raw,
+    DimensionItemDrops drops)
 {
-    private static readonly Vec3i[] normals = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)];
+    private const int MountDirectionCount = 5;
+
     private readonly List<Vec2i> arrivals = [];
 
     public void BlockChanged(Vec3i support, Ent previous, Ent current)
@@ -11,14 +16,10 @@ public class DimensionAttachments(DimensionEnt dimension, DimensionBlocks blocks
         if (!previous.SupportsAttachments || current.SupportsAttachments)
             return;
 
-        foreach (var normal in normals)
-        {
-            var loc = support + normal;
-
-            if (blocks.TryGet(loc, out var block) && block.TorchMount?.Normal == normal)
-                Detach(loc, block);
-        }
+        DetachFrom(support, drop: true);
     }
+
+    public void ClearAttached(Vec3i support) => DetachFrom(support, drop: false);
 
     public void ChunkLoaded(EntMutIdx chunk) => arrivals.Add(chunk.Cloc);
 
@@ -32,16 +33,29 @@ public class DimensionAttachments(DimensionEnt dimension, DimensionBlocks blocks
             // Check mounts restored inside this chunk, then the neighboring faces that can now see their support.
             Check(cloc, chunk, Vec2i.Zero);
 
-            foreach (var normal in normals.AsSpan(1))
+            for (int i = 1; i < MountDirectionCount; i++)
             {
-                var neighbor = cloc + normal.Xy;
+                var normal = MountNormal(i).Xy;
+                var neighbor = cloc + normal;
 
                 if (raw.TryGetChunkBlocks(neighbor, out var adjacent))
-                    Check(neighbor, adjacent, normal.Xy);
+                    Check(neighbor, adjacent, normal);
             }
         }
 
         arrivals.Clear();
+    }
+
+    private void DetachFrom(Vec3i support, bool drop)
+    {
+        for (int i = 0; i < MountDirectionCount; i++)
+        {
+            var normal = MountNormal(i);
+            var loc = support + normal;
+
+            if (blocks.TryGet(loc, out var block) && block.TorchMount?.Normal == normal)
+                Detach(loc, block, drop);
+        }
     }
 
     private void Check(Vec2i cloc, ChunkBlocks chunk, Vec2i face)
@@ -70,16 +84,25 @@ public class DimensionAttachments(DimensionEnt dimension, DimensionBlocks blocks
                         var loc = new Vec3i(origin + (x, y), z);
 
                         if (blocks.TryGet(loc - mount.Normal, out var support) && !support.SupportsAttachments)
-                            Detach(loc, block);
+                            Detach(loc, block, drop: true);
                     }
                 }
             }
         }
     }
 
-    private void Detach(Vec3i loc, Ent block)
+    private void Detach(Vec3i loc, Ent block, bool drop)
     {
-        if (blocks.TrySet(loc, dimension.Air))
+        if (blocks.TrySet(loc, dimension.Air) && drop && block.BreakDrop != default)
             drops.Spawn(new(block.BreakDrop, 1), loc);
     }
+
+    private static Vec3i MountNormal(int index) => index switch
+    {
+        0 => (0, 0, 1),
+        1 => (1, 0, 0),
+        2 => (-1, 0, 0),
+        3 => (0, 1, 0),
+        _ => (0, -1, 0),
+    };
 }

@@ -1,16 +1,21 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionOreGenerator(FnGraph graph, WorldMeta world, ModuleNative blocks, ModuleMining mining)
+public class DimensionOreGenerator(
+    FnGraph graph,
+    ModuleNative blocks,
+    ModuleMining mining,
+    WorldMeta world,
+    DimensionEnt dimension)
 {
     private readonly FnGraphNode scatter = graph.Create(FnNodeType.White)
         .Float(FnFloatVariable.OutputMinimum, 0)
         .Float(FnFloatVariable.OutputMaximum, 1);
+    private readonly OreDeposit[] ores = mining.ForDimension(dimension);
 
     public void Generate(ChunkBlocks chunk, Vec2i cloc)
     {
         var origin = cloc * SectionSize;
-        var ores = mining.Ores;
 
         for (int i = 0; i < ores.Length; i++)
         {
@@ -42,31 +47,39 @@ public class DimensionOreGenerator(FnGraph graph, WorldMeta world, ModuleNative 
                 continue;
 
             var (sin, cos) = MathF.SinCos(samples[4 * n + i] * MathF.PI);
-            int lowZ = Math.Max(1, (int)MathF.Floor(center.Z - radius));
-            int highZ = Math.Min(ore.Ceiling - 1, (int)(center.Z + radius));
-            int lowX = Math.Max(0, (int)MathF.Floor(center.X - reach));
-            int highX = Math.Min(SectionMask, (int)(center.X + reach));
-            int lowY = Math.Max(0, (int)MathF.Floor(center.Y - reach));
-            int highY = Math.Min(SectionMask, (int)(center.Y + reach));
+            PlaceVein(chunk, ore, center, radius, reach, sin, cos);
+        }
+    }
 
-            for (int y = lowY; y <= highY; y++)
+    private void PlaceVein(ChunkBlocks chunk, OreDeposit ore, Vec3 center, float radius, float reach, float sin, float cos)
+    {
+        int lowZ = Math.Max(1, (int)MathF.Floor(center.Z - radius));
+        int highZ = Math.Min(ore.Ceiling - 1, (int)(center.Z + radius));
+        int lowX = Math.Max(0, (int)MathF.Floor(center.X - reach));
+        int highX = Math.Min(SectionMask, (int)(center.X + reach));
+        int lowY = Math.Max(0, (int)MathF.Floor(center.Y - reach));
+        int highY = Math.Min(SectionMask, (int)(center.Y + reach));
+
+        for (int y = lowY; y <= highY; y++)
+        {
+            for (int x = lowX; x <= highX; x++)
             {
-                for (int x = lowX; x <= highX; x++)
+                float dx = x + 0.5f - center.X;
+                float dy = y + 0.5f - center.Y;
+                float along = (dx * cos + dy * sin) * 0.5f;
+                float across = dy * cos - dx * sin;
+                float remaining = radius * radius - along * along - across * across;
+
+                if (remaining < 0)
+                    continue;
+
+                for (int z = lowZ; z <= highZ; z++)
                 {
-                    float dx = x + 0.5f - center.X;
-                    float dy = y + 0.5f - center.Y;
-                    float along = (dx * cos + dy * sin) * 0.5f;
-                    float across = dy * cos - dx * sin;
-                    float remaining = radius * radius - along * along - across * across;
+                    float dz = z + 0.5f - center.Z;
+                    var loc = new Vec3i(x, y, z);
 
-                    for (int z = lowZ; z <= highZ; z++)
-                    {
-                        float dz = z + 0.5f - center.Z;
-                        var loc = new Vec3i(x, y, z);
-
-                        if (dz * dz <= remaining && chunk[loc] == blocks.StoneBlock)
-                            chunk[loc] = ore.Block;
-                    }
+                    if (dz * dz <= remaining && chunk[loc] == blocks.StoneBlock)
+                        chunk[loc] = ore.Block;
                 }
             }
         }

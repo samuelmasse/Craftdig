@@ -4,8 +4,12 @@ namespace Craftdig;
 public class DimensionNetherBiomeGenerator(FnGraph graph, ModuleNative blocks, WorldMeta world, DimensionTerrainLanding landing)
     : IBiomeGenerator
 {
-    private readonly FnGraphNode geology = graph.Create(FnNodeType.Simplex).Float(FnFloatVariable.FeatureScale, 22);
-    private readonly FnGraphNode pillars = graph.Create(FnNodeType.Simplex).Float(FnFloatVariable.FeatureScale, 8);
+    private readonly FnGraphNode geology = graph.Create(FnNodeType.Simplex)
+        .Float(FnFloatVariable.FeatureScale, 22)
+        .Integer(FnIntegerVariable.SeedOffset, 1);
+    private readonly FnGraphNode pillars = graph.Create(FnNodeType.Simplex)
+        .Float(FnFloatVariable.FeatureScale, 8)
+        .Integer(FnIntegerVariable.SeedOffset, 2);
 
     public void Generate(ChunkBlocks chunk, Vec2i cloc)
     {

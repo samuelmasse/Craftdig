@@ -46,9 +46,11 @@ public class ModuleNativeLoader(
         m.ChestBlock.Mutate().EffectiveTool(ToolKind.Axe).StationKind(StationKind.Chest).FuelTicks(300);
         Solid(m.FurnaceBlock, "Furnace", 105);
         Solid(m.BurningFurnaceBlock, "Burning Furnace", 105);
-        m.FurnaceBlock.Mutate().StationKind(StationKind.Furnace).RequiredPickaxe(PickaxeTier.Wood).BurningVariant(m.BurningFurnaceBlock);
+        m.FurnaceBlock.Mutate().StationKind(StationKind.Furnace).EffectiveTool(ToolKind.Pickaxe)
+            .RequiredPickaxe(PickaxeTier.Wood).BurningVariant(m.BurningFurnaceBlock);
         m.BurningFurnaceBlock.Mutate().StationKind(StationKind.Furnace).ColdVariant(m.FurnaceBlock).LightEmission(13)
-            .MaxStack(0).IsBuildable(false).RequiredPickaxe(PickaxeTier.Wood).BreakDrop(m.FurnaceBlock);
+            .MaxStack(0).IsBuildable(false).EffectiveTool(ToolKind.Pickaxe).RequiredPickaxe(PickaxeTier.Wood)
+            .BreakDrop(m.FurnaceBlock);
         m.CobblestoneBlock.Mutate().SmeltsInto(m.StoneBlock);
         Ring(m.PlankGroup, m.ChestBlock);
         Ring(m.CobblestoneBlock, m.FurnaceBlock);
@@ -114,9 +116,11 @@ public class ModuleNativeLoader(
         m.FarmlandBlock.Mutate().SupportsAttachments(false).BreakDrop(m.DirtBlock).EffectiveTool(ToolKind.Shovel)
             .IsBuildable(false).MaxStack(0);
         Solid(m.StoneBlock, "Stone", 45);
+        Solid(m.BedrockBlock, "Bedrock", 0);
+        m.BedrockBlock.Mutate().BreakDrop(default);
         Solid(m.CobblestoneBlock, "Cobblestone", 60);
-        m.StoneBlock.Mutate().RequiredPickaxe(PickaxeTier.Wood).BreakDrop(m.CobblestoneBlock);
-        m.CobblestoneBlock.Mutate().RequiredPickaxe(PickaxeTier.Wood);
+        m.StoneBlock.Mutate().EffectiveTool(ToolKind.Pickaxe).RequiredPickaxe(PickaxeTier.Wood).BreakDrop(m.CobblestoneBlock);
+        m.CobblestoneBlock.Mutate().EffectiveTool(ToolKind.Pickaxe).RequiredPickaxe(PickaxeTier.Wood);
         Solid(m.GlowstoneBlock, "Glowstone", 18);
         m.GlowstoneBlock.Mutate().LightEmission(LightLevel.Max);
 
@@ -226,9 +230,9 @@ public class ModuleNativeLoader(
         var block = ents.GetOrAdd(name + "OreBlock");
         var item = ents.GetOrAdd(resource + "Item");
         Solid(block, name + " Ore", 90);
-        block.Mutate().RequiredPickaxe(tier);
+        block.Mutate().EffectiveTool(ToolKind.Pickaxe).RequiredPickaxe(tier);
         item.Mutate().Name(label).MaxStack(64);
-        mining.Add(new(name, block, item, ceiling, attempts, radius));
+        mining.Add(new(name, m.OverworldDimension, block, item, ceiling, attempts, radius));
         return (block, item);
     }
 

@@ -61,8 +61,6 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
     private void WriteImage(int index)
     {
         var image = images[index];
-        var pixels = new Vec4u8[image.Pixels.Length];
-        image.Pixels.CopyTo(pixels);
 
         texture.Bind();
         gl.ActiveTexture(GlTextureUnit.Texture0);
@@ -74,7 +72,7 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
             new(texture.Size, 1),
             GlPixelFormat.Rgba,
             GlPixelType.UnsignedByte,
-            pixels.AsSpan());
+            image.Pixels.Span);
 
         gl.ResetActiveTexture();
         texture.Unbind();

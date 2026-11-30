@@ -15,6 +15,7 @@ public class ModuleNativeFrontendLoader(
         Faces(m.FarmlandBlock, "Dirt", "Mining/Farmland", "Dirt");
         Faces(m.GrassBlock, "GrassSide", "Grass", "Dirt");
         Faces(m.StoneBlock, "Stone");
+        Faces(m.BedrockBlock, "Mining/Bedrock");
         Faces(m.CobblestoneBlock, "Mining/Cobblestone");
         Station(m.ChestBlock, "ChestFront", "ChestSide", "ChestLid");
         Station(m.FurnaceBlock, "FurnaceFront", "Cobblestone", "Cobblestone");

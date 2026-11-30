@@ -22,7 +22,8 @@ public class DimensionItemDrops(
 
     public void Toss(EntMutIdx player, ItemSlot stack)
     {
-        var velocity = player.Velocity + player.LookAt.Normalized * 0.38 + new Vec3d(0, 0, 0.14);
+        var forward = player.LookAt == default ? Vec3d.Zero : player.LookAt.Normalized;
+        var velocity = player.Velocity + forward * 0.38 + new Vec3d(0, 0, 0.14);
         var drop = Spawn(stack, player.Position - new Vec3d(0, 0, 0.15), velocity);
         drop.ThrownBy = player.Id;
         drop.ThrowerPickupAfter = clock.Time + 40;
@@ -48,6 +49,8 @@ public class DimensionItemDrops(
     }
 
     public void Track(EntPtrIdx drop) => allocations.Add(drop, drop);
+
+    public void Untrack(EntMutIdx drop) => allocations.Remove(drop);
 
     public void Collect()
     {

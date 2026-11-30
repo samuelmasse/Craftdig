@@ -8,6 +8,7 @@ public class DimensionConstruction(
     DimensionRigidBag rigidBag,
     DimensionSelected selected,
     DimensionStations stations,
+    DimensionAttachments attachments,
     DimensionItemDrops drops)
 {
     public void Tick()
@@ -23,32 +24,53 @@ public class DimensionConstruction(
 
         if (ent.AwaitingConstructionInput)
         {
-            if (ent.MiningTicks > 0 && (selected[ent]?.Loc != ent.MiningLocation ||
-                !blocks.TryGet(ent.MiningLocation, out var existing) || existing != ent.MiningBlock))
+            bool targetChanged = selected[ent]?.Loc != ent.MiningLocation;
+            bool blockChanged = !blocks.TryGet(ent.MiningLocation, out var existing) || existing != ent.MiningBlock;
+
+            if (ent.MiningTicks > 0 && (targetChanged || blockChanged))
                 ResetMining(ent);
+
             return;
         }
 
-        if (constr.Action == ConstructionAction.Remove && selected[ent] is { } target &&
-            blocks.TryGet(target.Loc, out var block) && (block.IsSolid || block.TorchMount != null))
+        if (constr.Action == ConstructionAction.Remove && TryGetBreakable(ent, out var target, out var block))
         {
             if (ent.IsCreativePlayer)
             {
+                attachments.ClearAttached(target.Loc);
+
                 if (blocks.TrySet(target.Loc, dimension.Air))
                     stations.Break(target.Loc, block);
             }
-            else
-                Mine(ent, target.Loc, block);
+            else Mine(ent, target.Loc, block);
+
             return;
         }
 
         ResetMining(ent);
+
         if (constr.Action == ConstructionAction.Use && selected[ent] is { } face)
         {
-            if (ent.HotBarSlots[ent.HotBarIndex].Item.ToolKind == ToolKind.Hoe)
+            var hand = ent.HotBarSlots[ent.HotBarIndex].Item;
+
+            if (hand != default && hand.ToolKind == ToolKind.Hoe)
                 Till(ent, face.Loc);
             else Place(ent, face);
         }
+    }
+
+    private bool TryGetBreakable(EntMutIdx ent, out BlockSelection target, out Ent block)
+    {
+        block = default;
+
+        if (selected[ent] is not { } hit || !blocks.TryGet(hit.Loc, out block))
+        {
+            target = default;
+            return false;
+        }
+
+        target = hit;
+        return block.IsSolid || block.TorchMount != null;
     }
 
     private void Mine(EntMutIdx ent, Vec3i loc, Ent block)
@@ -57,6 +79,7 @@ public class DimensionConstruction(
 
         if (ent.MiningLocation != loc || ent.MiningBlock != block || ent.MiningTool != tool)
             ResetMining(ent);
+
         if (block.BreakTicks <= 0)
             return;
 
@@ -64,18 +87,7 @@ public class DimensionConstruction(
         ent.MiningBlock = block;
         ent.MiningTool = tool;
         bool harvest = block.RequiredPickaxe == PickaxeTier.None || tool != default && tool.PickaxeTier >= block.RequiredPickaxe;
-        int duration = block.BreakTicks;
-
-        if (!harvest)
-            duration = (duration * 10 + 2) / 3;
-        else if (tool != default)
-        {
-            var effective = block.RequiredPickaxe != PickaxeTier.None ? ToolKind.Pickaxe : block.EffectiveTool;
-
-            if (tool.ToolKind != ToolKind.None && (tool.ToolKind == effective || tool.ToolKind == ToolKind.Sword))
-                duration = (int)MathF.Ceiling(duration / tool.MiningSpeed);
-        }
-
+        int duration = MiningDuration(block, tool, harvest);
         int ticks = ++ent.MiningTicks;
 
         if (ticks < duration)
@@ -85,25 +97,43 @@ public class DimensionConstruction(
         }
 
         if (blocks.TrySet(loc, dimension.Air))
-        {
-            stations.Break(loc, block);
+            FinishBreak(ent, loc, block, tool, harvest);
 
-            if (tool != default && tool.ToolKind is not (ToolKind.None or ToolKind.Hoe))
-                WearTool(ent, tool.ToolKind == ToolKind.Sword ? 2 : 1);
-
-            if (harvest && block.BreakDrop != default)
-            {
-                int count = Random.Shared.Next(block.MinDropCount, block.MaxDropCount + 1);
-                drops.Spawn(new(block.BreakDrop, count), loc);
-            }
-        }
         ResetMining(ent);
+    }
+
+    private int MiningDuration(Ent block, Ent tool, bool harvest)
+    {
+        int duration = block.BreakTicks;
+
+        if (!harvest)
+            return (duration * 10 + 2) / 3;
+
+        if (tool != default && tool.ToolKind != ToolKind.None && (tool.ToolKind == block.EffectiveTool || tool.ToolKind == ToolKind.Sword))
+            return (int)MathF.Ceiling(duration / tool.MiningSpeed);
+
+        return duration;
+    }
+
+    private void FinishBreak(EntMutIdx ent, Vec3i loc, Ent block, Ent tool, bool harvest)
+    {
+        stations.Break(loc, block);
+
+        if (block.BreakTicks > 1 && tool != default && tool.Durability > 0 && tool.ToolKind is not (ToolKind.None or ToolKind.Hoe))
+            WearTool(ent, tool.ToolKind == ToolKind.Sword ? 2 : 1);
+
+        if (harvest && block.BreakDrop != default)
+        {
+            int count = Random.Shared.Next(block.MinDropCount, block.MaxDropCount + 1);
+            drops.Spawn(new(block.BreakDrop, count), loc);
+        }
     }
 
     private void ResetMining(EntMutIdx ent)
     {
         if (ent.MiningTicks == 0)
             return;
+
         ent.MiningTicks = 0;
         ent.MiningBlock = default;
         ent.MiningTool = default;
@@ -122,11 +152,15 @@ public class DimensionConstruction(
             WearTool(ent, 1);
     }
 
-    private static void WearTool(EntMutIdx ent, int amount)
+    private void WearTool(EntMutIdx ent, int amount)
     {
         var slots = ent.HotBarSlots;
         int index = ent.HotBarIndex;
         var slot = slots[index];
+
+        if (slot.Item == default || slot.Item.Durability <= 0)
+            return;
+
         int damage = slot.Damage + amount;
         slots[index] = damage >= slot.Item.Durability ? default : slot with { Damage = damage };
         ent.InventoryRevision++;
@@ -137,8 +171,12 @@ public class DimensionConstruction(
         var slot = ent.HotBarSlots[ent.HotBarIndex];
         var loc = face.Loc + face.Normal;
 
-        if (!slot.Item.IsBuildable || slot.Count <= 0 || !blocks.TryGet(loc, out var previous) || previous != dimension.Air)
+        if (slot.Item == default || !slot.Item.IsBuildable || slot.Count <= 0)
             return;
+
+        if (!blocks.TryGet(loc, out var previous) || previous != dimension.Air)
+            return;
+
         var placed = slot.Item;
 
         if (slot.Item.MountedVariants is { } variants)
@@ -149,8 +187,10 @@ public class DimensionConstruction(
 
         if (placed.IsSolid && CollidesWithRigid(loc))
             return;
+
         if (placed.StationKind == StationKind.Chest && !stations.CanPlaceChest(loc))
             return;
+
         if (blocks.TrySet(loc, placed) && !ent.IsCreativePlayer)
         {
             ent.HotBarSlots[ent.HotBarIndex] = slot.WithCount(slot.Count - 1);

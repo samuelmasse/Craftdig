@@ -6,9 +6,9 @@ public class PlayerRigidRenderer(
     WorldTick tick,
     DimensionRemoteInterpolation remoteInterpolation,
     DimensionSharedVertexBuffer svb,
-    DimensionGl gl,
     DimensionSectionSharedVertexArray sectionSharedVertexArray,
     DimensionChunkRigids chunkRigids,
+    PlayerGl gl,
     PlayerDroppedItemMesher droppedItems,
     PlayerMiningCracks cracks,
     PlayerBodyMesher playerBodyMesher,
@@ -73,5 +73,14 @@ public class PlayerRigidRenderer(
         gl.UnbindVertexArray();
 
         vertices.Clear();
+    }
+
+    public void Free()
+    {
+        if (alloc == 0)
+            return;
+
+        svb.Free(alloc);
+        alloc = 0;
     }
 }

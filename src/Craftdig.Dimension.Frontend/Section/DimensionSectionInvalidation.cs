@@ -47,7 +47,6 @@ public class DimensionSectionInvalidation(
             }
         }
 
-        if (!chunk.Unrendered.ContainsKey(sloc.Z))
-            chunk.Unrendered.Add(sloc.Z, sloc.Z);
+        chunk.Unrendered |= 1u << sloc.Z;
     }
 }

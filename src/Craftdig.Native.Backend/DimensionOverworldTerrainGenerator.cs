@@ -1,12 +1,18 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionOverworldTerrainGenerator(ModuleNative blocks, WorldTerrainNoise noise) : ITerrainGenerator
+public class DimensionOverworldTerrainGenerator(FnGraph graph, ModuleNative blocks, WorldMeta world, WorldTerrainNoise noise)
+    : ITerrainGenerator
 {
     private const int Center = 60;
     private const int Scale = 30;
     private const int StoneTop = Center - Scale / 2;
     private const int AirBottom = Center + Scale * 3 / 2;
+
+    private readonly FnGraphNode bedrock = graph.Create(FnNodeType.White)
+        .Integer(FnIntegerVariable.SeedOffset, 11)
+        .Float(FnFloatVariable.OutputMinimum, 0)
+        .Float(FnFloatVariable.OutputMaximum, 1);
 
     public void Generate(ChunkBlocks chunk, Vec2i cloc)
     {
@@ -32,16 +38,28 @@ public class DimensionOverworldTerrainGenerator(ModuleNative blocks, WorldTerrai
             {
                 int z = baseZ + i / (SectionSize * SectionSize);
                 float bias = (z - Center) / (float)Scale;
-                bool solid = z <= StoneTop || (z < AirBottom && samples[i] + 0.5f >= bias);
+                bool solid = z <= StoneTop || z < AirBottom && samples[i] + 0.5f >= bias;
                 section[i] = solid ? stone : air;
             }
+        }
 
-            // The origin column runs through every sampled section.
-            if (origin == Vec2i.Zero)
-            {
-                for (int z = 0; z < SectionSize; z++)
-                    section[z * SectionSize * SectionSize] = stone;
-            }
+        PlaceBedrock(chunk, origin);
+    }
+
+    private void PlaceBedrock(ChunkBlocks chunk, Vec2i origin)
+    {
+        const int layer = SectionSize * SectionSize;
+        var section = chunk.Slice(0);
+        Ent block = blocks.BedrockBlock;
+        section[..layer].Fill(block);
+        Span<float> samples = stackalloc float[4 * layer];
+        bedrock.GenUniformGrid3D(samples, new(origin, 1), new(SectionSize, SectionSize, 4), Vec3.One, world.Seed);
+
+        // The floor is continuous. Each of the four layers above it contains progressively less bedrock.
+        for (int i = 0; i < samples.Length; i++)
+        {
+            if (samples[i] < (4 - i / layer) * 0.2f)
+                section[layer + i] = block;
         }
     }
 }

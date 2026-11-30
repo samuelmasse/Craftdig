@@ -29,6 +29,9 @@ Mine stone for cobblestone, then use three cobblestone in the same pattern for a
 Overworld chunks contain coal, iron, gold, redstone, and diamond veins. A wooden pick can harvest coal, a stone
 pick can harvest iron, and an iron pick can harvest all five. Breaking an ore with an insufficient pick loses the drop.
 
+In new Overworld chunks, branching caves expose ore veins and sometimes open onto the surface. A continuous bedrock
+floor with an uneven upper edge marks the bottom of the world. Bedrock is unbreakable in Survival.
+
 Place one coal above any wood stick in either crafting grid to make four torches. Place a torch on a solid floor or wall
 to light the area. Breaking its support drops the torch.
 

@@ -19,10 +19,10 @@ public interface IDimensionFrontendComponents
 
     // Chunk
     Memory<EntPtrIdx> Sections { get; set; }
-    SortedList<int, int> Unrendered { get; set; }
+    uint Unrendered { get; set; }
     bool IsUnrenderedListBuilt { get; set; }
     bool IsReadyToRender { get; set; }
-    SortedList<int, int> Rendered { get; set; }
+    uint Rendered { get; set; }
 
     // Section
     [ComponentToString] bool IsSection { get; set; }

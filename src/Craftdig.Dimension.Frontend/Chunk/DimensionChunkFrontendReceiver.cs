@@ -1,14 +1,12 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionChunkFrontendReceiver(
-    DimensionChunkRenderScheduler chunkRenderScheduler,
-    DimensionChunkSortedLists chunkSortedLists)
+public class DimensionChunkFrontendReceiver(DimensionChunkRenderScheduler chunkRenderScheduler)
 {
     public void Receive(EntMutIdx chunk)
     {
-        chunk.Unrendered = chunkSortedLists.Take();
-        chunk.Rendered = chunkSortedLists.Take();
+        chunk.Unrendered = 0;
+        chunk.Rendered = 0;
         chunkRenderScheduler.Add(chunk.Cloc);
     }
 }

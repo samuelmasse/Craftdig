@@ -1,15 +1,23 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionTreeGenerator(FnGraph graph, ModuleNative blocks, ModuleWoods woods, WorldMeta world,
-    DimensionEnt dimension, DimensionTerrainLanding landing)
+public class DimensionTreeGenerator(
+    ModuleNative blocks,
+    ModuleWoods woods,
+    WorldMeta world,
+    DimensionEnt dimension,
+    DimensionTerrainLanding landing)
 {
     private const int TreeCellSize = 8;
-    private readonly FnGraphNode scatter = graph.Create(FnNodeType.White);
+    private const uint PresenceThreshold = (uint)(65536 * 0.44);
+
     private readonly (WoodFamily[] Species, int TotalWeight) forest = woods.ForDimension(dimension);
 
     public void Generate(ChunkBlocks chunk, Vec2i cloc, ReadOnlySpan<int> surface)
     {
+        if (forest.Species.Length == 0)
+            return;
+
         var origin = cloc * SectionSize;
 
         // Each cell contains its whole crown, so neighboring chunks can generate independently.
@@ -18,37 +26,45 @@ public class DimensionTreeGenerator(FnGraph graph, ModuleNative blocks, ModuleWo
             for (int x = 0; x < SectionSize; x += TreeCellSize)
             {
                 var cell = origin + (x, y);
+                ulong hash = SampleCell(cell);
 
-                if (scatter.GenSingle2D(cell, world.Seed) < 0.12f)
+                if ((hash & 0xFFFF) >= PresenceThreshold)
                     continue;
 
-                var trunk = new Vec2i(x + 2 + Jitter(cell + (1, 0)), y + 2 + Jitter(cell + (0, 1)));
+                var trunk = new Vec2i(x + 2 + (int)((hash >> 16) & 0b11), y + 2 + (int)((hash >> 18) & 0b11));
                 int ground = surface[trunk.Y * SectionSize + trunk.X];
 
                 if (ground < 0 || landing.DistanceTo(origin + trunk) <= 3)
                     continue;
 
-                GrowTree(chunk, new(trunk, ground), 4 + Jitter(cell + (1, 1)), Species(cell));
+                int height = 4 + (int)((hash >> 20) & 0b11);
+                GrowTree(chunk, new(trunk, ground), height, Species(hash >> 22));
             }
         }
     }
 
-    private int Jitter(Vec2i cell) => Math.Clamp((int)((scatter.GenSingle2D(cell, world.Seed) + 1) * 2), 0, 3);
+    private ulong SampleCell(Vec2i cell)
+    {
+        Span<byte> key = stackalloc byte[2 * sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(key, cell.X);
+        BinaryPrimitives.WriteInt32LittleEndian(key[sizeof(int)..], cell.Y);
+        return XxHash3.HashToUInt64(key, world.Seed);
+    }
 
-    private WoodFamily Species(Vec2i cell)
+    private WoodFamily Species(ulong bits)
     {
         var species = forest.Species;
 
         if (species.Length == 1)
             return species[0];
 
-        float sample = (scatter.GenSingle2D(cell + (2, 1), world.Seed) + 1) * 0.5f * forest.TotalWeight;
+        int pick = (int)(bits % (uint)forest.TotalWeight);
 
         for (int i = 0; i < species.Length - 1; i++)
         {
-            sample -= species[i].TreeWeight;
+            pick -= species[i].TreeWeight;
 
-            if (sample <= 0)
+            if (pick < 0)
                 return species[i];
         }
 

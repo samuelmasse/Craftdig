@@ -3,22 +3,7 @@ namespace Craftdig;
 [Dimension]
 public class DimensionSelected(DimensionBlocks blocks, DimensionPlayerBag playerBag)
 {
-    private long time;
-
-    public void Tick()
-    {
-        foreach (var player in playerBag.Ents)
-            if (!player.IsRemote)
-                Tick(player);
-
-        time++;
-    }
-
-    private void Tick(EntMutIdx player)
-    {
-        player.BlockSelectionPosition = player.Position;
-        player.BlockSelection = null;
-    }
+    private long time = 1;
 
     public BlockSelection? this[EntMutIdx player]
     {
@@ -34,59 +19,86 @@ public class DimensionSelected(DimensionBlocks blocks, DimensionPlayerBag player
         }
     }
 
+    public void Tick()
+    {
+        foreach (var player in playerBag.Ents)
+        {
+            if (!player.IsRemote)
+                Tick(player);
+        }
+
+        time++;
+    }
+
     public BlockSelection? Select(Vec3d origin, Vec3d lookAt, double reach)
     {
         if (lookAt == default)
             return null;
+
         lookAt = lookAt.Normalized;
         Vec3i dir = (Math.Sign(lookAt.X), Math.Sign(lookAt.Y), Math.Sign(lookAt.Z));
         Vec3d dt = Vec3d.Abs((1 / lookAt.X, 1 / lookAt.Y, 1 / lookAt.Z));
-
-        var nloc = origin.ToLoc();
-
-        Vec3d ni = new(
-            FirstBoundary(origin.X, nloc.X, dir.X, dt.X),
-            FirstBoundary(origin.Y, nloc.Y, dir.Y, dt.Y),
-            FirstBoundary(origin.Z, nloc.Z, dir.Z, dt.Z)
-        );
-
-        Vec3i nnormal = default;
+        var loc = origin.ToLoc();
+        Vec3d next = new(
+            FirstBoundary(origin.X, loc.X, dir.X, dt.X),
+            FirstBoundary(origin.Y, loc.Y, dir.Y, dt.Y),
+            FirstBoundary(origin.Z, loc.Z, dir.Z, dt.Z));
+        Vec3i normal = default;
 
         for (int step = 0; step < 1024; step++)
         {
-            if (blocks.TryGet(nloc, out var block))
-            {
-                if (block.IsSolid)
-                    return new(nloc, nnormal, new(Vec3.Zero, Vec3.One));
+            if (TryHit(loc, normal, origin, lookAt, reach) is { } hit)
+                return hit;
 
-                if (block.TorchMount is { } mount && HitBounds(nloc, mount.Bounds, origin, lookAt, reach) is { } hit)
-                    return hit;
-            }
-
-            if (Math.Min(ni.X, Math.Min(ni.Y, ni.Z)) > reach)
+            if (Math.Min(next.X, Math.Min(next.Y, next.Z)) > reach)
                 return null;
 
-            if (ni.X < ni.Y && ni.X < ni.Z)
-            {
-                ni.X += dt.X;
-                nloc.X += dir.X;
-                nnormal = (-dir.X, 0, 0);
-            }
-            else if (ni.Y < ni.Z)
-            {
-                ni.Y += dt.Y;
-                nloc.Y += dir.Y;
-                nnormal = (0, -dir.Y, 0);
-            }
-            else
-            {
-                ni.Z += dt.Z;
-                nloc.Z += dir.Z;
-                nnormal = (0, 0, -dir.Z);
-            }
+            Advance(dir, dt, ref next, ref loc, out normal);
         }
 
         return null;
+    }
+
+    private void Tick(EntMutIdx player)
+    {
+        player.BlockSelectionPosition = player.Position;
+        player.BlockSelection = null;
+    }
+
+    private BlockSelection? TryHit(Vec3i loc, Vec3i normal, Vec3d origin, Vec3d lookAt, double reach)
+    {
+        if (!blocks.TryGet(loc, out var block))
+            return null;
+
+        if (block.IsSolid)
+            return new(loc, normal, new(Vec3.Zero, Vec3.One));
+
+        if (block.TorchMount is { } mount)
+            return HitBounds(loc, mount.Bounds, origin, lookAt, reach);
+
+        return null;
+    }
+
+    private void Advance(Vec3i dir, Vec3d dt, ref Vec3d next, ref Vec3i loc, out Vec3i normal)
+    {
+        if (next.X < next.Y && next.X < next.Z)
+        {
+            next.X += dt.X;
+            loc.X += dir.X;
+            normal = (-dir.X, 0, 0);
+        }
+        else if (next.Y < next.Z)
+        {
+            next.Y += dt.Y;
+            loc.Y += dir.Y;
+            normal = (0, -dir.Y, 0);
+        }
+        else
+        {
+            next.Z += dt.Z;
+            loc.Z += dir.Z;
+            normal = (0, 0, -dir.Z);
+        }
     }
 
     private static BlockSelection? HitBounds(Vec3i loc, Box3 bounds, Vec3d origin, Vec3d direction, double reach)

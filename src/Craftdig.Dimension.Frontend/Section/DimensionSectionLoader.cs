@@ -5,10 +5,13 @@ public class DimensionSectionLoader(DimensionSectionThreadWorkQueue sectionThrea
 {
     public void Load(EntMutIdx section)
     {
+        var chunk = section.Chunk;
+        uint bit = 1u << section.Sloc.Z;
+
         if (section.IsMeshPending)
         {
             section.IsMeshDirty = true;
-            section.Chunk.Unrendered.Remove(section.Sloc.Z);
+            chunk.Unrendered &= ~bit;
             return;
         }
 
@@ -17,6 +20,6 @@ public class DimensionSectionLoader(DimensionSectionThreadWorkQueue sectionThrea
         section.IsMeshPending = true;
         section.IsMeshDirty = false;
         sectionThreadWorkQueue.Enqueue(new(section.Sloc, revision));
-        section.Chunk.Unrendered.Remove(section.Sloc.Z);
+        chunk.Unrendered &= ~bit;
     }
 }

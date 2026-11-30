@@ -7,17 +7,22 @@ public class DimensionLighting(
     DimensionLightsRaw lights,
     DimensionLightChanges lightChanges,
     DimensionLightPropagation propagation,
-    DimensionSkyLightHeight skyLightHeight)
+    DimensionSkyLightHeight skyLightHeight,
+    DimensionLightBorders borders)
 {
-    private readonly ValueChanges<Ent> pending = new();
-    private readonly Queue<Vec3i> skyIncrease = new(SectionVolume);
-    private readonly Queue<LightNode> skyDecrease = new(SectionVolume);
-    private readonly Queue<Vec3i> blockIncrease = new(SectionVolume);
-    private readonly Queue<LightNode> blockDecrease = new(SectionVolume);
+    private readonly LightQueues queues = new()
+    {
+        Pending = new(),
+        SkyIncrease = new(SectionVolume),
+        SkyDecrease = new(SectionVolume),
+        BlockIncrease = new(SectionVolume),
+        BlockDecrease = new(SectionVolume),
+        ClearedSources = [],
+    };
 
     public void ConnectChunk(Vec2i cloc)
     {
-        SeedLoadedBorders(cloc);
+        borders.Seed(cloc, queues.BlockIncrease, queues.SkyIncrease);
         RunIncrease(LightChannel.Block, cloc);
         RunIncrease(LightChannel.Sky, cloc);
     }
@@ -25,15 +30,15 @@ public class DimensionLighting(
     public void BlockChanged(Vec3i loc, Ent previous, Ent current)
     {
         if (previous.LightEmission != current.LightEmission || previous.LightOpacity != current.LightOpacity)
-            pending.Add(loc, previous);
+            queues.Pending.Add(loc, previous);
     }
 
     public void Tick()
     {
-        foreach (var change in pending.Span)
+        foreach (var change in queues.Pending.Span)
             ProcessBlockChange(change.Loc, change.Prev);
 
-        pending.Clear();
+        queues.Pending.Clear();
         RunDecrease(LightChannel.Block);
         RunDecrease(LightChannel.Sky);
         RunIncrease(LightChannel.Block);
@@ -42,8 +47,7 @@ public class DimensionLighting(
 
     private void ProcessBlockChange(Vec3i loc, Ent previous)
     {
-        if (!blocks.TryGet(loc, out var current) ||
-            !lights.TryGetChunkLight(loc.Xy.ToCloc(), out var chunkLight))
+        if (!blocks.TryGet(loc, out var current) || !lights.TryGetChunkLight(loc.Xy.ToCloc(), out var chunkLight))
             return;
 
         byte oldBlock = chunkLight.Block(loc);
@@ -86,89 +90,11 @@ public class DimensionLighting(
     private int FindSkyHeight(int x, int y)
     {
         var cloc = new Vec2i(x, y).ToCloc();
+
         if (!blocks.TryGetChunkBlocks(cloc, out var chunkBlocks))
             return 0;
 
         return skyLightHeight.Find(chunkBlocks, x, y);
-    }
-
-    private int NeighborSkyHeight(int x, int y, int fallback)
-    {
-        if (!lights.TryGetChunkLight(new Vec2i(x, y).ToCloc(), out var light))
-            return fallback;
-
-        int column = ((y & SectionMask) << SectionBits) | (x & SectionMask);
-        return light.SkyHeight[column];
-    }
-
-    private void SeedLoadedBorders(Vec2i cloc)
-    {
-        int minX = cloc.X * SectionSize;
-        int minY = cloc.Y * SectionSize;
-        int maxX = minX + SectionMask;
-        int maxY = minY + SectionMask;
-
-        SeedStoredBoundary((minX, minY), (0, 1));
-        SeedStoredBoundary((minX - 1, minY), (0, 1));
-        SeedStoredBoundary((maxX, minY), (0, 1));
-        SeedStoredBoundary((maxX + 1, minY), (0, 1));
-        SeedStoredBoundary((minX, minY), (1, 0));
-        SeedStoredBoundary((minX, minY - 1), (1, 0));
-        SeedStoredBoundary((minX, maxY), (1, 0));
-        SeedStoredBoundary((minX, maxY + 1), (1, 0));
-
-        if (!dimension.HasSkyLight)
-            return;
-
-        for (int i = 0; i < SectionSize; i++)
-        {
-            SeedSkyBoundary((minX, minY + i), (minX - 1, minY + i));
-            SeedSkyBoundary((maxX, minY + i), (maxX + 1, minY + i));
-            SeedSkyBoundary((minX + i, minY), (minX + i, minY - 1));
-            SeedSkyBoundary((minX + i, maxY), (minX + i, maxY + 1));
-        }
-    }
-
-    private void SeedStoredBoundary(Vec2i first, Vec2i step)
-    {
-        if (!lights.TryGetChunkLight(first.ToCloc(), out var light))
-            return;
-
-        Seed(LightChannel.Block);
-        Seed(LightChannel.Sky);
-
-        void Seed(LightChannel channel)
-        {
-            for (int sz = 0; sz < SectionHeight; sz++)
-            {
-                if (!light.MayHaveStoredLight(channel, sz))
-                    continue;
-
-                for (int z = 0; z < SectionSize; z++)
-                {
-                    for (int i = 0; i < SectionSize; i++)
-                    {
-                        var xy = first + step * i;
-                        var loc = new Vec3i(xy, sz * SectionSize + z);
-                        QueueIncrease(channel, loc, light.Stored(channel, loc));
-                    }
-                }
-            }
-        }
-    }
-
-    private void SeedSkyBoundary(Vec2i inside, Vec2i outside)
-    {
-        int insideHeight = NeighborSkyHeight(inside.X, inside.Y, HeightSize);
-        int outsideHeight = NeighborSkyHeight(outside.X, outside.Y, HeightSize);
-        if (insideHeight == HeightSize || outsideHeight == HeightSize)
-            return;
-
-        Vec2i source = insideHeight <= outsideHeight ? inside : outside;
-        int start = Math.Min(insideHeight, outsideHeight);
-        int end = Math.Max(insideHeight, outsideHeight);
-        for (int z = start; z < end; z++)
-            QueueIncrease(LightChannel.Sky, new(source, z), LightLevel.Max);
     }
 
     private void BeginDecrease(LightChannel channel, Vec3i loc, byte oldLevel)
@@ -187,17 +113,21 @@ public class DimensionLighting(
     private void RunDecrease(LightChannel channel)
     {
         var queue = DecreaseQueue(channel);
+        var cleared = queues.ClearedSources;
+
         while (queue.TryDequeue(out var node))
         {
-            SeedBaseline(channel, node.Loc);
+            cleared.Add(node.Loc);
 
-            foreach (var direction in propagation.Directions)
+            for (int i = 0; i < DimensionLightPropagation.DirectionCount; i++)
             {
-                var neighbor = node.Loc + direction;
+                var neighbor = node.Loc + propagation.Direction(i);
+
                 if (!TryGetLevel(channel, neighbor, out byte neighborLevel) || neighborLevel == 0)
                     continue;
 
                 byte contribution = Contribution(channel, node.Level, node.Loc, neighbor);
+
                 if (contribution != 0 && neighborLevel <= contribution)
                 {
                     if (ForceClear(channel, neighbor))
@@ -207,6 +137,11 @@ public class DimensionLighting(
                 else QueueIncrease(channel, neighbor, neighborLevel);
             }
         }
+
+        foreach (var loc in cleared)
+            SeedBaseline(channel, loc);
+
+        cleared.Clear();
     }
 
     private void RunIncrease(LightChannel channel) => RunIncrease(channel, null);
@@ -214,19 +149,22 @@ public class DimensionLighting(
     private void RunIncrease(LightChannel channel, Vec2i? untrackedCloc)
     {
         var queue = IncreaseQueue(channel);
+
         while (queue.TryDequeue(out var loc))
         {
             // A decrease elsewhere in the same batch may have extinguished this source.
             if (!TryGetLevel(channel, loc, out byte level) || level == 0)
                 continue;
 
-            foreach (var direction in propagation.Directions)
+            for (int i = 0; i < DimensionLightPropagation.DirectionCount; i++)
             {
-                var neighbor = loc + direction;
+                var neighbor = loc + propagation.Direction(i);
+
                 if (!TryGetLevel(channel, neighbor, out byte neighborLevel))
                     continue;
 
                 byte contribution = Contribution(channel, level, loc, neighbor);
+
                 if (contribution <= neighborLevel)
                     continue;
 
@@ -246,9 +184,10 @@ public class DimensionLighting(
 
     private void QueueNeighbors(LightChannel channel, Vec3i loc)
     {
-        foreach (var direction in propagation.Directions)
+        for (int i = 0; i < DimensionLightPropagation.DirectionCount; i++)
         {
-            var neighbor = loc + direction;
+            var neighbor = loc + propagation.Direction(i);
+
             if (TryGetLevel(channel, neighbor, out byte level))
                 QueueIncrease(channel, neighbor, level);
         }
@@ -262,6 +201,7 @@ public class DimensionLighting(
         {
             if (lights.TryGetChunkLight(loc.Xy.ToCloc(), out var light) && light.IsDirectSky(loc))
                 QueueIncrease(channel, loc, LightLevel.Max);
+
             return;
         }
 
@@ -290,8 +230,7 @@ public class DimensionLighting(
         return true;
     }
 
-    private bool SetLevel(LightChannel channel, Vec3i loc, byte value) =>
-        SetLevel(channel, loc, value, null);
+    private bool SetLevel(LightChannel channel, Vec3i loc, byte value) => SetLevel(channel, loc, value, null);
 
     private bool SetLevel(LightChannel channel, Vec3i loc, byte value, Vec2i? untrackedCloc)
     {
@@ -328,9 +267,18 @@ public class DimensionLighting(
     }
 
     private Queue<Vec3i> IncreaseQueue(LightChannel channel) =>
-        channel == LightChannel.Sky ? skyIncrease : blockIncrease;
+        channel == LightChannel.Sky ? queues.SkyIncrease : queues.BlockIncrease;
 
     private Queue<LightNode> DecreaseQueue(LightChannel channel) =>
-        channel == LightChannel.Sky ? skyDecrease : blockDecrease;
+        channel == LightChannel.Sky ? queues.SkyDecrease : queues.BlockDecrease;
 
+    private struct LightQueues
+    {
+        public ValueChanges<Ent> Pending;
+        public Queue<Vec3i> SkyIncrease;
+        public Queue<LightNode> SkyDecrease;
+        public Queue<Vec3i> BlockIncrease;
+        public Queue<LightNode> BlockDecrease;
+        public List<Vec3i> ClearedSources;
+    }
 }

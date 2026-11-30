@@ -100,47 +100,33 @@ public class PlayerRenderer(
 
         foreach (var chunk in schunksSpan)
         {
-            int count = chunk.Rendered.Count;
-            if (count == 0)
+            uint rendered = chunk.Rendered;
+
+            if (rendered == 0)
                 continue;
 
-            var keys = chunk.Rendered.Keys;
-            var values = chunk.Rendered.Values;
+            int closest = Math.Clamp((int)MathF.Round((float)pos.Y / SectionSize), 0, SectionHeight - 1);
+            int up = closest;
+            int down = closest - 1;
 
-            float targetHeightIdx = (float)pos.Y / SectionSize;
-            int closestIdx = 0;
-            float minDist = float.MaxValue;
-
-            for (int i = 0; i < count; i++)
+            while (up < SectionHeight || down >= 0)
             {
-                float dist = Math.Abs(keys[i] - targetHeightIdx);
-                if (dist < minDist)
-                {
-                    minDist = dist;
-                    closestIdx = i;
-                }
-            }
+                int z;
 
-            // We do a sorted walk from the closest section
-            int up = closestIdx;
-            int down = closestIdx - 1;
-
-            while (up < count || down >= 0)
-            {
-                int index;
-
-                if (up >= count)
-                    index = down--;
+                if (up >= SectionHeight)
+                    z = down--;
                 else if (down < 0)
-                    index = up++;
+                    z = up++;
                 else
                 {
-                    float distUp = Math.Abs(keys[up] - targetHeightIdx);
-                    float distDown = Math.Abs(keys[down] - targetHeightIdx);
-                    index = distUp < distDown ? up++ : down--;
+                    float distUp = MathF.Abs(up - (float)pos.Y / SectionSize);
+                    float distDown = MathF.Abs(down - (float)pos.Y / SectionSize);
+                    z = distUp < distDown ? up++ : down--;
                 }
 
-                var z = values[index];
+                if ((rendered & (1u << z)) == 0)
+                    continue;
+
                 var nsloc = new Vec3i(chunk.Cloc.X, chunk.Cloc.Y, z);
 
                 if (!sections.TryGet(nsloc, out var section) || section.TerrainMesh.Count <= 0)

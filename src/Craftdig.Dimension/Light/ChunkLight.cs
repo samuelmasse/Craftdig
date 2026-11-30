@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public sealed class ChunkLight(DimensionLightAllocator allocator)
+public class ChunkLight(DimensionLightAllocator allocator)
 {
     private readonly SectionLight[] sections = new SectionLight[SectionHeight];
     private readonly ushort[] skyHeight = new ushort[SectionSize * SectionSize];

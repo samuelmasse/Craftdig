@@ -4,12 +4,15 @@ namespace Craftdig;
 public class DimensionTerrainLanding(DimensionEnt dimension)
 {
     private const int Radius = 5;
+
     private readonly Ent air = dimension.Air;
-    public readonly Vec3i Floor = dimension.Arrival.ToLoc() - (0, 0, 3);
+    private readonly Vec3i floor = dimension.Arrival.ToLoc() - (0, 0, 3);
+
+    public Vec3i Floor => floor;
 
     public long DistanceTo(Vec2i column)
     {
-        var delta = Vec2i64.Abs((Vec2i64)column - (Vec2i64)Floor.Xy);
+        var delta = Vec2i64.Abs((Vec2i64)column - (Vec2i64)floor.Xy);
         return Math.Max(delta.X, delta.Y);
     }
 
@@ -17,7 +20,7 @@ public class DimensionTerrainLanding(DimensionEnt dimension)
 
     public void Place(Span<Ent> section, Vec3i origin, Ent floorBlock)
     {
-        var center = (Vec3i64)Floor - (Vec3i64)origin;
+        var center = (Vec3i64)floor - (Vec3i64)origin;
         var min = Vec3i64.Max(Vec3i64.Zero, center - (Radius, Radius, 4));
         var max = Vec3i64.Min(new Vec3i64(SectionMask), center + (Radius, Radius, 10));
 

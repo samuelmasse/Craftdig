@@ -15,12 +15,14 @@ public class DimensionBackendLoader(
     DimensionBlocks blocks,
     DimensionLighting lighting,
     DimensionChunkReceiverHandlers received,
-    DimensionAttachments attachments)
+    DimensionAttachments attachments,
+    DimensionItemDrops drops)
 {
     public void Run()
     {
         context.OnClearing(entDisposeTracker.Erase);
         context.OnDisposing(entDisposeTracker.Erase);
+        context.OnDisposing(drops.Untrack);
         context.AddIndex(playerIndex.Remove)
             .OnChange<Guid, WorldComponents.Id>(playerIndex.UpdateId)
             .OnChange<bool, DimensionComponents.IsPlayer>(playerIndex.UpdatePlayer);

@@ -4,7 +4,6 @@ namespace Craftdig;
 public class DimensionChunkFrontendUnloader(
     DimensionSectionMeshTransferer meshTransferer,
     DimensionSections sections,
-    DimensionChunkSortedLists chunkSortedLists,
     DimensionChunkRenderDescheduler chunkRenderDescheduler)
 {
     public void Unload(EntMutIdx chunk)
@@ -20,9 +19,8 @@ public class DimensionChunkFrontendUnloader(
         if (!chunk.Sections.IsEmpty)
             sections.ReturnSections(chunk.Sections);
 
-        chunkSortedLists.Return(chunk.Unrendered);
-        chunkSortedLists.Return(chunk.Rendered);
-
+        chunk.Unrendered = 0;
+        chunk.Rendered = 0;
         chunkRenderDescheduler.Remove(chunk.Cloc);
     }
 }

@@ -28,7 +28,8 @@ The gameplay reference is Minecraft Java Alpha v1.2.6. Craftdig's wood species, 
    - [x] Craft four torches from coal and a stick. Floor and wall torches emit level-14 block light and drop when their support breaks.
    - [ ] Add slabs, stairs, fences, doors, ladders, signs, paintings, glass, bricks, wool, paper, books, bookshelves, jukeboxes, and records. Verify recipes, placement, collision, light, and drops.
 5. **Terrain and fluids**
-   - [ ] Add bedrock, caves, springs, lakes, sand, gravel, clay, beaches, and obsidian. Implement fluid sources and flow, water and lava interactions, buckets, falling blocks, fire, and flint and steel.
+   - [x] Generate branching Overworld caves across chunk borders, with surface entrances, exposed ore, and a bedrock floor.
+   - [ ] Add springs, lakes, sand, gravel, clay, beaches, and obsidian. Implement fluid sources and flow, water and lava interactions, buckets, falling blocks, fire, and flint and steel.
    - [ ] Add Alpha biomes, climate, snow, ice, and plant distribution. Check surface and underground lighting over a day and night.
 6. **Survival, mobs, and dungeons**
    - [ ] Add hearts, fall and contact damage, drowning, fire damage, knockback, armor, death drops, and respawn. Connect difficulty to spawning and damage.
