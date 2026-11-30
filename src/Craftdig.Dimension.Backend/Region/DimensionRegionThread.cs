@@ -24,9 +24,10 @@ public class DimensionRegionThread(
             return;
 
         timer.Stop();
-        stop = true;
+        Volatile.Write(ref stop, true);
         queue.Release(ushort.MaxValue);
         thread.Join();
+        queue.Dispose();
         worker.Flush();
         fileHandles.Drain();
     }
@@ -37,7 +38,7 @@ public class DimensionRegionThread(
         {
             queue.Wait();
 
-            if (stop && queue.Count == 0)
+            if (Volatile.Read(ref stop) && queue.Count == 0)
                 break;
 
             if (queue.TryDequeue(out var input))

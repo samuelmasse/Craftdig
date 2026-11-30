@@ -1,4 +1,4 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionRegionThreadFileHandles : RegionFileHandles;
+public class DimensionRegionThreadFileHandles : RegionFileCache;

@@ -2,39 +2,24 @@ namespace Craftdig;
 
 [DimensionLoader]
 public class DimensionBackendLoader(
-    DimensionChunkCollector collector,
-    DimensionEnt dimension,
-    DimensionIndexedComponentsMut indexedComponents,
     DimensionEntIdxContext context,
     DimensionPlayerIndex playerIndex,
-    DimensionChunkThreads chunkThreads,
-    DimensionRegionThread regionThread,
-    DimensionEntRegionThread entRegionThread,
-    DimensionEntTracker entTracker,
-    DimensionEntDisposeTracker entDisposeTracker,
-    DimensionBlocks blocks,
-    DimensionLighting lighting,
-    DimensionChunkReceiverHandlers received,
-    DimensionAttachments attachments,
-    DimensionItemDrops drops)
+    DimensionEntStorage entStorage,
+    DimensionChunkBackend chunkBackend,
+    DimensionBlockHandlersLoader blockHandlers,
+    DimensionChunkEntHandlersLoader chunkEntHandlers)
 {
     public void Run()
     {
-        context.OnClearing(entDisposeTracker.Erase);
-        context.OnDisposing(entDisposeTracker.Erase);
-        context.OnDisposing(drops.Untrack);
+        entStorage.Register(context);
+        context.OnDisposing(playerIndex.Untrack);
         context.AddIndex(playerIndex.Remove)
             .OnChange<Guid, WorldComponents.Id>(playerIndex.UpdateId)
             .OnChange<bool, DimensionComponents.IsPlayer>(playerIndex.UpdatePlayer);
-        indexedComponents.AddSaved<DimensionComponents>();
+        blockHandlers.Run();
+        chunkEntHandlers.Run();
 
-        blocks.Changed += lighting.BlockChanged;
-        blocks.Changed += attachments.BlockChanged;
-        received.Add(attachments.ChunkLoaded);
-        collector.ArrivalChunk = dimension.Arrival.ToLoc().Xy.ToCloc();
-        chunkThreads.Start();
-        regionThread.Start();
-        entRegionThread.Start();
-        entTracker.Register();
+        entStorage.Start();
+        chunkBackend.Start();
     }
 }

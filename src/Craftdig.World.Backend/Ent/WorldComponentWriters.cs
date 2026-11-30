@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [World]
-public class WorldComponentWriters(WorldComponentIndices indices, WorldScope scope)
+public class WorldComponentWriters(WorldComponentIndices indices, WorldModuleIndices moduleIndices, WorldEntIndex entIndex)
 {
     private WorldComponentWriter[] writers = [];
 
@@ -10,32 +10,41 @@ public class WorldComponentWriters(WorldComponentIndices indices, WorldScope sco
         get
         {
             if (index >= writers.Length)
-                Array.Resize(ref writers, (int)BitOperations.RoundUpToPowerOf2((uint)(index + 1)));
+            {
+                var next = new WorldComponentWriter[(int)BitOperations.RoundUpToPowerOf2((uint)(index + 1))];
+                writers.CopyTo(next.AsSpan());
+                writers = next;
+            }
 
             ref var writer = ref writers[index];
             writer ??= New(indices[index]);
-
             return writer;
         }
     }
 
     private WorldComponentWriter New(EntComponent component)
     {
-        Type? type;
-
         if (component.ValueType == typeof(Ent[]))
-            type = typeof(WorldModuleArrayWriter<>).MakeGenericType(component.NameType);
-        else if (component.ValueType.IsArray)
-            type = typeof(WorldComponentArrayWriter<,>).MakeGenericType(component.ValueType.GetElementType()!, component.NameType);
-        else
-        {
-            if (component.ValueType == typeof(Ent))
-                type = typeof(WorldComponentEntWriter<>).MakeGenericType(component.NameType);
-            else if (component.ValueType == typeof(EntMutIdx))
-                type = typeof(WorldComponentEntMutIdxWriter<>).MakeGenericType(component.NameType);
-            else type = typeof(WorldComponentWriter<,>).MakeGenericType(component.ValueType, component.NameType);
-        }
+            return Create(typeof(WorldComponentEntArrayWriter<>).MakeGenericType(component.NameType), moduleIndices);
 
-        return (WorldComponentWriter)scope.New(type)!;
+        if (component.ValueType == typeof(ItemSlot[]))
+            return Create(typeof(WorldComponentItemSlotArrayWriter<>).MakeGenericType(component.NameType), moduleIndices);
+
+        if (component.ValueType.IsArray)
+            return Create(typeof(WorldComponentArrayWriter<,>).MakeGenericType(component.ValueType.GetElementType()!, component.NameType));
+
+        if (component.ValueType == typeof(Ent))
+            return Create(typeof(WorldComponentEntWriter<>).MakeGenericType(component.NameType), moduleIndices);
+
+        if (component.ValueType == typeof(ItemSlot))
+            return Create(typeof(WorldComponentItemSlotWriter<>).MakeGenericType(component.NameType), moduleIndices);
+
+        if (component.ValueType == typeof(EntMutIdx))
+            return Create(typeof(WorldComponentEntMutIdxWriter<>).MakeGenericType(component.NameType), entIndex);
+
+        return Create(typeof(WorldComponentValueWriter<,>).MakeGenericType(component.ValueType, component.NameType));
     }
+
+    private WorldComponentWriter Create(Type type, params object[] args) =>
+        (WorldComponentWriter)Activator.CreateInstance(type, args)!;
 }

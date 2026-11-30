@@ -4,7 +4,7 @@ namespace Craftdig;
 public class DimensionEntChunkBackendReceiver(
     DimensionChunks chunks,
     DimensionChunkRigids chunkRigids,
-    DimensionEntRegionStates regions)
+    DimensionEntStorage regions)
 {
     public void Receive(EntMutIdx chunk)
     {

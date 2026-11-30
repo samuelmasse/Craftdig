@@ -6,13 +6,11 @@ public class WorldUniverse : IEntMut
 {
     private EntMutIdx ent;
 
-    public static implicit operator Ent(WorldUniverse universe) => universe.ent;
-    public static implicit operator EntMutIdx(WorldUniverse universe) => universe.ent;
+    public EntHandle Handle => ent.Handle;
+    public bool IsAlive => ent.IsAlive;
 
     public void Bind(EntMutIdx value) => ent = value;
 
-    public EntHandle Handle => ent.Handle;
-    public bool IsAlive => ent.IsAlive;
     public bool Has<T, N>() => ent.Has<T, N>();
     public T? Get<T, N>() => ent.Get<T, N>();
     public void Set<T, N>(in T value) => ent.Set<T, N>(value);
@@ -31,4 +29,7 @@ public class WorldUniverse : IEntMut
     public bool UnsetArchetypal<T, N, A>() => ent.UnsetArchetypal<T, N, A>();
 
     public override string ToString() => ent.ToString();
+
+    public static implicit operator Ent(WorldUniverse universe) => universe.ent;
+    public static implicit operator EntMutIdx(WorldUniverse universe) => universe.ent;
 }

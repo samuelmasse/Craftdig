@@ -1,9 +1,7 @@
 namespace Craftdig;
 
 [WorldLoader]
-public class WorldUniverseLoader(
-    WorldUniverse universe,
-    WorldEntArena entArena)
+public class WorldUniverseLoader(WorldUniverse universe, WorldEntArena entArena, WorldTimeLoader timeLoader)
 {
     public void Run(EntRegionState region)
     {
@@ -13,11 +11,13 @@ public class WorldUniverseLoader(
                 continue;
 
             universe.Bind(ent);
+            timeLoader.Run();
             return;
         }
 
         universe.Bind(entArena.Alloc().Mutate()
             .IsUniverse(true)
             .Ent);
+        timeLoader.Run();
     }
 }

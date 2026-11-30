@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public class WorldStateFile
+public record WorldStateFile
 {
     public long? LastPlayed { get; init; }
 }

@@ -56,6 +56,13 @@ public class ModuleSaveFiles(Log log)
                 log.Warn("Rebuilding the damaged or missing backup of {0}", path);
                 Replace(path + ".bak", bytes);
             }
+            else if (!bytes.AsSpan().SequenceEqual(backup))
+            {
+                // WriteText publishes .bak before the primary file, so a verified mismatch means .bak is newer.
+                log.Warn("Reconciling {0} with its newer verified backup", path);
+                Replace(path, backup);
+                return Encoding.UTF8.GetString(backup.AsSpan(HeaderSize));
+            }
 
             return Encoding.UTF8.GetString(bytes.AsSpan(HeaderSize));
         }

@@ -2,11 +2,8 @@ namespace Craftdig;
 
 [Dimension]
 public class DimensionBackend(
-    DimensionEntPersister entPersister,
-    DimensionChunkRequester chunkRequester,
-    DimensionChunkReceiver chunkReceiver,
-    DimensionRegionReceiver regionReceiver,
-    DimensionRegionInvalidation regionInvalidation,
+    DimensionEntStorage entStorage,
+    DimensionChunkBackend chunkBackend,
     DimensionConstruction construction,
     DimensionAttachments attachments,
     DimensionLighting lighting,
@@ -26,10 +23,7 @@ public class DimensionBackend(
 
     public void Frame()
     {
-        entPersister.Frame();
-        regionInvalidation.Frame();
-        chunkRequester.Frame();
-        chunkReceiver.Frame();
-        regionReceiver.Frame();
+        entStorage.Frame();
+        chunkBackend.Frame();
     }
 }

@@ -12,8 +12,17 @@ public class DimensionChunkThreads(
 
     public void Start()
     {
+        int dimensions = 0;
+
+        foreach (var ent in definitions.Span)
+        {
+            if (ent.IsDimension)
+                dimensions++;
+        }
+
         int count = Math.Clamp((Environment.ProcessorCount - 1) / 2, 1, 8);
-        count = Math.Max(1, count / definitions.Count(ent => ent.IsDimension));
+        count = Math.Max(1, count / Math.Max(1, dimensions));
+
         for (int i = 0; i < count; i++)
         {
             var t = new Thread(Loop);
@@ -24,14 +33,19 @@ public class DimensionChunkThreads(
 
     public void Stop()
     {
-        stop = true;
+        Volatile.Write(ref stop, true);
         queue.Release(ushort.MaxValue);
 
         foreach (var t in threads)
             t.Join();
 
+        queue.Dispose();
+
         while (output.TryTake(out var item))
+        {
+            item.Blocks.Fill(default);
             item.Light.Clear();
+        }
     }
 
     private void Loop()
@@ -40,7 +54,7 @@ public class DimensionChunkThreads(
         {
             queue.Wait();
 
-            if (stop)
+            if (Volatile.Read(ref stop))
                 break;
 
             if (queue.TryDequeue(out var input))

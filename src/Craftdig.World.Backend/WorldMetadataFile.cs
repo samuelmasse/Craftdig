@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-public class WorldMetadataFile
+public record WorldMetadataFile
 {
     public string? Name { get; init; }
     public int? Seed { get; init; }

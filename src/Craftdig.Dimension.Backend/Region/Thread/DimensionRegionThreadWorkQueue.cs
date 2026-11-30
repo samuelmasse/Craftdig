@@ -29,7 +29,7 @@ public class DimensionRegionThreadWorkQueue
     }
 
     public void Release(int count) => semaphore.Release(count);
-
     public void Wait() => semaphore.Wait();
     public bool TryDequeue(out RegionThreadInput input) => q.TryDequeue(out input);
+    public void Dispose() => semaphore.Dispose();
 }

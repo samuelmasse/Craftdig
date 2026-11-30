@@ -1,9 +1,10 @@
 namespace Craftdig;
 
 [World]
-public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorScopeGraph graph)
+public class WorldDimensions(InjectorScopeGraph graph, ModuleEnts definitions, WorldScope world)
 {
     private readonly Dictionary<Ent, DimensionScope> scopes = [];
+
     public Dictionary<Ent, DimensionScope>.ValueCollection Loaded => scopes.Values;
 
     public DimensionScope ForPlayer(Ent profile)
@@ -11,7 +12,18 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
         if (profile.WorldDimension != default)
             return Get(profile.WorldDimension);
 
-        return Get(definitions.Single(ent => ent.IsDimension && ent.IsPlayerStart));
+        Ent start = default;
+
+        foreach (var ent in definitions.Span)
+        {
+            if (ent.IsDimension && ent.IsPlayerStart)
+                start = start == default ? ent : throw new InvalidOperationException("Multiple player start dimensions found.");
+        }
+
+        if (start == default)
+            throw new InvalidOperationException("No player start dimension found.");
+
+        return Get(start);
     }
 
     public DimensionScope Get(Ent definition) => scopes[definition];
@@ -23,12 +35,16 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
         var player = source[id];
         var destination = Get(to).Get<DimensionPlayerTravel>();
 
+        if (!destination.TryFindLanding(player, out var landing))
+        {
+            body = default;
+            return false;
+        }
+
         if (player.OpenSlotCount != 0)
             origin.Get<DimensionInventoryBackend>().Close(player);
 
-        if (!destination.TryCreateBody(player, out body))
-            return false;
-
+        body = destination.CreateBody(player, landing);
         source.Release(id);
         return true;
     }
@@ -39,17 +55,11 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
         {
             if (!definition.IsDimension)
                 continue;
+
             var scope = graph.Scope<DimensionScope>(world, definition.Name)
                 .With(new DimensionEnt(definition))
                 .With(x => new DimensionTerrainGenerator((ITerrainGenerator)x.Get(definition.TerrainGeneratorType)))
                 .With(x => new DimensionBiomeGenerator(definition.BiomeGeneratorType is { } biome ? (IBiomeGenerator)x.Get(biome) : null));
-            scope.Get<DimensionChunkReceiverHandlers>().Add(scope.Get<DimensionEntChunkBackendReceiver>().Receive);
-            var stations = scope.Get<DimensionStationIndex>();
-            scope.Get<DimensionChunkReceiverHandlers>().Add(stations.LoadChunk);
-            var unload = scope.Get<DimensionChunkUnloaderHandlers>();
-            unload.Add(stations.UnloadChunk);
-            unload.Add(scope.Get<DimensionChunkBackendUnloader>().Unload);
-            unload.Add(scope.Get<DimensionEntChunkBackendUnloader>().Unload);
             graph.Run<DimensionLoaderScope>(scope, "Dimension load", loader =>
             {
                 loader.Get<DimensionLoader>().Run();
@@ -72,6 +82,7 @@ public class WorldDimensions(ModuleEnts definitions, WorldScope world, InjectorS
                 loader.Get<DimensionUnloader>().Run();
             });
         }
+
         scopes.Clear();
     }
 }

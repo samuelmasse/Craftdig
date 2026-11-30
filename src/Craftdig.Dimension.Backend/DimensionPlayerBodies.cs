@@ -18,14 +18,18 @@ public class DimensionPlayerBodies(
 
         if (record != null && records.Validate(record) is { } problem)
             return $"invalid record for player {profile.Id}: {problem}";
+
         if (record == null && profile.WorldDimension != default)
             return $"missing saved body for player {profile.Id}";
 
         player = players.Create(profile.Id);
+
         if (record == null)
         {
+            player.IsLoading = true;
             player.WorldPlayer = profile;
             spawn.Initialize(player);
+            player.IsLoading = false;
             records.Commit(player);
         }
         else

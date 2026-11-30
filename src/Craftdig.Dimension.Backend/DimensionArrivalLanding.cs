@@ -1,0 +1,46 @@
+namespace Craftdig;
+
+[Dimension]
+public class DimensionArrivalLanding(DimensionEnt dimension, DimensionChunks chunks, DimensionBlocks blocks)
+{
+    public bool ArrivalLoaded => chunks.Contains(dimension.Arrival.ToLoc().Xy.ToCloc());
+
+    public Vec3d? Find(Box3d hitBox)
+    {
+        var origin = dimension.Arrival.ToLoc();
+
+        for (int radius = 0; radius <= 4; radius++)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                for (int dy = -radius; dy <= radius; dy++)
+                {
+                    if ((Math.Abs(dx) == radius || Math.Abs(dy) == radius) &&
+                        FindFloor(origin + (dx, dy, 0)) is { } floor)
+                        return new Vec3d(floor.X + 0.5, floor.Y + 0.5, floor.Z + 1.01 - hitBox.Min.Z);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private Vec3i? FindFloor(Vec3i origin)
+    {
+        // Begin below the authored arrival, then wrap to find a clear floor above player edits.
+        int start = Math.Clamp(origin.Z - 2, 0, HeightSize - 1);
+
+        for (int offset = 0; offset < HeightSize; offset++)
+        {
+            int z = (start - offset + HeightSize) % HeightSize;
+            var floor = new Vec3i(origin.X, origin.Y, z);
+
+            if (blocks.TryGet(floor, out var ground) && ground.IsSolid &&
+                blocks.TryGet(floor + (0, 0, 1), out var feet) && !feet.IsSolid &&
+                blocks.TryGet(floor + (0, 0, 2), out var head) && !head.IsSolid)
+                return floor;
+        }
+
+        return null;
+    }
+}

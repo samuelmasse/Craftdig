@@ -3,6 +3,9 @@ namespace Craftdig;
 [Dimension]
 public class DimensionPaths(WorldPaths paths, DimensionEnt dimension)
 {
-    public string Regions { get; } = Path.Join(paths.Regions, dimension.Name);
-    public string Ents { get; } = Path.Join(paths.Ents, dimension.Name);
+    private readonly string regions = Path.Join(paths.Regions, dimension.Name);
+    private readonly string ents = Path.Join(paths.Ents, dimension.Name);
+
+    public string Regions => regions;
+    public string Ents => ents;
 }

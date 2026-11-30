@@ -6,12 +6,12 @@ public class WorldBackendUnloader(
     WorldPaths paths,
     WorldPlayerFiles players,
     WorldSaveSession session,
-    WorldEntRegionThread entRegionThread)
+    WorldEntStorage entStorage)
 {
     public void Run()
     {
         writeWorldStateAction.Write(new(DateTimeOffset.UtcNow), paths);
-        entRegionThread.Stop();
+        entStorage.Stop();
         players.Drain();
         session.Close();
     }

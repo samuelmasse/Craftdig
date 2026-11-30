@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [World]
-public class WorldBackend(WorldClock clock, WorldEntPersister entPersister)
+public class WorldBackend(WorldClock clock, WorldEntStorage entStorage)
 {
     public void Tick()
     {
@@ -10,6 +10,6 @@ public class WorldBackend(WorldClock clock, WorldEntPersister entPersister)
 
     public void Frame()
     {
-        entPersister.Frame();
+        entStorage.Frame();
     }
 }

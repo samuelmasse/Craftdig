@@ -2,16 +2,12 @@ namespace Craftdig;
 
 [DimensionLoader]
 public class DimensionBackendUnloader(
-    DimensionChunkThreads chunkThreads,
-    DimensionRegionThread regionThread,
-    DimensionEntRegionThread entRegionThread,
-    DimensionRegionInvalidation regionInvalidation)
+    DimensionChunkBackend chunkBackend,
+    DimensionEntStorage entStorage)
 {
     public void Run()
     {
-        chunkThreads.Stop();
-        regionInvalidation.Drain();
-        regionThread.Stop();
-        entRegionThread.Stop();
+        chunkBackend.Stop();
+        entStorage.Stop();
     }
 }

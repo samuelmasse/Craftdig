@@ -6,12 +6,12 @@ public class DimensionRegionInvalidation(
     DimensionBlocksRaw blocksRaw,
     DimensionRegionThreadWorkQueue regionThreadWorkQueue)
 {
-    private readonly Dictionary<Vec3i, DateTime> dirty = [];
+    private readonly Dictionary<Vec3i, long> dirty = [];
     private readonly HashSet<Vec3i> scheduled = [];
 
     public void Frame()
     {
-        var now = DateTime.UtcNow;
+        long now = Stopwatch.GetTimestamp();
 
         foreach (var c in blockChanges.Span)
         {
@@ -21,7 +21,7 @@ public class DimensionRegionInvalidation(
 
         foreach (var d in dirty)
         {
-            if ((now - d.Value).TotalMilliseconds > 100)
+            if (Stopwatch.GetElapsedTime(d.Value).TotalMilliseconds > 100)
                 scheduled.Add(d.Key);
         }
 

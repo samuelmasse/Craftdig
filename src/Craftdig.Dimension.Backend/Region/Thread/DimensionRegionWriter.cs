@@ -31,13 +31,13 @@ public class DimensionRegionWriter(
         var handle = regionFileHandles[state.Files.Buckets[bucket]];
         RandomAccess.Write(handle, compressed.AsSpan(0, bytes), (long)slot * regionBuckets.Sizes[bucket]);
 
-        alloc = new() { Bucket = bucket, Offset = (ushort)slot, Count = (ushort)bytes };
+        alloc = new() { Bucket = bucket, Offset = slot, Count = bytes };
     }
 
     private void EncodeIntoBuffer(Ent uniform)
     {
         buffer[0] = new() { Value = moduleIndices[uniform], Count = SectionVolume };
-        BrotliEncoder.TryCompress(MemoryMarshal.AsBytes(buffer.AsSpan()[..1]), compressed, out bytes);
+        Compress(1);
     }
 
     private void EncodeIntoBuffer(ReadOnlySpan<Ent> blocks)
@@ -58,13 +58,18 @@ public class DimensionRegionWriter(
         }
 
         Flush();
-
-        BrotliEncoder.TryCompress(MemoryMarshal.AsBytes(buffer.AsSpan()[..count]), compressed, out bytes);
+        Compress(count);
 
         void Flush()
         {
             if (run > 0)
                 buffer[count++] = new() { Value = moduleIndices[prev], Count = run };
         }
+    }
+
+    private void Compress(int count)
+    {
+        if (!BrotliEncoder.TryCompress(MemoryMarshal.AsBytes(buffer.AsSpan()[..count]), compressed, out bytes))
+            throw new InvalidDataException("Failed to compress region section.");
     }
 }

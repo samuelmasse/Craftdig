@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [WorldLoader]
-public class WorldModuleIndicesLoader(ModuleEnts ents, WorldPaths paths, ModuleSaveFiles files, WorldModuleIndicesMut moduleIndices)
+public class WorldModuleIndicesLoader(ModuleEnts ents, ModuleSaveFiles files, WorldPaths paths, WorldModuleIndicesMut moduleIndices)
 {
     public void Run()
     {
@@ -17,6 +17,9 @@ public class WorldModuleIndicesLoader(ModuleEnts ents, WorldPaths paths, ModuleS
             set.Add(line);
             names.Add(line);
         }
+
+        if (names.Count == 0 || !string.IsNullOrEmpty(names[0]))
+            throw new InvalidDataException($"Module index 0 must remain reserved in {file}.");
 
         foreach (var ent in ents.Span)
         {

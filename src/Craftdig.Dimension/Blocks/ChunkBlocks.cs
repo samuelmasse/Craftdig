@@ -3,11 +3,12 @@ namespace Craftdig;
 public class ChunkBlocks(DimensionBlocksAllocator allocator)
 {
     private readonly SectionBlocks[] sections = new SectionBlocks[SectionHeight];
+    private uint attachmentSections;
 
     // A set bit lets attachment checks skip ordinary terrain when chunks meet.
-    public uint AttachmentSections { get; private set; }
+    public uint AttachmentSections => attachmentSections;
 
-    public void MarkAttachmentSection(int sz) => AttachmentSections |= 1u << sz;
+    public void MarkAttachmentSection(int sz) => attachmentSections |= 1u << sz;
 
     public Ent this[Vec3i index]
     {
@@ -64,7 +65,7 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
 
         if (uniform.TorchMount != null)
             MarkAttachmentSection(sz);
-        else AttachmentSections &= ~(1u << sz);
+        else attachmentSections &= ~(1u << sz);
 
         if (section.Alloc != 0)
         {
@@ -79,10 +80,10 @@ public class ChunkBlocks(DimensionBlocksAllocator allocator)
         Fill(sz, default);
         sections[sz] = source.sections[sz];
 
-        if ((source.AttachmentSections & (1u << sz)) != 0)
+        if ((source.attachmentSections & (1u << sz)) != 0)
             MarkAttachmentSection(sz);
 
-        source.AttachmentSections &= ~(1u << sz);
+        source.attachmentSections &= ~(1u << sz);
         source.sections[sz] = default;
     }
 

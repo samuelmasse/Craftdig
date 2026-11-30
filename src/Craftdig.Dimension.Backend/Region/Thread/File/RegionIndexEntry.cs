@@ -1,11 +1,10 @@
 namespace Craftdig;
 
-[StructLayout(LayoutKind.Sequential)]
 public struct RegionIndexEntry
 {
-    public static readonly int Size = Marshal.SizeOf<RegionIndexEntry>();
+    public const int EncodedSize = sizeof(byte) + sizeof(int) + sizeof(int);
 
     public byte Bucket;
-    public ushort Offset;
-    public ushort Count;
+    public int Offset;
+    public int Count;
 }

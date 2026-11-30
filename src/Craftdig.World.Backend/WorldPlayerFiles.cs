@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [World]
-public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, WorldModuleIndices modules)
+public class WorldPlayerFiles(Log log, ModuleSaveFiles files, WorldPaths paths, WorldModuleIndices modules)
 {
     private readonly string directory = Path.Join(paths.Root, "Players");
     private readonly Lock gate = new();
@@ -13,9 +13,17 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
     {
         if (Directory.Exists(directory))
         {
-            foreach (string path in Directory.EnumerateFiles(directory, "*.player*").Order())
+            var candidates = new List<string>();
+
+            foreach (string path in Directory.EnumerateFiles(directory, "*.player*"))
+                candidates.Add(path);
+
+            candidates.Sort(StringComparer.Ordinal);
+
+            foreach (string path in candidates)
             {
                 string name = Path.GetFileName(path);
+
                 if (name.EndsWith(".bak", StringComparison.Ordinal))
                     name = Path.GetFileNameWithoutExtension(name);
 
@@ -33,45 +41,49 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
         dimension = default;
         record = null;
 
-        if (!File.Exists(path) && !File.Exists(path + ".bak"))
-            return null;
-
-        var bytes = ReadVerified(path);
-        if (bytes == null)
+        lock (publishing)
         {
-            bytes = ReadVerified(path + ".bak");
-            if (bytes == null)
-                return $"no intact player record for {path}";
+            byte[]? bytes;
 
-            log.Warn("Restoring player {0} from {1}.bak", id, path);
-            files.Replace(path, bytes);
+            lock (gate)
+                pending.TryGetValue(id, out bytes);
+
+            if (bytes != null)
+                bytes = [.. bytes];
+            else
+            {
+                if (!File.Exists(path) && !File.Exists(path + ".bak"))
+                    return null;
+
+                bytes = ReadVerified(path);
+
+                if (bytes == null)
+                {
+                    bytes = ReadVerified(path + ".bak");
+
+                    if (bytes == null)
+                        return $"no intact player record for {path}";
+
+                    log.Warn("Restoring player {0} from {1}.bak", id, path);
+                    files.Replace(path, bytes);
+                }
+            }
+
+            int index = BinaryPrimitives.ReadInt32LittleEndian(bytes);
+
+            if (!modules.Contains(index) || !modules[index].IsDimension)
+                return $"unknown dimension {index} in {path}";
+
+            dimension = modules[index];
+            record = bytes;
+            return null;
         }
-
-        int index = BinaryPrimitives.ReadInt32LittleEndian(bytes);
-        if (!modules.Contains(index) || !modules[index].IsDimension)
-            return $"unknown dimension {index} in {path}";
-
-        dimension = modules[index];
-        record = bytes;
-        return null;
-    }
-
-    private byte[]? ReadVerified(string path)
-    {
-        if (!File.Exists(path))
-            return null;
-
-        var bytes = File.ReadAllBytes(path);
-        if (bytes.Length <= sizeof(int) + sizeof(ulong))
-            return null;
-
-        var data = bytes.AsSpan(0, bytes.Length - sizeof(ulong));
-        ulong expected = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(data.Length));
-        return XxHash3.HashToUInt64(data) == expected ? bytes : null;
     }
 
     public void Schedule(Guid id, byte[] record)
     {
+        Sign(record);
+
         lock (gate)
         {
             if (worker is { IsFaulted: true })
@@ -84,6 +96,8 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
 
     public void Commit(Guid id, byte[] record)
     {
+        Sign(record);
+
         lock (publishing)
         {
             lock (gate)
@@ -97,21 +111,41 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
     public void Drain()
     {
         Task? active;
+
         lock (gate)
             active = worker;
 
         active?.GetAwaiter().GetResult();
     }
 
+    private byte[]? ReadVerified(string path)
+    {
+        if (!File.Exists(path))
+            return null;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+
+        if (bytes.Length <= sizeof(int) + sizeof(ulong))
+            return null;
+
+        var data = bytes.AsSpan(0, bytes.Length - sizeof(ulong));
+        ulong expected = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(data.Length));
+        return XxHash3.HashToUInt64(data) == expected ? bytes : null;
+    }
+
     private void WritePending()
     {
         Directory.CreateDirectory(directory);
+
         while (true)
         {
             // Claim and publish under the same lock so an older autosave cannot overtake travel.
             lock (publishing)
             {
-                KeyValuePair<Guid, byte[]> next;
+                KeyValuePair<Guid, byte[]> next = default;
+
                 lock (gate)
                 {
                     if (pending.Count == 0)
@@ -120,7 +154,12 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
                         return;
                     }
 
-                    next = pending.First();
+                    foreach (var entry in pending)
+                    {
+                        next = entry;
+                        break;
+                    }
+
                     pending.Remove(next.Key);
                 }
 
@@ -129,10 +168,14 @@ public class WorldPlayerFiles(Log log, WorldPaths paths, ModuleSaveFiles files, 
         }
     }
 
-    private void Publish(Guid id, Span<byte> record)
+    private void Sign(Span<byte> record)
     {
         var data = record[..^sizeof(ulong)];
         BinaryPrimitives.WriteUInt64LittleEndian(record[data.Length..], XxHash3.HashToUInt64(data));
+    }
+
+    private void Publish(Guid id, ReadOnlySpan<byte> record)
+    {
         var path = PathFor(id);
         files.Replace(path, record, path + ".bak");
     }

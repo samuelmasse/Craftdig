@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [Dimension]
-public class DimensionStations(DimensionBlocks blocks, DimensionStationIndex index, DimensionEntRegionStates regions,
+public class DimensionStations(DimensionBlocks blocks, DimensionStationIndex index, DimensionEntStorage regions,
     DimensionItemDrops drops)
 {
     public void Break(Vec3i loc, Ent block)

@@ -5,29 +5,32 @@ public class WorldComponentIndicesFile
 {
     private readonly ModuleSaveFiles files;
     private readonly string file;
-    private readonly Dictionary<string, int> names;
-    private readonly List<string> lines;
+    private readonly Dictionary<string, int> names = [];
+    private readonly List<string> lines = [];
     private bool changed;
 
-    public WorldComponentIndicesFile(WorldPaths paths, ModuleSaveFiles files)
+    public WorldComponentIndicesFile(ModuleSaveFiles files, WorldPaths paths)
     {
         this.files = files;
         file = Path.Join(paths.Root, "Components.txt");
-        names = [];
 
-        lines = [];
         using var reader = new StringReader(files.ReadText(file));
 
         while (reader.ReadLine() is { } entry)
             lines.Add(entry);
 
-        for (int i = 0; i < lines.Count; i++)
+        if (lines.Count == 0 || !string.IsNullOrEmpty(lines[0]))
+            throw new InvalidDataException($"Component index 0 must remain reserved in {file}.");
+
+        for (int i = 1; i < lines.Count; i++)
         {
             string line = lines[i];
+
             if (string.IsNullOrEmpty(line))
                 continue;
 
-            names.Add(line, i);
+            if (!names.TryAdd(line, i))
+                throw new InvalidDataException($"Duplicate component name '{line}' in {file}.");
         }
     }
 
