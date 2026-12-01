@@ -1,1 +1,1 @@
-RootLoop.RunGlfw<RootBootState>(new UiSetup());
+RootLoop.Run<RootBootState>(new GlfwOpenGLHost(), new UiSetup());

@@ -14,13 +14,13 @@ public class AppMenuTextures(RootPngs pngs, AppFiles files, AppGl gl)
                 using var stream = files.OpenRead(Path.Combine("Textures", file) + ".png");
                 var data = pngs.Read(stream);
 
-                value = new Texture2D(gl, (Vec2u)data.Size)
+                value = new Texture2D(new OpenGLTextureBackend(gl, (Vec2u)data.Size))
                 {
                     PixelsMipmap = data.Pixels.Span,
-                    MagFilter = GlTextureMagFilter.Nearest,
-                    MinFilter = GlTextureMinFilter.NearestMipmapLinear,
-                    WrapS = GlTextureWrapMode.Repeat,
-                    WrapT = GlTextureWrapMode.Repeat,
+                    MagFilter = TextureFilter.Nearest,
+                    MinFilter = TextureFilter.NearestMipmapLinear,
+                    WrapS = TextureWrap.Repeat,
+                    WrapT = TextureWrap.Repeat,
                 };
 
                 textures.Add(file, value);

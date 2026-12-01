@@ -17,19 +17,19 @@ public class PlayerScreenshot(WorldPaths paths, PlayerGl gl, PlayerRenderer rend
         var framebuffer = gl.GenFramebuffer();
         gl.BindFramebuffer(GlFramebufferTarget.Framebuffer, framebuffer);
 
-        using var texture = new Texture2D(gl, size)
+        using var texture = new Texture2D(new OpenGLTextureBackend(gl, size))
         {
             Pixels = pixels,
-            MinFilter = GlTextureMinFilter.Linear,
-            MagFilter = GlTextureMagFilter.Linear
+            MinFilter = TextureFilter.Linear,
+            MagFilter = TextureFilter.Linear
         };
         gl.ActiveTexture(GlTextureUnit.Texture0);
-        gl.BindTexture(GlTextureTarget.Texture2D, texture.Id);
+        gl.BindTexture(GlTextureTarget.Texture2D, texture.GetGlHandle());
         gl.FramebufferTexture2D(
             GlFramebufferTarget.Framebuffer,
             GlFramebufferAttachment.ColorAttachment0,
             GlTextureTarget.Texture2D,
-            texture.Id,
+            texture.GetGlHandle(),
             0);
         gl.UnbindTexture(GlTextureTarget.Texture2D);
         gl.ResetActiveTexture();

@@ -3,13 +3,9 @@ namespace Craftdig;
 [Module]
 public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
 {
-    private readonly Texture texture = new(gl, (0x10, 0x10), GlTextureTarget.Texture2DArray)
-    {
-        MagFilter = GlTextureMagFilter.Nearest,
-        MinFilter = GlTextureMinFilter.NearestMipmapLinear,
-        WrapS = GlTextureWrapMode.Repeat,
-        WrapT = GlTextureWrapMode.Repeat
-    };
+    private const uint TileSize = 0x10;
+
+    private readonly GlTextureHandle texture = CreateTexture(gl);
     private readonly Dictionary<FaceImage, int> indices = [];
     private readonly List<ImageData> images = [new((0x10, 0x10), new Vec4u8[0x100])];
     private int lastCount;
@@ -36,10 +32,17 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
         if (lastCount != images.Count)
             BuildAtlas();
 
-        texture.Bind(unit);
+        gl.ActiveTexture(unit);
+        gl.BindTexture(GlTextureTarget.Texture2DArray, texture);
+        gl.ResetActiveTexture();
     }
 
-    public void Unbind(GlTextureUnit unit) => texture.Unbind(unit);
+    public void Unbind(GlTextureUnit unit)
+    {
+        gl.ActiveTexture(unit);
+        gl.UnbindTexture(GlTextureTarget.Texture2DArray);
+        gl.ResetActiveTexture();
+    }
 
     private void BuildAtlas()
     {
@@ -53,7 +56,11 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
         for (int i = start; i < images.Count; i++)
             WriteImage(i);
 
-        texture.GenerateMipmap();
+        gl.ActiveTexture(GlTextureUnit.Texture0);
+        gl.BindTexture(GlTextureTarget.Texture2DArray, texture);
+        gl.GenerateMipmap(GlTextureTarget.Texture2DArray);
+        gl.UnbindTexture(GlTextureTarget.Texture2DArray);
+        gl.ResetActiveTexture();
 
         lastCount = images.Count;
     }
@@ -62,39 +69,53 @@ public class ModuleFaceAtlas(ModuleGl gl, ModuleImages imgs)
     {
         var image = images[index];
 
-        texture.Bind();
         gl.ActiveTexture(GlTextureUnit.Texture0);
+        gl.BindTexture(GlTextureTarget.Texture2DArray, texture);
 
         gl.TexSubImage3D(
             GlTextureTarget.Texture2DArray,
             0,
             (0, 0, index),
-            new(texture.Size, 1),
+            new(TileSize, TileSize, 1),
             GlPixelFormat.Rgba,
             GlPixelType.UnsignedByte,
             image.Pixels.Span);
 
+        gl.UnbindTexture(GlTextureTarget.Texture2DArray);
         gl.ResetActiveTexture();
-        texture.Unbind();
     }
 
     private void ResizeTexture(int depth)
     {
-        texture.Bind();
         gl.ActiveTexture(GlTextureUnit.Texture0);
+        gl.BindTexture(GlTextureTarget.Texture2DArray, texture);
 
         gl.TexImage3D(GlTextureTarget.Texture2DArray,
             0,
             GlInternalFormat.Rgba,
-            new(texture.Size, (uint)depth),
+            new(TileSize, TileSize, (uint)depth),
             0,
             GlPixelFormat.Rgba,
             GlPixelType.UnsignedByte,
             0);
 
+        gl.UnbindTexture(GlTextureTarget.Texture2DArray);
         gl.ResetActiveTexture();
-        texture.Unbind();
 
         textureDepth = depth;
+    }
+
+    private static GlTextureHandle CreateTexture(ModuleGl gl)
+    {
+        var id = gl.GenTexture();
+        gl.ActiveTexture(GlTextureUnit.Texture0);
+        gl.BindTexture(GlTextureTarget.Texture2DArray, id);
+        gl.TexParameteri(GlTextureTarget.Texture2DArray, GlTextureParameterName.TextureMagFilter, (int)GlTextureMagFilter.Nearest);
+        gl.TexParameteri(GlTextureTarget.Texture2DArray, GlTextureParameterName.TextureMinFilter, (int)GlTextureMinFilter.NearestMipmapLinear);
+        gl.TexParameteri(GlTextureTarget.Texture2DArray, GlTextureParameterName.TextureWrapS, (int)GlTextureWrapMode.Repeat);
+        gl.TexParameteri(GlTextureTarget.Texture2DArray, GlTextureParameterName.TextureWrapT, (int)GlTextureWrapMode.Repeat);
+        gl.UnbindTexture(GlTextureTarget.Texture2DArray);
+        gl.ResetActiveTexture();
+        return id;
     }
 }

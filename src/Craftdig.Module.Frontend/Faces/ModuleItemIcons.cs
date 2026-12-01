@@ -32,13 +32,13 @@ public class ModuleItemIcons(RootCube cube, ModuleEntsMut items, ModuleFaceAtlas
             return texture;
 
         var image = atlas.Image(layer);
-        texture = new Texture2D(gl, (Vec2u)image.Size)
+        texture = new Texture2D(new OpenGLTextureBackend(gl, (Vec2u)image.Size))
         {
             Pixels = image.Pixels.Span,
-            MagFilter = GlTextureMagFilter.Nearest,
-            MinFilter = GlTextureMinFilter.Nearest,
-            WrapS = GlTextureWrapMode.ClampToEdge,
-            WrapT = GlTextureWrapMode.ClampToEdge,
+            MagFilter = TextureFilter.Nearest,
+            MinFilter = TextureFilter.Nearest,
+            WrapS = TextureWrap.ClampToEdge,
+            WrapT = TextureWrap.ClampToEdge,
         };
         textures.Add(layer, texture);
         return texture;

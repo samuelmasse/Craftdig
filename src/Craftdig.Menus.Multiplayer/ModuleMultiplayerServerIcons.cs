@@ -39,11 +39,11 @@ public class ModuleMultiplayerServerIcons(Log log, RootPngs pngs, ModuleGl gl)
             using var stream = new MemoryStream(bytes, writable: false);
             var image = pngs.Read(stream);
 
-            return new Texture2D(gl, (Vec2u)image.Size)
+            return new Texture2D(new OpenGLTextureBackend(gl, (Vec2u)image.Size))
             {
                 PixelsMipmap = image.Pixels.Span,
-                MagFilter = GlTextureMagFilter.Nearest,
-                MinFilter = GlTextureMinFilter.NearestMipmapLinear
+                MagFilter = TextureFilter.Nearest,
+                MinFilter = TextureFilter.NearestMipmapLinear
             };
         }
         catch (Exception e) when (e is IOException or InvalidDataException)

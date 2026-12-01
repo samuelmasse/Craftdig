@@ -6,7 +6,7 @@ public class AppMonocraft(RootFonts fonts, AppFiles files)
     private readonly Font font = fonts.Open(new()
     {
         Data = files.ReadAllBytes("Fonts/Monocraft.ttf"),
-        MagFilter = GlTextureMagFilter.Nearest,
+        MagFilter = TextureFilter.Nearest,
     });
 
     public FontSize this[int size] => font.Size(size);
