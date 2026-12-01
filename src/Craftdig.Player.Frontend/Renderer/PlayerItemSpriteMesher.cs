@@ -38,7 +38,7 @@ public class PlayerItemSpriteMesher(ModuleItemSprites models)
             BlockVertex Vertex(Vec3 point)
             {
                 // Both broad faces use the same physical texel. The back naturally mirrors the front.
-                var uv = face.EdgeUv ?? point.Xy + new Vec2(0.5f);
+                var uv = face.EdgeUv ?? new Vec2(point.X + 0.5f, 0.5f - point.Y);
                 return new(center + rotation * (point * size), lighting, new Vec3(uv, layer));
             }
         }

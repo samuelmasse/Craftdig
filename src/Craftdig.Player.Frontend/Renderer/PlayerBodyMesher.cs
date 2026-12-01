@@ -63,10 +63,10 @@ public class PlayerBodyMesher(
         var lighting = new Vec3(shadow, frame.Sky, frame.Block);
         var quad = face.Quad;
 
-        vertices.Add(new(Vertex(frame, quad.TopLeft), lighting, (0, 1, texture)));
-        vertices.Add(new(Vertex(frame, quad.TopRight), lighting, (1, 1, texture)));
-        vertices.Add(new(Vertex(frame, quad.BottomLeft), lighting, (0, 0, texture)));
-        vertices.Add(new(Vertex(frame, quad.BottomRight), lighting, (1, 0, texture)));
+        vertices.Add(new(Vertex(frame, quad.TopLeft), lighting, (0, 0, texture)));
+        vertices.Add(new(Vertex(frame, quad.TopRight), lighting, (1, 0, texture)));
+        vertices.Add(new(Vertex(frame, quad.BottomLeft), lighting, (0, 1, texture)));
+        vertices.Add(new(Vertex(frame, quad.BottomRight), lighting, (1, 1, texture)));
     }
 
     private static Vec3 Vertex(BoxFrame frame, Vec3 corner)

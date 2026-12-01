@@ -10,7 +10,7 @@ public class PlayerViewModelMesher(
     private const float BlockScale = 0.4f;
     private const float SpriteScale = 0.68f;
     private const float ColumnWidth = 0.25f;
-    private const float CapV = 0.75f;
+    private const float CapV = 0.25f;
     private const int InnerColumn = 0;
     private const int UnderColumn = 1;
     private const int OuterColumn = 2;
@@ -37,7 +37,7 @@ public class PlayerViewModelMesher(
     private static readonly Quat SpriteRestRotation =
         Quat.CreateFromAxisAngle(Vec3.UnitY, float.DegreesToRadians(-90)) *
         Quat.CreateFromAxisAngle(Vec3.UnitZ, float.DegreesToRadians(25));
-    private static readonly QuadUvs FullUvs = new((0, 1), (1, 1), (0, 0), (1, 0));
+    private static readonly QuadUvs FullUvs = new((0, 0), (1, 0), (0, 1), (1, 1));
 
     private readonly int maxVertices = Math.Max(24, models.MaxVertexCount);
     private readonly int armTexture = faceAtlas["PlayerArm"];
@@ -140,14 +140,14 @@ public class PlayerViewModelMesher(
     {
         float u0 = column * ColumnWidth;
         float u1 = u0 + ColumnWidth;
-        return new((u0, 0), (u1, 0), (u0, CapV), (u1, CapV));
+        return new((u0, 1), (u1, 1), (u0, CapV), (u1, CapV));
     }
 
     private static QuadUvs ArmCapUvs(int column)
     {
         float u0 = column * ColumnWidth;
         float u1 = u0 + ColumnWidth;
-        return new((u0, CapV), (u1, CapV), (u0, 1), (u1, 1));
+        return new((u0, CapV), (u1, CapV), (u0, 0), (u1, 0));
     }
 
     private static Quat PoseRotation(Vec3 rotation) =>

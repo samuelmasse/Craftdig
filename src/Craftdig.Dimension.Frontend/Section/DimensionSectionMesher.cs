@@ -85,13 +85,13 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
         var outside = pos + face.Normal;
         var centerLight = lightSamples[SampleIndex(outside.X, outside.Y, outside.Z)];
         var (topLeft, topLeftAo) = CreateVertex(
-            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.TopLeft, 1, -1, (0, 1, face.Texture));
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.TopLeft, 1, -1, (0, 0, face.Texture));
         var (topRight, topRightAo) = CreateVertex(
-            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.TopRight, 1, 1, (1, 1, face.Texture));
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.TopRight, 1, 1, (1, 0, face.Texture));
         var (bottomLeft, bottomLeftAo) = CreateVertex(
-            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.BottomLeft, -1, -1, (0, 0, face.Texture));
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.BottomLeft, -1, -1, (0, 1, face.Texture));
         var (bottomRight, bottomRightAo) = CreateVertex(
-            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.BottomRight, -1, 1, (1, 0, face.Texture));
+            blockSamples, lightSamples, rloc, outside, centerLight, face, face.Quad.BottomRight, -1, 1, (1, 1, face.Texture));
 
         if (topLeftAo + bottomRightAo > topRightAo + bottomLeftAo)
         {
@@ -163,8 +163,8 @@ public class DimensionSectionMesher(RootCube cube, DimensionBlocks blocks, Dimen
         foreach (var face in cube.Faces)
         {
             var quad = face.Quad;
-            float bottom = face.Normal.Y > 0 ? 8f / 16 : 0;
-            float top = face.Normal.Y < 0 ? 2f / 16 : 10f / 16;
+            float top = face.Normal.Y < 0 ? 14f / 16 : 6f / 16;
+            float bottom = face.Normal.Y > 0 ? 8f / 16 : 1;
             float shade = face.Normal.Y > 0 ? 1 : face.Normal.X != 0 ? 0.8f : 0.9f;
             var lighting = new Vec3(shade, light.Sky / (float)LightLevel.Max, light.Block / (float)LightLevel.Max);
             Add(quad.TopLeft, left, top);

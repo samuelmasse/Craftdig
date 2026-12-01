@@ -48,9 +48,8 @@ public class ModuleItemSprites
                 if (!Solid(x, y))
                     continue;
 
-                var uv = new Vec2(x, y) * pixel;
-                var edgeUv = uv + pixel * 0.5f;
-                var min = corner + new Vec3(uv, 0);
+                var edgeUv = new Vec2(x + 0.5f, y + 0.5f) * pixel;
+                var min = corner + new Vec3(x * pixel.X, (image.Size.Y - 1 - y) * pixel.Y, 0);
                 var texel = new Vec3(pixel, depth);
 
                 if (!Solid(x - 1, y))
@@ -58,15 +57,15 @@ public class ModuleItemSprites
                 if (!Solid(x + 1, y))
                     Add(cube.Right, min, texel, edgeUv);
                 if (!Solid(x, y - 1))
-                    Add(cube.Bottom, min, texel, edgeUv);
-                if (!Solid(x, y + 1))
                     Add(cube.Top, min, texel, edgeUv);
+                if (!Solid(x, y + 1))
+                    Add(cube.Bottom, min, texel, edgeUv);
             }
         }
 
         return [.. quads];
 
-        // Atlas rows start at the bottom. Use the same alpha cutoff as the block shader.
+        // Atlas rows start at the top. Use the same alpha cutoff as the block shader.
         bool Solid(int x, int y) => (uint)x < image.Size.X && (uint)y < image.Size.Y && image.Pixels.Span[y * image.Size.X + x].W >= 128;
 
         void Add(CubeFace face, Vec3 min, Vec3 scale, Vec2? edgeUv)

@@ -54,10 +54,10 @@ public class PlayerBlockCubeMesher(RootCube cube, DimensionLights lights)
                 levels.Sky / (float)LightLevel.Max,
                 levels.Block / (float)LightLevel.Max);
 
-            vertices.Add(new(Vertex(quad.TopLeft), lighting, (0, 1, texture)));
-            vertices.Add(new(Vertex(quad.TopRight), lighting, (1, 1, texture)));
-            vertices.Add(new(Vertex(quad.BottomLeft), lighting, (0, 0, texture)));
-            vertices.Add(new(Vertex(quad.BottomRight), lighting, (1, 0, texture)));
+            vertices.Add(new(Vertex(quad.TopLeft), lighting, (0, 0, texture)));
+            vertices.Add(new(Vertex(quad.TopRight), lighting, (1, 0, texture)));
+            vertices.Add(new(Vertex(quad.BottomLeft), lighting, (0, 1, texture)));
+            vertices.Add(new(Vertex(quad.BottomRight), lighting, (1, 1, texture)));
         }
 
         Vec3 Vertex(Vec3 corner) => center + rotation * ((corner - new Vec3(0.5f)) * size);
