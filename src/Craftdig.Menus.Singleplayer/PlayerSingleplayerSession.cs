@@ -23,15 +23,18 @@ public class PlayerSingleplayerSession(
     public void StepTicks(double time, bool playing)
     {
         for (int ticks = tick.Update(time); ticks > 0; ticks--)
-        {
-            if (playing)
-                player.Tick();
-            else player.NoTick();
+            StepImmediate(playing);
+    }
 
-            playerMetrics.TickMetric.Start();
-            simulation.Tick();
-            playerMetrics.TickMetric.End();
-        }
+    public void StepImmediate(bool playing)
+    {
+        if (playing)
+            player.Tick();
+        else player.NoTick();
+
+        playerMetrics.TickMetric.Start();
+        simulation.Tick();
+        playerMetrics.TickMetric.End();
     }
 
     public void RenderFrame() => simulation.Frame(scope);

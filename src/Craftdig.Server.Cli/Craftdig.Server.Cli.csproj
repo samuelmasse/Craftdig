@@ -3,7 +3,7 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AssemblyName>CraftdigServer</AssemblyName>
-        <ApplicationIcon>..\..\res\Icons\Server.ico</ApplicationIcon>
+        <AlvorIcon>..\..\res\Icons\Server.png</AlvorIcon>
         <AssemblyTitle>Craftdig Server</AssemblyTitle>
         <Product>Craftdig Server</Product>
         <ServerGarbageCollection>true</ServerGarbageCollection>

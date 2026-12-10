@@ -5,6 +5,8 @@ public class ModuleCraftingRecipes
 {
     private readonly List<CraftingRecipe> recipes = [];
 
+    public ReadOnlySpan<CraftingRecipe> All => CollectionsMarshal.AsSpan(recipes);
+
     public void AddShaped(Vec2i size, ReadOnlySpan<Ent> pattern, Ent result, int count) =>
         AddShaped(size, pattern, result, count, false);
 

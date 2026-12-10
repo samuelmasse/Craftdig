@@ -7,33 +7,40 @@ public class PlayerSingleplayerTravel(
     PlayerEnt ent)
 {
     private bool traveling;
-    private bool requested;
+    private Ent requestedTarget;
 
     public bool Traveling => traveling;
 
-    public void Request()
+    public void Request() => Request(dimension.NextDevDimension);
+
+    public void Request(Ent next)
     {
-        if (dimension.NextDevDimension != default)
-            requested = true;
+        if (next != default && next != (Ent)dimension)
+            requestedTarget = next;
+    }
+
+    public bool TryTravelNow(Ent next)
+    {
+        if (next == default || next == (Ent)dimension)
+            return false;
+
+        var target = dimensions.Get(next);
+
+        if (!target.Get<DimensionPlayerTravel>().ArrivalLoaded)
+            return false;
+
+        if (!dimensions.TryMovePlayer(ent.Id, dimension, next, out var body))
+            return false;
+
+        requestedTarget = default;
+        traveling = true;
+        target.New<DimensionSingleplayerLoadingState>().Open(body);
+        return true;
     }
 
     public void Update()
     {
-        if (!requested)
-            return;
-
-        var next = dimension.NextDevDimension;
-        var target = dimensions.Get(next);
-
-        if (!target.Get<DimensionPlayerTravel>().ArrivalLoaded)
-            return;
-
-        requested = false;
-
-        if (dimensions.TryMovePlayer(ent.Id, dimension, next, out var body))
-        {
-            traveling = true;
-            target.New<DimensionSingleplayerLoadingState>().Open(body);
-        }
+        if (requestedTarget != default)
+            TryTravelNow(requestedTarget);
     }
 }

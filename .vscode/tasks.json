@@ -16,6 +16,20 @@
       "group": "build"
     },
     {
+      "label": "build Craftdig Release",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/src/Craftdig/Craftdig.csproj",
+        "--configuration",
+        "Release",
+        "--nologo"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
       "label": "build Craftdig Server",
       "type": "process",
       "command": "dotnet",

@@ -19,6 +19,16 @@
       }
     },
     {
+      "name": "Craftdig (Release)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build Craftdig Release",
+      "program": "${workspaceFolder}/bin/Craftdig/Release/Craftdig.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    },
+    {
       "name": "Craftdig Server",
       "type": "coreclr",
       "request": "launch",

@@ -3,7 +3,6 @@
     <PropertyGroup>
         <WorkspaceStartup>true</WorkspaceStartup>
         <ServerGarbageCollection>true</ServerGarbageCollection>
-        <ApplicationIcon>..\..\res\Icons\Client.ico</ApplicationIcon>
         <AssemblyTitle>Craftdig</AssemblyTitle>
         <Product>Craftdig</Product>
     </PropertyGroup>
@@ -17,16 +16,13 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Craftdig.Launcher.Common\Craftdig.Launcher.Common.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Bridge\AlvorKit.Engine.Bridge.csproj" />
         <ProjectReference Include="..\..\src\Craftdig.Menus\Craftdig.Menus.csproj" />
         <ProjectReference Include="..\..\src\Craftdig.Native.Backend\Craftdig.Native.Backend.csproj" />
         <ProjectReference
             Include="..\..\src\Craftdig.Native.Frontend\Craftdig.Native.Frontend.csproj" />
         <ProjectReference
-            Include="$(AlvorKitRoot)src\AlvorKit.Engine.LiveCode\AlvorKit.Engine.LiveCode.csproj" />
-        <ProjectReference
-            Include="$(AlvorKitRoot)src\AlvorKit.LiveCode.SourceUpdate\AlvorKit.LiveCode.SourceUpdate.csproj" />
-        <ProjectReference
-            Include="$(AlvorKitRoot)src\AlvorKit.LiveCode.Generator\AlvorKit.LiveCode.Generator.csproj"
+            Include="$(AlvorKitRoot)src\AlvorKit.Bridge.Generator\AlvorKit.Bridge.Generator.csproj"
             OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 

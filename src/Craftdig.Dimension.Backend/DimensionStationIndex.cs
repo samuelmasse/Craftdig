@@ -8,8 +8,10 @@ public class DimensionStationIndex(Log log, DimensionEntArena arena, DimensionBl
     private readonly Dictionary<Vec2i, List<EntMutIdx>> byChunk = [];
     private readonly HashSet<EntMutIdx> loadedFurnaces = [];
 
-    public HashSet<EntMutIdx>.Enumerator Furnaces() => loadedFurnaces.GetEnumerator();
+    public Dictionary<Vec3i, EntMutIdx>.ValueCollection All => stations.Values;
     public EntMutIdx this[Vec3i loc] => stations[loc];
+
+    public HashSet<EntMutIdx>.Enumerator Furnaces() => loadedFurnaces.GetEnumerator();
 
     public bool TryGet(Vec3i loc, out EntMutIdx ent) => stations.TryGetValue(loc, out ent);
 

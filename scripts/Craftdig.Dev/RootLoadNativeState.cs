@@ -2,12 +2,10 @@ namespace Craftdig;
 
 [Root]
 public class RootLoadNativeState(
-    Log log,
-    Injector injector,
+    InjectorScopeGraph graph,
     RootFiles files,
     RootDevResources resources,
-    RootScope scope,
-    RootScripts scripts) : State
+    RootScope scope) : State
 {
     public override void Load()
     {
@@ -17,7 +15,6 @@ public class RootLoadNativeState(
         // usual raw-TCP no-auth development transport.
         string? devIdentity = Environment.GetEnvironmentVariable("CRAFTDIG_DEV_IDENTITY");
 
-        var graph = EnableLiveCode();
         var app = graph.Scope<AppScope>(scope, "Craftdig app")
             .With(new AppFiles(files, [resources.Project("Craftdig")]))
             .With(new AppDevIdentityConfig
@@ -39,26 +36,5 @@ public class RootLoadNativeState(
             resources.Mod<ModuleNativeBackendLoader>(),
             resources.Mod<ModuleNativeFrontendLoader>()
         ]);
-    }
-
-    private InjectorScopeGraph EnableLiveCode()
-    {
-        var liveCode = new RootLiveCode(
-            injector,
-            scope,
-            scripts,
-            new("Craftdig.Dev"));
-        var graph = liveCode.Enable();
-        if (Environment.GetEnvironmentVariable(SourceUpdateHostOptions.LaunchManifestVariable) != null)
-        {
-            new SourceUpdateRegistration(
-                liveCode.Bridges,
-                SourceUpdateHostOptions.FromEnvironment(typeof(RootLoadNativeState).Assembly)).Enable();
-        }
-
-        log.Info(
-            $"Craftdig LiveCode {liveCode.Session.Name}"
-            + $" {liveCode.Session.SessionId}");
-        return graph;
     }
 }

@@ -28,6 +28,9 @@ public class WorldUniverse : IEntMut
     /// <inheritdoc />
     public bool UnsetArchetypal<T, N, A>() => ent.UnsetArchetypal<T, N, A>();
 
+    /// <inheritdoc />
+    public void Visit(IEntVisitor visitor) => ent.Visit(visitor);
+
     public override string ToString() => ent.ToString();
 
     public static implicit operator Ent(WorldUniverse universe) => universe.ent;

@@ -28,6 +28,7 @@
         <Using Include="System.Net" />
         <Using Include="System.Net.Security" />
         <Using Include="System.Net.Sockets" />
+        <Using Include="System.Numerics" />
         <Using Include="System.Reflection" />
         <Using Include="System.Runtime" />
         <Using Include="System.Runtime.CompilerServices" />
