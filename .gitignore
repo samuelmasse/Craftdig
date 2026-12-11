@@ -1,7 +1,9 @@
 .vs
+.vscode
 bin
 obj
 out
 dist
 tmp
 /*.slnx
+/*.code-workspace
