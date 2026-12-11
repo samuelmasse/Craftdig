@@ -42,7 +42,7 @@ public class AppSettings
 
     public bool Vsync
     {
-        get => data.Vsync ?? screen.IsVSyncEnabled;
+        get => data.Vsync ?? screen.VSyncMode == VSyncMode.On;
         set => Apply(data with { Vsync = value }, true);
     }
 
@@ -89,7 +89,7 @@ public class AppSettings
             ui.Scale.Scale = Scale;
 
         if (Vsync != old.Vsync)
-            screen.IsVSyncEnabled = Vsync;
+            screen.VSyncMode = Vsync ? VSyncMode.On : VSyncMode.Off;
 
         if (Fullscreen != old.Fullscreen)
             screen.IsFullscreen = Fullscreen;
