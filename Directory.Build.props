@@ -1,0 +1,33 @@
+<Project>
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <CraftdigRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</CraftdigRepositoryRoot>
+        <AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(CraftdigRepositoryRoot)..\AlvorKit\'))</AlvorKitRoot>
+        <BindingsRoot>$([System.IO.Path]::GetFullPath('$(AlvorKitRoot)out\bindgen\'))</BindingsRoot>
+        <BaseOutputPath>$(CraftdigRepositoryRoot)bin\$(MSBuildProjectName)</BaseOutputPath>
+        <BaseIntermediateOutputPath>$(CraftdigRepositoryRoot)obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Using Include="AlvorKit" />
+    </ItemGroup>
+
+    <Target Name="EnsureAlvorKitSibling" BeforeTargets="ResolveProjectReferences">
+        <Error Condition="!Exists('$(AlvorKitRoot)AlvorKit.Packages.props')"
+            Text="AlvorKit sibling clone not found at '$(AlvorKitRoot)'. Clone AlvorKit next to the Craftdig repository." />
+    </Target>
+
+</Project>

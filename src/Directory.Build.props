@@ -1,26 +1,9 @@
 <Project>
 
-    <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
-
-    <PropertyGroup>
-        <BaseOutputPath>..\..\bin\$(MSBuildProjectName)</BaseOutputPath>
-        <BaseIntermediateOutputPath>..\..\obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
-        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-        <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
-    </PropertyGroup>
-
-    <PropertyGroup>
-        <AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\AlvorKit\'))</AlvorKitRoot>
-        <BindingsRoot>$([System.IO.Path]::GetFullPath('$(AlvorKitRoot)out\bindgen\'))</BindingsRoot>
-    </PropertyGroup>
+    <Import Project="..\Directory.Build.props" />
 
     <ItemGroup>
         <Using Include="Craftdig" />
-        <Using Include="AlvorKit" />
         <Using Include="Microsoft.Win32.SafeHandles" />
         <Using Include="System.Buffers" />
         <Using Include="System.Buffers.Binary" />
@@ -53,10 +36,5 @@
             Include="$(AlvorKitRoot)src\AlvorKit.ECS.Generator\AlvorKit.ECS.Generator.csproj"
             OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
-
-    <Target Name="EnsureAlvorKitSibling" BeforeTargets="ResolveProjectReferences">
-        <Error Condition="!Exists('$(AlvorKitRoot)AlvorKit.Packages.props')"
-            Text="AlvorKit sibling clone not found at '$(AlvorKitRoot)'. Clone AlvorKit next to the Craftdig repository." />
-    </Target>
 
 </Project>

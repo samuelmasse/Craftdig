@@ -1,14 +1,10 @@
 <Project>
 
+    <Import Project="..\Directory.Build.props" />
+
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
         <IsTestProject>true</IsTestProject>
         <IsPackable>false</IsPackable>
-        <BaseOutputPath>..\bin\$(MSBuildProjectName)</BaseOutputPath>
-        <BaseIntermediateOutputPath>..\obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
-        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     </PropertyGroup>
 
     <ItemGroup>
@@ -18,7 +14,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Using Include="AlvorKit" />
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
         <Using Include="System.Buffers.Binary" />
         <Using Include="System.Buffers.Text" />

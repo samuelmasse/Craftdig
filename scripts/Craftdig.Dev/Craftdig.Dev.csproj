@@ -2,7 +2,6 @@
 
     <PropertyGroup>
         <WorkspaceStartup>true</WorkspaceStartup>
-        <ServerGarbageCollection>true</ServerGarbageCollection>
         <AssemblyTitle>Craftdig</AssemblyTitle>
         <Product>Craftdig</Product>
     </PropertyGroup>

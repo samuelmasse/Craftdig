@@ -116,16 +116,10 @@ public class ServerContext : IEquatable<ServerContext>
         if (host[^1] == '.')
             return false;
 
-        string ascii;
-
-        try
-        {
-            ascii = new IdnMapping().GetAscii(host).ToLowerInvariant();
-        }
-        catch (ArgumentException)
-        {
+        if (!Meziantou.Framework.UnicodeIdna.TryToAscii(host, out var ascii))
             return false;
-        }
+
+        ascii = ascii.ToLowerInvariant();
 
         if (ascii.Length is < 1 or > 253)
             return false;

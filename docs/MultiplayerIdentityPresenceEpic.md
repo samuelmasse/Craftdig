@@ -261,12 +261,12 @@ Existing command IDs must be frozen. New enum entries are appended with explicit
 
 ### Modified existing commands
 
-| ID | Command | Direction | Change |
-|---:|---|---|---|
-| 20001 | `BeginAuthCommand` | Client to server | Empty wire format remains. Permit both initial authentication and authenticated ticket refresh when no nonce is already pending. |
-| 30001 | `ReadyAuthCommand` | Server to client | Payload changes from a UTF-8 hexadecimal nonce to exactly 32 raw random bytes. |
-| 20002 | `CompleteAuthCommand` | Client to server | Payload changes from raw JWT to `ticketBytes[N] || signature[64]`; ticket length is payload length minus 64. |
-| 20003 | `ResultAuthCommand` | Server to client | Remains an empty success response for initial auth or refresh. |
+|    ID | Command               | Direction        | Change                                                                                                                           |
+| ----: | --------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 20001 | `BeginAuthCommand`    | Client to server | Empty wire format remains. Permit both initial authentication and authenticated ticket refresh when no nonce is already pending. |
+| 30001 | `ReadyAuthCommand`    | Server to client | Payload changes from a UTF-8 hexadecimal nonce to exactly 32 raw random bytes.                                                   |
+| 20002 | `CompleteAuthCommand` | Client to server | Payload changes from raw JWT to `ticketBytes[N]                                                                                  |     | signature[64]`; ticket length is payload length minus 64. |
+| 20003 | `ResultAuthCommand`   | Server to client | Remains an empty success response for initial auth or refresh.                                                                   |
 
 `CompleteAuthCommand`'s client signature is:
 
@@ -283,12 +283,12 @@ On initial auth, the server installs the ticket/session after strict validation.
 
 ### New commands
 
-| ID | Command | Direction | Use |
-|---:|---|---|---|
-| 20011 | `PresenceChallengeCommand` | Client to server | Submit one viewer freshness challenge. |
-| 20012 | `PresenceProofCommand` | Client to server | Submit one ticket-key signature for a completed round. |
-| 30017 | `PlayerIdentityCommand` | Server to client | Deliver or update one raw Identity ticket. |
-| 30018 | `PresenceRoundChunkCommand` | Server to client | Deliver the complete flat challenge round in bounded chunks. |
+|    ID | Command                     | Direction        | Use                                                                     |
+| ----: | --------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| 20011 | `PresenceChallengeCommand`  | Client to server | Submit one viewer freshness challenge.                                  |
+| 20012 | `PresenceProofCommand`      | Client to server | Submit one ticket-key signature for a completed round.                  |
+| 30017 | `PlayerIdentityCommand`     | Server to client | Deliver or update one raw Identity ticket.                              |
+| 30018 | `PresenceRoundChunkCommand` | Server to client | Deliver the complete flat challenge round in bounded chunks.            |
 | 30019 | `PresenceProofBatchCommand` | Server to client | Stream zero or more proof records for a round as they become available. |
 
 The server sends `PlayerJoinedCommand` (30020) for each current player when a client joins, then sends joins and
@@ -697,10 +697,10 @@ Ignoring framing/TLS and tickets, each round distributes approximately:
 ```
 
 | Players | Per-client bytes/round | Server egress/round | Server egress at 10s |
-|---:|---:|---:|---:|
-| 20 | 3,040 B | 60,800 B | 0.006 MB/s |
-| 100 | 15,200 B | 1.52 MB | 0.152 MB/s |
-| 1,000 | 152,000 B | 152 MB | 15.2 MB/s |
+| ------: | ---------------------: | ------------------: | -------------------: |
+|      20 |                3,040 B |            60,800 B |           0.006 MB/s |
+|     100 |               15,200 B |             1.52 MB |           0.152 MB/s |
+|   1,000 |              152,000 B |              152 MB |            15.2 MB/s |
 
 At 1,000 players:
 
@@ -717,25 +717,25 @@ Scheduling can remove spikes but cannot reduce average O(N²) server fanout. If 
 
 ## Security acceptance matrix
 
-| Scenario | Required result |
-|---|---|
-| Forged username | UI ignores server string and uses only a valid Identity ticket. |
-| Stolen ticket | Join and presence fail without the ticket-bound P-256 private key. |
-| Wrong host or port | Ticket is rejected by client and server. |
-| Ticket replay on a new connection | Fresh server nonce and join signature are required. |
-| Old presence proof | Bob's unchanged local challenge deadline makes it stale. |
-| Replay after disconnect | At most the remaining 15-second local freshness window. |
-| Wrong player Ent | `Ent.Id != ticket.sub` is invalid. |
-| Duplicate player Ent or session | The identity is invalid/ambiguous; honest server rejects the duplicate. |
-| Forked challenge rounds | Bob accepts only proofs over a complete round containing Bob's current challenge. Global fork detection remains out of scope. |
-| Delayed or incomplete round | No signature or local verification; previous state expires normally. |
-| Malformed/oversized input | Rejected before allocation or cryptographic work beyond configured bounds. |
-| Malicious-client proof spam | One proof per socket/round; bounded queues and server verification prevent fanout. |
-| Identity outage | Existing tickets work until expiry; new joins/refreshes fail closed to unverified/disconnected behavior. |
-| Unknown JWKS `kid` | A bounded early refresh is attempted; the ticket fails closed if the one published key still does not match. |
-| No-auth/raw connection | Never shown as verified. |
-| Malicious server fakes movement | Identity may remain verified, but UI does not claim movement authorship. |
-| Server lies about ping/world | Values remain explicitly server-reported/unverified. |
+| Scenario                          | Required result                                                                                                               |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Forged username                   | UI ignores server string and uses only a valid Identity ticket.                                                               |
+| Stolen ticket                     | Join and presence fail without the ticket-bound P-256 private key.                                                            |
+| Wrong host or port                | Ticket is rejected by client and server.                                                                                      |
+| Ticket replay on a new connection | Fresh server nonce and join signature are required.                                                                           |
+| Old presence proof                | Bob's unchanged local challenge deadline makes it stale.                                                                      |
+| Replay after disconnect           | At most the remaining 15-second local freshness window.                                                                       |
+| Wrong player Ent                  | `Ent.Id != ticket.sub` is invalid.                                                                                            |
+| Duplicate player Ent or session   | The identity is invalid/ambiguous; honest server rejects the duplicate.                                                       |
+| Forked challenge rounds           | Bob accepts only proofs over a complete round containing Bob's current challenge. Global fork detection remains out of scope. |
+| Delayed or incomplete round       | No signature or local verification; previous state expires normally.                                                          |
+| Malformed/oversized input         | Rejected before allocation or cryptographic work beyond configured bounds.                                                    |
+| Malicious-client proof spam       | One proof per socket/round; bounded queues and server verification prevent fanout.                                            |
+| Identity outage                   | Existing tickets work until expiry; new joins/refreshes fail closed to unverified/disconnected behavior.                      |
+| Unknown JWKS `kid`                | A bounded early refresh is attempted; the ticket fails closed if the one published key still does not match.                  |
+| No-auth/raw connection            | Never shown as verified.                                                                                                      |
+| Malicious server fakes movement   | Identity may remain verified, but UI does not claim movement authorship.                                                      |
+| Server lies about ping/world      | Values remain explicitly server-reported/unverified.                                                                          |
 
 ## Implementation work packages
 

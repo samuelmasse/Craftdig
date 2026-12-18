@@ -2,7 +2,6 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
-        <ServerGarbageCollection>true</ServerGarbageCollection>
         <AssemblyTitle>Craftdig</AssemblyTitle>
         <Product>Craftdig</Product>
     </PropertyGroup>

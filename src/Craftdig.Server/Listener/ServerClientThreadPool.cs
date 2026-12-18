@@ -27,7 +27,7 @@ public class ServerClientThreadPool(Log log)
         lock (gate)
         {
             stop = true;
-            active = workers.ToArray();
+            active = [.. workers];
 
             while (pool.TryPop(out var worker))
                 worker.Semaphore.Release();
