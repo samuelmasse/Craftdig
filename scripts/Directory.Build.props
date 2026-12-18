@@ -17,8 +17,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Using Include="AlvorKit" Condition="'$(MSBuildProjectName)' != 'Craftdig.Script.Package'" />
-        <Using Include="Craftdig" Condition="'$(MSBuildProjectName)' != 'Craftdig.Script.Package'" />
+        <Using Include="AlvorKit" />
+        <Using Include="Craftdig" />
         <Using Include="System.Buffers.Binary" />
         <Using Include="System.Collections.Concurrent" />
         <Using Include="System.Diagnostics" />

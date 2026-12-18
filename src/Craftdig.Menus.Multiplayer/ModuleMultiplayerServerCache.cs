@@ -3,7 +3,7 @@ namespace Craftdig;
 [Module]
 public class ModuleMultiplayerServerCache(AppPaths paths)
 {
-    private string CacheDir => Path.Combine(paths.GamePath, "ServerCache");
+    private string CacheDir => Path.Combine(paths.CachePath, "ServerCache");
 
     private string ServerDir(ServerAddress address) =>
         Path.Combine(CacheDir, $"{address.Host}_{address.Port}");

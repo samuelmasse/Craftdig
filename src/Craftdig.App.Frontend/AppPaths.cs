@@ -1,6 +1,6 @@
 namespace Craftdig;
 
-/// <summary>Resolves user-writable Craftdig data, save, window, and control configuration paths.</summary>
+/// <summary>Resolves user-writable Craftdig data, save, settings, cache, window, and control configuration paths.</summary>
 [App]
 public class AppPaths
 {
@@ -11,6 +11,12 @@ public class AppPaths
 
     /// <summary>Gets the per-user Craftdig worlds save directory.</summary>
     public string SavePath => userPaths.SavesDirectory;
+
+    /// <summary>Gets the machine-local cache directory for regenerable Craftdig caches.</summary>
+    public string CachePath => userPaths.LocalCacheDirectory;
+
+    /// <summary>Gets the persisted game settings file path (<c>Settings.toml</c>).</summary>
+    public string SettingsPath => userPaths.SettingsPath;
 
     /// <summary>Gets the persisted window configuration file path (<c>Window.toml</c>).</summary>
     public string WindowConfigPath => userPaths.WindowConfigPath;

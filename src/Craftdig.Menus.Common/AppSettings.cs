@@ -1,19 +1,13 @@
 namespace Craftdig;
 
+/// <summary>Reads and persists Craftdig UI scale and render distance under <c>Settings.toml</c>.</summary>
 [App]
 public class AppSettings
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
-
     private readonly Log log;
     private readonly RootUi ui;
     private readonly RootScreen screen;
     private readonly AppRenderDistance renderDistance;
-    private readonly AppPaths paths;
     private readonly string file;
     private SettingsData data = new();
 
@@ -28,9 +22,7 @@ public class AppSettings
         this.ui = ui;
         this.screen = screen;
         this.renderDistance = renderDistance;
-        this.paths = paths;
-        file = Path.Join(paths.GamePath, "Settings.json");
-
+        file = paths.SettingsPath;
         Load();
     }
 
@@ -65,13 +57,10 @@ public class AppSettings
 
         try
         {
-            var json = File.ReadAllText(file);
-            var loaded = JsonSerializer.Deserialize<SettingsData>(json);
-
-            if (loaded != null)
-                Apply(loaded, false);
+            var loaded = Parse(File.ReadAllText(file));
+            Apply(loaded, false);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             log.Warn("Could not read settings from {0}: {1}", file, e.Message);
         }
@@ -94,11 +83,47 @@ public class AppSettings
 
     private void Save()
     {
-        Directory.CreateDirectory(paths.GamePath);
-        File.WriteAllText(file, JsonSerializer.Serialize(data, SerializerOptions));
+        var sb = new StringBuilder();
+
+        if (data.Scale is { } scale)
+            sb.Append("Scale = ").AppendLine(scale.ToString("G9", CultureInfo.InvariantCulture));
+
+        if (data.RenderDistance is { } distance)
+            sb.Append("RenderDistance = ").AppendLine(distance.ToString(CultureInfo.InvariantCulture));
+
+        AtomicFile.WriteAllText(file, sb.ToString());
     }
 
-    private record class SettingsData
+    private static SettingsData Parse(string text)
+    {
+        float? scale = null;
+        int? renderDistance = null;
+
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.Trim();
+
+            if (line.Length == 0 || line[0] == '#')
+                continue;
+
+            var eq = line.IndexOf('=');
+
+            if (eq <= 0)
+                continue;
+
+            var key = line[..eq].Trim();
+            var value = line[(eq + 1)..].Trim();
+
+            if (key == "Scale" && float.TryParse(value, CultureInfo.InvariantCulture, out var parsedScale) && float.IsFinite(parsedScale))
+                scale = parsedScale;
+            else if (key == "RenderDistance" && int.TryParse(value, CultureInfo.InvariantCulture, out var parsedDistance))
+                renderDistance = parsedDistance;
+        }
+
+        return new() { Scale = scale, RenderDistance = renderDistance };
+    }
+
+    private record SettingsData
     {
         public float? Scale { get; set; }
         public int? RenderDistance { get; set; }

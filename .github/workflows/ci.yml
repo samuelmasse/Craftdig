@@ -36,6 +36,9 @@ jobs:
         run: |
           dotnet restore Craftdig.slnx
           dotnet build Craftdig.slnx --no-restore
+      - name: Package
+        working-directory: Craftdig
+        run: dotnet run --project scripts/Craftdig.Package -- --current --verify
       - name: Lint
         working-directory: AlvorKit
         env:
