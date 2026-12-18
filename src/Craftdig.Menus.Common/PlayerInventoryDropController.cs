@@ -2,10 +2,9 @@ namespace Craftdig;
 
 [Player]
 public class PlayerInventoryDropController(
-    RootKeyboard keyboard,
     RootUi ui,
+    AppControls controls,
     PlayerEnt player,
-    PlayerControls controls,
     IPlayerInventoryActions inventoryActions,
     PlayerInventoryGestures gestures)
 {
@@ -18,8 +17,13 @@ public class PlayerInventoryDropController(
             if (inv)
                 gestures.Update();
 
-            if (!paused && controls.DropItem.Run())
-                DropItem(inv);
+            if (!paused)
+            {
+                if (controls.DropStack.WasRepeated)
+                    DropItem(inv, InventoryClick.DropStack);
+                else if (controls.DropItem.WasRepeated)
+                    DropItem(inv, InventoryClick.DropOne);
+            }
         }
 
         if (!inv || hidden)
@@ -35,11 +39,8 @@ public class PlayerInventoryDropController(
         inventoryActions.Submit(InventoryOperation.DropCursor(click));
     }
 
-    private void DropItem(bool inv)
+    private void DropItem(bool inv, InventoryClick click)
     {
-        var control = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
-        var click = control ? InventoryClick.DropStack : InventoryClick.DropOne;
-
         if (!inv)
         {
             inventoryActions.Submit(InventoryOperation.ClickSlot(InventoryContainer.HotBar, player.HotBarIndex, click));

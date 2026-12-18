@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMultiplayerClock(
-    RootKeyboard keyboard,
+    AppControls controls,
     WorldTick tick,
     PlayerEnt ent,
     PlayerSlowTickReceiver slowTickReceiver)
@@ -13,9 +13,9 @@ public class PlayerMultiplayerClock(
     {
         int ticks = Math.Min(tick.Update(time), 8);
 
-        if (ent.IsCreativePlayer && keyboard.IsKeyPressed(Keys.L))
+        if (ent.IsCreativePlayer && controls.MultiplayerStepTick.WasPressed)
             ticks++;
-        if (ent.IsCreativePlayer && keyboard.IsKeyPressed(Keys.K))
+        if (ent.IsCreativePlayer && controls.MultiplayerDelayTick.WasPressed)
             delay++;
 
         while (delay > 0 && ticks > 0)

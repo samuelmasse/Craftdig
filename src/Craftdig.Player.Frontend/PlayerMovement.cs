@@ -2,19 +2,21 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMovement(
-    AppDoublePress doublePress,
+    AppControls controls,
     PlayerCamera camera,
-    PlayerControls controls,
     PlayerEnt ent)
 {
+    private ForwardTapState forwardTap = new() { Watch = Stopwatch.StartNew() };
+
     public void Input()
     {
         var movement = ent.Movement;
+        var forwardHeld = -controls.Move.Value.Y > 0.5f;
 
-        if (doublePress.IsDoublePressed(Keys.W))
+        if (IsForwardDoubleTapped(forwardHeld) || (forwardHeld && controls.Sprint.WasPressed))
             movement.Sprint = MovementAction.Start;
 
-        if (ent.IsCreativePlayer && doublePress.IsDoublePressed(Keys.Space))
+        if (ent.IsCreativePlayer && controls.Jump.WasDoubleTapped)
             movement.Fly = MovementAction.Toggle;
 
         ent.Movement = movement;
@@ -23,32 +25,27 @@ public class PlayerMovement(
     public void Tick()
     {
         var movement = ent.Movement;
-        movement.Crouch = controls.CameraCrouch.Run();
+        movement.Crouch = controls.Crouch.IsDown;
 
-        if (controls.CameraUp.Run())
+        if (controls.FlyUp.IsDown)
             movement.FlyUp = true;
-        if (controls.CameraDown.Run())
+        if (controls.FlyDown.IsDown)
             movement.FlyDown = true;
-        if (controls.CameraJump.Run())
+        if (controls.Jump.IsDown)
             movement.Jump = true;
 
-        Vec3d mov = default;
-        if (controls.CameraFront.Run())
-        {
-            if (controls.CameraFast.Run())
-                movement.Sprint = MovementAction.Start;
+        var move = controls.Move.Value;
+        var forward = -move.Y;
+        var strafe = move.X;
 
-            mov += camera.Front;
+        if (forward > 0.01f)
+        {
+            if (controls.Sprint.IsDown)
+                movement.Sprint = MovementAction.Start;
         }
         else movement.Sprint = MovementAction.Stop;
 
-        if (controls.CameraLeft.Run())
-            mov -= camera.Right;
-        if (controls.CameraBack.Run())
-            mov -= camera.Front;
-        if (controls.CameraRight.Run())
-            mov += camera.Right;
-
+        var mov = (camera.Front * forward) + (camera.Right * strafe);
         movement.Vector += (Vec3)mov.Swizzle();
         movement.LookAt = ent.LookAt;
 
@@ -62,5 +59,33 @@ public class PlayerMovement(
         movement.Crouch = false;
         movement.LookAt = ent.LookAt;
         ent.Movement = movement;
+    }
+
+    private bool IsForwardDoubleTapped(bool forwardHeld)
+    {
+        var pressed = forwardHeld && !forwardTap.WasForward;
+        forwardTap.WasForward = forwardHeld;
+
+        if (!pressed)
+            return false;
+
+        var now = forwardTap.Watch.Elapsed.TotalMilliseconds;
+        var windowMs = controls.Jump.Definition.Options.DoubleTapWindowSeconds * 1000.0;
+
+        if (forwardTap.LastTapMs > 0 && now - forwardTap.LastTapMs < windowMs)
+        {
+            forwardTap.LastTapMs = 0;
+            return true;
+        }
+
+        forwardTap.LastTapMs = now;
+        return false;
+    }
+
+    private struct ForwardTapState
+    {
+        public Stopwatch Watch;
+        public double LastTapMs;
+        public bool WasForward;
     }
 }

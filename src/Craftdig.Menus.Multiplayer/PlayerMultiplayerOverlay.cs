@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMultiplayerOverlay(
-    RootKeyboard keyboard,
+    AppControls controls,
     WorldIdentityCache identityCache,
     PlayerMultiplayerDebugMenu debugMenu,
     PlayerMultiplayerRosterMenu rosterMenu,
@@ -17,7 +17,7 @@ public class PlayerMultiplayerOverlay(
     public void Unload() => identityCache.SetPlayerListOpen(false);
 
     public void Update(bool playing) =>
-        identityCache.SetPlayerListOpen(playing && keyboard.IsKeyDown(Keys.Tab));
+        identityCache.SetPlayerListOpen(playing && controls.PlayerList.IsDown);
 
     public void Draw(bool showNameplates)
     {

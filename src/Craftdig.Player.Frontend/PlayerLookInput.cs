@@ -2,18 +2,20 @@ namespace Craftdig;
 
 [Player]
 public class PlayerLookInput(
-    RootMouse mouse,
+    AppControls controls,
     PlayerEnt ent,
     PlayerCamera camera,
     PlayerViewModelAnimation viewModelAnimation)
 {
     public void Update()
     {
-        if (mouse.Delta == default)
+        var delta = controls.Look.Value;
+
+        if (delta == default)
             return;
 
-        viewModelAnimation.Look(mouse.Delta);
-        camera.Rotate(-mouse.Delta / 300);
+        viewModelAnimation.Look(delta);
+        camera.Rotate(-delta / 300);
         camera.PreventBackFlipsAndFrontFlips();
         camera.ComputeVectors();
 

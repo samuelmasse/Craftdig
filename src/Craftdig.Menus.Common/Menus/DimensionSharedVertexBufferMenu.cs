@@ -3,9 +3,9 @@ namespace Craftdig;
 [Dimension]
 public class DimensionSharedVertexBufferMenu(
     RootText text,
-    RootKeyboard keyboard,
     RootRoboto roboto,
     RootSprites sprites,
+    AppControls controls,
     AppStyle s,
     DimensionSharedVertexBuffer svb)
 {
@@ -70,7 +70,7 @@ public class DimensionSharedVertexBufferMenu(
 
         Node(root).OnUpdateF(() =>
         {
-            if (keyboard.IsKeyPressed(Keys.F7))
+            if (controls.ToggleVertexBufferOverlay.WasPressed)
                 menu.IsDisabledFV = !menu.IsDisabledFV.Resolve();
         });
     }

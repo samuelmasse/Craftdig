@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [App]
-public class AppSlider(RootUi ui, RootKeyboard keyboard, AppStyle s)
+public class AppSlider(RootUi ui, AppStyle s)
 {
     public void Create(EntMut parent, int min, int max, Func<int> get, Action<int> set)
     {
@@ -72,10 +72,11 @@ public class AppSlider(RootUi ui, RootKeyboard keyboard, AppStyle s)
         if (!puck.IsFocusedR)
             return;
 
-        if (keyboard.IsKeyPressedRepeated(Keys.Left) && get() > min)
-            set(get() - 1);
+        int step = ui.Input.Navigate.DigitalStep.X;
 
-        if (keyboard.IsKeyPressedRepeated(Keys.Right) && get() < max)
+        if (step < 0 && get() > min)
+            set(get() - 1);
+        else if (step > 0 && get() < max)
             set(get() + 1);
     }
 }

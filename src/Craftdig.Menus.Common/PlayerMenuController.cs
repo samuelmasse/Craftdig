@@ -2,7 +2,8 @@ namespace Craftdig;
 
 [Player]
 public class PlayerMenuController(
-    RootKeyboard keyboard,
+    RootUi ui,
+    AppControls controls,
     AppMenuVisibility visibility,
     AppStyle s,
     PlayerEnt player,
@@ -68,29 +69,34 @@ public class PlayerMenuController(
 
     private void HandleMenuKeys()
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (ui.Focus.IsEditingText)
+            return;
+
+        var menuOpen = NodeStackCount(nodes.Menus) > 0;
+
+        if (controls.PauseMenu.WasPressed || (menuOpen && ui.Input.Cancel.WasPressed))
         {
             HandleEscape();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.E))
+        if (controls.Inventory.WasPressed)
         {
             if (state.OpenSlots != 0)
             {
                 inventoryActions.Submit(InventoryOperation.CloseContainer());
                 PopMenu(nodes.Menus);
             }
-            else if (NodeStackCount(nodes.Menus) == 0)
+            else if (!menuOpen)
                 inventoryActions.Submit(InventoryOperation.OpenInventory());
 
             return;
         }
 
-        if (!keyboard.IsKeyPressed(Keys.G) || !player.IsCreativePlayer)
+        if (!controls.CreativeMenu.WasPressed || !player.IsCreativePlayer)
             return;
 
-        if (NodeStackCount(nodes.Menus) == 0 && player.OpenSlotCount == 0)
+        if (!menuOpen && player.OpenSlotCount == 0)
             OpenInventory(inventoryMenus.Creative);
         else if (state.Inv && state.OpenSlots == 0)
         {

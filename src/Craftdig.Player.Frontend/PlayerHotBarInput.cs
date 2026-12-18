@@ -2,8 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerHotBarInput(
-    RootMouse mouse,
-    RootKeyboard keyboard,
+    AppControls controls,
     PlayerEnt ent,
     IPlayerInventoryActions inventoryActions)
 {
@@ -11,16 +10,13 @@ public class PlayerHotBarInput(
     {
         int index = ent.HotBarIndex;
 
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < Slots.HotBarCount; i++)
         {
-            if (keyboard.IsKeyPressed(Keys.D1 + i))
+            if (controls.HotBarSlot(i).WasPressed)
                 index = i;
         }
 
-        if (mouse.Wheel.Y < 0)
-            index++;
-        else if (mouse.Wheel.Y > 0)
-            index--;
+        index += controls.HotBarCycle.DigitalStep;
 
         if (index < 0)
             index = Slots.HotBarCount - 1;

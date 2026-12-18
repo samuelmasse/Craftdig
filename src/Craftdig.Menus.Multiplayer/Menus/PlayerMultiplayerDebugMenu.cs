@@ -3,7 +3,7 @@ namespace Craftdig;
 [Player]
 public class PlayerMultiplayerDebugMenu(
     RootText text,
-    RootKeyboard keyboard,
+    AppControls controls,
     AppStyle s,
     WorldPingReceiver pingReceiver,
     PlayerEnt playerEnt,
@@ -33,7 +33,7 @@ public class PlayerMultiplayerDebugMenu(
             .IsDisabledV(true)
             .OnUpdateF(() =>
             {
-                if (playerEnt.IsCreativePlayer && keyboard.IsKeyPressed(Keys.F2))
+                if (playerEnt.IsCreativePlayer && controls.TogglePositionCorrection.WasPressed)
                     playerPosition.Correcting = !playerPosition.Correcting;
             });
         {
@@ -78,7 +78,7 @@ public class PlayerMultiplayerDebugMenu(
         Node(root)
             .OnUpdateF(() =>
             {
-                if (keyboard.IsKeyPressed(Keys.F4))
+                if (controls.ToggleMultiplayerDebug.WasPressed)
                     list.IsDisabledFV = !list.IsDisabledFV.Resolve();
             });
     }

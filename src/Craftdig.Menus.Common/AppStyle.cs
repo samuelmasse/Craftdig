@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [App]
 public class AppStyle(
-    RootKeyboard keyboard,
+    RootUi ui,
     AppMenuTextures menuTextures,
     AppMonocraft monocraft)
 {
@@ -127,7 +127,7 @@ public class AppStyle(
         .Tag(nameof(Button))
         .OnUpdateF(() =>
         {
-            if (ent.IsFocusedR && keyboard.IsKeyPressedRepeated(Keys.Enter))
+            if (ent.IsFocusedR && !ui.Focus.IsKeyboardNavigation && !ui.Focus.IsEditingText && ui.Input.Confirm.WasPressed)
                 ent.OnPressFV.Resolve()?.Invoke();
         })
         .TextureV(ButtonTexture)
@@ -141,7 +141,7 @@ public class AppStyle(
         .ColorF(() => ent.IsSelectedR ? (0, 0, 0, 1) : (0, 0, 0, 0))
         .OnUpdateF(() =>
         {
-            if (ent.IsFocusedR && keyboard.IsKeyPressedRepeated(Keys.Enter))
+            if (ent.IsFocusedR && !ui.Focus.IsEditingText && ui.Input.Confirm.WasPressed)
                 ent.OnDoubleClickFV.Resolve()?.Invoke();
         })
         .IsSelectableV(true)

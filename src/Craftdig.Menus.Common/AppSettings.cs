@@ -42,14 +42,14 @@ public class AppSettings
 
     public bool Vsync
     {
-        get => data.Vsync ?? screen.VSyncMode == VSyncMode.On;
-        set => Apply(data with { Vsync = value }, true);
+        get => screen.VSyncMode == VSyncMode.On;
+        set => screen.VSyncMode = value ? VSyncMode.On : VSyncMode.Off;
     }
 
     public bool Fullscreen
     {
-        get => data.Fullscreen ?? screen.IsFullscreen;
-        set => Apply(data with { Fullscreen = value }, true);
+        get => screen.IsFullscreen;
+        set => screen.IsFullscreen = value;
     }
 
     public int RenderDistance
@@ -88,12 +88,6 @@ public class AppSettings
         if (Scale != old.Scale)
             ui.Scale.Scale = Scale;
 
-        if (Vsync != old.Vsync)
-            screen.VSyncMode = Vsync ? VSyncMode.On : VSyncMode.Off;
-
-        if (Fullscreen != old.Fullscreen)
-            screen.IsFullscreen = Fullscreen;
-
         if (RenderDistance != old.RenderDistance)
             renderDistance.Far = RenderDistance;
     }
@@ -107,8 +101,6 @@ public class AppSettings
     private record class SettingsData
     {
         public float? Scale { get; set; }
-        public bool? Vsync { get; set; }
-        public bool? Fullscreen { get; set; }
         public int? RenderDistance { get; set; }
     }
 }

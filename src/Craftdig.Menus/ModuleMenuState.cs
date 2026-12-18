@@ -4,7 +4,8 @@ namespace Craftdig;
 public class ModuleMenuState(
     RootBackbuffer backbuffer,
     RootScreen screen,
-    RootKeyboard keyboard,
+    RootUi ui,
+    AppControls controls,
     AppMenuVisibility visibility,
     AppStyle s,
     ModuleMainBackgroundMenu mainBackgroundMenu,
@@ -13,19 +14,25 @@ public class ModuleMenuState(
     private readonly EntMut menus = Node(visibility.Root)
         .InnerAlignmentSnapV(s.ItemSpacingXS);
     private BootState boot = new() { Watch = new() };
+    private InputContextLease menuLease;
 
     public override void Load()
     {
+        menuLease = controls.MenuContext.Acquire();
         menus.Mutate().StackRootV(menus);
         PushMenu(menus, mainMenu.Create, mainBackgroundMenu.Create);
         boot.Watch.Start();
     }
 
-    public override void Unload() => NodesRemove(visibility.Root, menus);
+    public override void Unload()
+    {
+        menuLease.Dispose();
+        NodesRemove(visibility.Root, menus);
+    }
 
     public override void Update(double time)
     {
-        if (!visibility.Hidden && keyboard.IsKeyPressed(Keys.Escape))
+        if (!visibility.Hidden && !ui.Focus.IsEditingText && ui.Input.Cancel.WasPressed)
         {
             if (NodeStackCount(menus) > 1 && NodeStackTryPeek(menus, out var top) && !top.IsModalFV.Resolve())
                 PopMenu(menus);

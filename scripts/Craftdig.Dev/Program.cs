@@ -19,5 +19,10 @@ var bridge = new BridgeSetup()
 
 RootLoop.Run<RootLoadNativeState>(
     new GlfwOpenGLHost(),
-    [new UiSetup(), bridge],
-    root => root.Add(new RootFailSafeConfig { Enabled = false }));
+    [new UiSetup(), new EngineShortcutsSetup(), bridge],
+    root =>
+    {
+        root.Add(new RootFailSafeConfig { Enabled = false });
+        var screen = root.Get<RootScreen>();
+        screen.Size = screen.MonitorSize / 4u * 3u;
+    });

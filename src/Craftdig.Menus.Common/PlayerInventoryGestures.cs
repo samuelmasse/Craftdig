@@ -4,7 +4,7 @@ namespace Craftdig;
 public class PlayerInventoryGestures(
     RootUi ui,
     RootMouse mouse,
-    RootKeyboard keyboard,
+    AppControls controls,
     WorldModuleIndices modules,
     PlayerEnt player,
     IPlayerInventoryActions actions)
@@ -33,7 +33,7 @@ public class PlayerInventoryGestures(
         }
     }
 
-    private bool Shift => keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+    private bool Shift => controls.QuickMoveModifier.IsDown;
 
     public void Clear()
     {
@@ -210,7 +210,7 @@ public class PlayerInventoryGestures(
     {
         for (int i = 0; i < Slots.HotBarCount; i++)
         {
-            if (keyboard.IsKeyPressed(Keys.D1 + i))
+            if (controls.HotBarSlot(i).WasPressed)
             {
                 state.LastPickup = null;
                 actions.Submit(hovered is { } source ? InventoryOperation.SwapHotBar(source, i) : InventoryOperation.CraftToHotBar(i));

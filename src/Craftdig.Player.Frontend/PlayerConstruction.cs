@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerConstruction(
-    RootMouse mouse,
+    AppControls controls,
     DimensionBlocks blocks,
     DimensionSelected selected,
     PlayerEnt ent,
@@ -26,7 +26,7 @@ public class PlayerConstruction(
 
         var hand = Slots.Read(ent.HotBarSlots, ent.HotBarIndex).Item;
 
-        if (mouse.IsMainDown())
+        if (controls.PrimaryAction.IsDown)
         {
             if (!ent.IsCreativePlayer || state.MainCooldown == 0)
                 ent.Construction = new() { Action = ConstructionAction.Remove };
@@ -39,7 +39,7 @@ public class PlayerConstruction(
         }
 
         if ((hand.IsBuildable || hand.ToolKind == ToolKind.Hoe) &&
-            mouse.IsSecondaryDown() &&
+            controls.SecondaryAction.IsDown &&
             state.SecondaryCooldown <= 0 &&
             TargetMenu() == null)
         {
@@ -51,20 +51,20 @@ public class PlayerConstruction(
 
     public void Input()
     {
-        if (!state.Reject && mouse.IsSecondaryPressed() && TargetMenu() is { } operation)
+        if (!state.Reject && controls.SecondaryAction.WasPressed && TargetMenu() is { } operation)
         {
             viewModelAnimation.Secondary();
             inventory.Submit(operation);
             Reject();
         }
 
-        if (!mouse.IsMainDown())
+        if (!controls.PrimaryAction.IsDown)
             state.MainCooldown = 0;
 
-        if (!mouse.IsSecondaryDown())
+        if (!controls.SecondaryAction.IsDown)
             state.SecondaryCooldown = 0;
 
-        if (!mouse.IsMainDown() && !mouse.IsSecondaryDown())
+        if (!controls.PrimaryAction.IsDown && !controls.SecondaryAction.IsDown)
             state.Reject = false;
     }
 

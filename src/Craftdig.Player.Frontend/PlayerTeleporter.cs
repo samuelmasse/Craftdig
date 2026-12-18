@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerTeleporter(
-    RootKeyboard keyboard,
+    AppControls controls,
     PlayerEnt player)
 {
     private readonly Random rng = new();
@@ -14,7 +14,7 @@ public class PlayerTeleporter(
         if (history.Count == 0)
             history.Add(player.Position);
 
-        if (keyboard.IsKeyPressedRepeated(Keys.T))
+        if (controls.TeleportRandom.WasRepeated)
         {
             while (history.Count > index + 1)
                 history.RemoveAt(history.Count - 1);
@@ -28,7 +28,7 @@ public class PlayerTeleporter(
             index++;
         }
 
-        if (keyboard.IsKeyPressedRepeated(Keys.R))
+        if (controls.TeleportBack.WasRepeated)
         {
             index--;
             if (index < 0)
@@ -37,7 +37,7 @@ public class PlayerTeleporter(
             player.Position = history[index];
         }
 
-        if (keyboard.IsKeyPressedRepeated(Keys.Y))
+        if (controls.TeleportForward.WasRepeated)
         {
             index++;
             if (index >= history.Count)

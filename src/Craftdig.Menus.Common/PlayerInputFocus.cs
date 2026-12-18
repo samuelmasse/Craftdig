@@ -4,13 +4,13 @@ namespace Craftdig;
 public class PlayerInputFocus(
     RootInput input,
     RootUi ui,
-    RootKeyboard keyboard,
+    AppControls controls,
     AppDevTravel devTravel,
     PlayerEnt player,
     PlayerConstruction construction)
 {
     public bool CycleDimensionPressed(bool playing) =>
-        playing && devTravel.Enabled && player.IsCreativePlayer && keyboard.IsKeyPressed(Keys.F6);
+        playing && devTravel.Enabled && player.IsCreativePlayer && controls.CycleDimension.WasPressed;
 
     public void Update(bool playing)
     {

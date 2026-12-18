@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [App]
-public class AppMenuVisibility(RootUi ui, RootKeyboard keyboard, RootMouse mouse, RootScreen screen)
+public class AppMenuVisibility(RootUi ui, RootMouse mouse, RootScreen screen, AppControls controls)
 {
     private readonly EntMut root = Node(ui.Default.Root)
         .IsOrderedV(true);
@@ -16,7 +16,7 @@ public class AppMenuVisibility(RootUi ui, RootKeyboard keyboard, RootMouse mouse
 
         bool hidden = Hidden;
 
-        if (!keyboard.IsKeyPressed(Keys.F1) && !(hidden && mouse.IsMainPressed()))
+        if (!controls.ToggleHud.WasPressed && !(hidden && mouse.IsMainPressed()))
             return;
 
         if (!hidden)

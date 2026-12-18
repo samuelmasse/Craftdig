@@ -1,7 +1,7 @@
 namespace Craftdig;
 
 [App]
-public class AppZoomMenu(RootKeyboard keyboard, RootText text, AppSettings settings, AppStyle s)
+public class AppZoomMenu(RootText text, AppControls controls, AppSettings settings, AppStyle s)
 {
     public void Create(EntMut root)
     {
@@ -15,11 +15,11 @@ public class AppZoomMenu(RootKeyboard keyboard, RootText text, AppSettings setti
             {
                 int zoom = (int)Math.Round(settings.Scale * 8);
                 int oldZoom = zoom;
+                int step = controls.UiZoom.DigitalStep;
 
-                if (keyboard.IsKeyDown(Keys.LeftControl) && keyboard.IsKeyPressedRepeated(Keys.Equal) && zoom < 32)
+                if (step > 0 && zoom < 32)
                     zoom++;
-
-                if (keyboard.IsKeyDown(Keys.LeftControl) && keyboard.IsKeyPressedRepeated(Keys.Minus) && zoom > 1)
+                else if (step < 0 && zoom > 1)
                     zoom--;
 
                 if (zoom != oldZoom)

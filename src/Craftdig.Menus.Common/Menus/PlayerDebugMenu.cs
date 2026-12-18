@@ -2,7 +2,7 @@ namespace Craftdig;
 
 [Player]
 public class PlayerDebugMenu(
-    RootKeyboard keyboard,
+    AppControls controls,
     AppStyle s,
     DimensionDebugLines dimensionLines,
     PlayerDebugFrameLines frameLines,
@@ -33,7 +33,7 @@ public class PlayerDebugMenu(
         Node(root)
             .OnUpdateF(() =>
             {
-                if (keyboard.IsKeyPressed(Keys.F3))
+                if (controls.ToggleDebugInfo.WasPressed)
                     list.IsDisabledFV = !list.IsDisabledFV.Resolve();
             });
     }

@@ -28,11 +28,21 @@ public class AppTextboxEditor(RootUi ui, RootKeyboard keyboard, RootInput input,
 
         if (!ent.IsFocusedR)
         {
+            if (ent.TextboxWasFocusedR)
+                ui.Focus.SetTextEditing(ent, false);
+
             ent.TextboxWasFocusedR = false;
             return;
         }
 
+        ui.Focus.SetTextEditing(ent, true);
         HandleFocusGained(ent, sb);
+
+        if (keyboard.IsKeyPressed(Keys.Escape))
+        {
+            ui.Focus.Focus(default, false);
+            return;
+        }
 
         bool shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
         bool ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
